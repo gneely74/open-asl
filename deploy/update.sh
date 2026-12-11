@@ -51,7 +51,19 @@ sudo systemctl restart "$SERVICE_NAME"
 
 for _ in $(seq 1 30); do
   if systemctl is-active --quiet "$SERVICE_NAME" && curl -fsS http://127.0.0.1:5173/ >/dev/null; then
-    echo "Deployed $REMOTE: $SERVICE_NAME is active on :5173"
+    # Keep Firestore releases/rules in sync with runtime-archive/manifest.json so active
+    # hotseat/computer matches from older runtimes can migrate cleanly without failing runtimeOk().
+    RUNTIME_ID="$(node -e "console.log(JSON.parse(require('fs').readFileSync('$DEPLOY_DIR/runtime-archive/manifest.json','utf8')).currentId)")"
+    for _ in $(seq 1 15); do
+      if curl -fsS -X PATCH "http://127.0.0.1:8080/v1/projects/demo-asl-web/databases/(default)/documents/releases/rules" \
+        -H "Authorization: Bearer owner" \
+        -H "Content-Type: application/json" \
+        -d "{\"fields\":{\"runtimeId\":{\"stringValue\":\"$RUNTIME_ID\"}}}" >/dev/null 2>&1; then
+        break
+      fi
+      sleep 1
+    done
+    echo "Deployed $REMOTE: $SERVICE_NAME is active on :5173 (runtime $RUNTIME_ID)"
     exit 0
   fi
   sleep 2
