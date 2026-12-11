@@ -10,5 +10,6 @@ WorkingDirectory=/opt/open-asl
 Environment=DEPLOY_DIR=/opt/open-asl
 Environment=BRANCH=main
 Environment=SERVICE_NAME=open-asl
+Environment=CI=true
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ExecStart=/opt/open-asl/deploy/update.sh

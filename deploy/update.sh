@@ -5,6 +5,9 @@ DEPLOY_DIR="${DEPLOY_DIR:-/opt/open-asl}"
 BRANCH="${BRANCH:-main}"
 SERVICE_NAME="${SERVICE_NAME:-open-asl}"
 
+# Non-interactive systemd runs have no TTY; avoid pnpm modules-purge prompts.
+export CI="${CI:-true}"
+
 cd "$DEPLOY_DIR"
 git fetch origin "$BRANCH" --quiet
 
