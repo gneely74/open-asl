@@ -559,10 +559,11 @@ export const aslHumanWaveModule: RuleModule = {
       apply: () => true,
     });
     // A step's own Defensive First Fire (and mandatory TPBF / Infantry OVR interrupts) waits for the Impulse to end.
+    // Layer 1000 runs above asl.cz.dffOffer / asl.hip.dffOffer (layer 900) so concealed/HIP units cannot open mid-step DFF.
     r.contribute({
       id: 'asl.hw.hold-dff',
       query: 'move.firstFireAvailable',
-      layer: 200,
+      layer: 1000,
       when: (_c, env) => !!hwState(env)?.stepping,
       apply: () => false,
     });

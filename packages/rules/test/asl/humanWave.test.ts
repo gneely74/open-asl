@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Action, Engine, GameState, RuleModule } from '@asl/engine';
-import { aslCoreModules, piecesModule, turnModule, type HexTerrainSpec, type ScenarioDef } from '../../src';
+import { aslConcealmentModules, aslCoreModules, piecesModule, turnModule, type HexTerrainSpec, type ScenarioDef } from '../../src';
 import { sk1CoreModules } from '../../src/sk1';
 import { sk2CoreModules } from '../../src/sk2';
 import { sk3CoreModules } from '../../src/sk3';
@@ -470,5 +470,31 @@ describe('A25.231–A25.234: Human Wave Impulse movement, A25.2322, Range counte
     });
     expect(ptcFire.state.pieces['r3']!.tags['pinned']).toBeUndefined();
     expect(hwCandidates(ptcGame.engine.env(ps), 'r3')).toEqual([]);
+  });
+
+  it('does not leak mid-step firstFire decisions when concealed enemy units have LOS (layer > 900)', () => {
+    const fullWithCz: RuleModule[] = [
+      piecesModule,
+      turnModule,
+      ...sk1CoreModules,
+      ...sk2CoreModules,
+      ...sk3CoreModules,
+      ...aslCoreModules,
+      ...aslConcealmentModules,
+    ];
+    const pieces = validChainPieces([{ id: 'g2', def: 'ge.467', side: 'ge', hex: 'yL2', tags: { concealed: true } }]);
+    const { engine, state } = makeEngine({
+      board: 'y',
+      scenario: RU_GE,
+      modules: fullWithCz,
+      startPhase: 'MPh',
+      pieces,
+    });
+    let s = act(engine, state, { type: 'hw.declare', target: 'yJ2', units: CHAIN_UNITS }).state;
+    // Step r1 alone — no firstFire decision may be pushed onto the decision stack mid-Impulse.
+    s = act(engine, s, { type: 'hw.step', unit: 'r1', to: 'yI4' }).state;
+    expect(s.decisions.filter((d) => d.kind === 'firstFire')).toEqual([]);
+    expect(s.decisions).toHaveLength(1);
+    expect(engine.currentDecision(s)?.kind).toBe('phase');
   });
 });
