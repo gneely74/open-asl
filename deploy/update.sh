@@ -40,6 +40,13 @@ fi
 
 pnpm install --frozen-lockfile
 pnpm --filter @asl/functions build
+
+# Snapshot live emulator state before restarting: systemd + concurrently -k sends
+# multiple signals during stop, which aborts Firebase's --export-on-exit handler.
+if systemctl is-active --quiet "$SERVICE_NAME"; then
+  pnpm exec firebase emulators:export -f --project demo-asl-web "$DEPLOY_DIR/.emulator-data" || true
+fi
+
 sudo systemctl restart "$SERVICE_NAME"
 
 for _ in $(seq 1 30); do

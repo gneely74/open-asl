@@ -13,6 +13,8 @@ Environment=VITE_DEV_HOST=0.0.0.0
 # Ensure node, pnpm, and java are on PATH (adjust if using fnm/nvm)
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ExecStart=/usr/bin/env pnpm dev
+# Snapshot live emulator data before stopping the cgroup (concurrently -k aborts --export-on-exit)
+ExecStop=-/usr/bin/env pnpm exec firebase emulators:export -f --project demo-asl-web /opt/open-asl/.emulator-data
 # Forward SIGINT so Firebase emulators cleanly export .emulator-data on stop/restart
 KillSignal=SIGINT
 TimeoutStopSec=30
