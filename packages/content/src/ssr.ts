@@ -12,6 +12,8 @@ import {
   sewersSsrModule,
   ROOFTOPS_MODULE,
   rooftopsSsrModule,
+  OBA_MODULE,
+  obaSsrModule,
   NO_DOUBLE_TIME_MODULE,
   noDoubleTimeModule,
   CONSIDERED_CX_MODULE,
@@ -994,6 +996,7 @@ export const SSR_MODULES: Record<string, RuleModule> = {
   [DC_BANZAI_MODULE]: dcBanzaiModule,
   [SEWERS_MODULE]: sewersSsrModule,
   [ROOFTOPS_MODULE]: rooftopsSsrModule,
+  [OBA_MODULE]: obaSsrModule,
   /** A victory condition stated in a special rule; `ScenarioDef.victory` does the work. */
   'victory-rule': victoryRuleModule,
 };
