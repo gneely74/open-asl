@@ -21,13 +21,24 @@ describe('building levels table (ASLRB B23.21–23)', () => {
     }
   });
 
-  it('a building is a Two Story House exactly when it is multi-hex (no stairwell is drawn on boards t–z)', () => {
-    for (const [board, table] of Object.entries(BUILDING_LEVELS)) {
-      for (const [id, b] of Object.entries(table)) {
+  it('a building is a Two Story House exactly when it is multi-hex (no stairwell is drawn on SK boards m–o, t–z)', () => {
+    for (const board of ['m', 'n', 'o', 't', 'u', 'v', 'w', 'x', 'y', 'z']) {
+      for (const [id, b] of Object.entries(BUILDING_LEVELS[board] ?? {})) {
         expect(b.kind, `${board} ${id}`).toBe(b.hexes.length > 1 ? 'two' : 'single');
         expect(b.stairwells, id).toBeUndefined();
       }
     }
+  });
+
+  it('board 1: multi-story buildings have level 2 and explicit stairwells, two-story houses have level 1 with inherent stairwells, single-story houses have no upper levels', () => {
+    const map = buildMap([{ board: '1', x: 0, y: 0 }]);
+    expect(map.hex('1F5')?.building).toEqual({ upper: 2 });
+    expect(map.hex('1F5')?.obstacleHeight).toBe(2.5);
+    expect(map.hex('1F6')?.building).toEqual({ upper: 2, stairwell: 'printed' });
+    expect(map.hex('1F6')?.obstacleHeight).toBe(2.5);
+    expect(map.hex('1F1')?.building).toEqual({ upper: 1, stairwell: 'inherent' });
+    expect(map.hex('1F1')?.obstacleHeight).toBe(1.5);
+    expect(map.hex('1I7')?.building).toBeUndefined();
   });
 
   it('board u: the 17 hexes of its eight Two Story Houses have level 1 and an inherent stairwell', () => {
