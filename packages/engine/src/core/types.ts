@@ -20,7 +20,7 @@ export type Location =
    * Wire hex is on top of the counter or beneath it, B26.4). They
    * are never written as 0 or false: a piece at ground level is `{ kind: 'hex', hex }`, as in the Starter Kit.
    */
-  | { kind: 'hex'; hex: HexId; level?: number; sub?: 'pb' | 'roof' | 'bridge' | 'cave'; pos?: { ent?: 'foxhole' | 'trench' | 'ditch'; wire?: 'on' | 'beneath' } }
+  | { kind: 'hex'; hex: HexId; level?: number; sub?: 'pb' | 'roof' | 'bridge' | 'cave' | 'sewer'; pos?: { ent?: 'foxhole' | 'trench' | 'ditch'; wire?: 'on' | 'beneath' } }
   /** Off the map. `hex` is a virtual offboard hex beside the entry edge once the unit is set up there. */
   | { kind: 'offboard'; edge?: string; hex?: HexId }
   | { kind: 'held'; by: PieceId }

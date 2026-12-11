@@ -14,8 +14,8 @@ const mapOf = (env: QueryEnv) => (env.statics as Statics).map;
  * never appear in a LocId. Design: `packages/rules/docs/location-model.md`.
  */
 export type LocId = string;
-/** Locations that are not a building level (a cave: ASLRB G11, S70 SSR 2). */
-export type SubLoc = 'pb' | 'roof' | 'bridge' | 'cave';
+/** Locations that are not a building level (pillbox, rooftop, bridge, cave, sewer: ASLRB A2.8, B8.2, G11). */
+export type SubLoc = 'pb' | 'roof' | 'bridge' | 'cave' | 'sewer';
 
 declare module '@asl/engine' {
   interface QueryCatalog {

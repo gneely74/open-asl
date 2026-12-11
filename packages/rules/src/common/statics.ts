@@ -795,6 +795,8 @@ export interface ScenarioBalance {
     | { op: 'removeSw'; force: string; sw: string; count: number }
     /** Delete the scenario's special rule at `index` (0-based, as numbered on the card minus one). */
     | { op: 'removeSsr'; index: number }
+    /** Append a special rule when this balance provision is active (e.g. ASL Scenario A Russian Sewer Movement). */
+    | { op: 'addSsr'; ssr: ScenarioDef['ssr'][number] }
     /** Move an entering force's entry turn ("The Turn 4 reinforcements enter on Turn 3"). */
     /** `noRoll`: the force no longer rolls to enter (LMA7 balance: "the reinforcements arrive from the first turn"). */
     | { op: 'setEntryTurn'; force: string; turn: number; noRoll?: boolean }

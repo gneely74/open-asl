@@ -362,6 +362,9 @@ export function applyBalance(scenario: ScenarioDef, sides: string[]): ScenarioDe
           if (!sc.ssr[c.index]) throw new Error(`Balance: the scenario has no SSR ${c.index + 1}`);
           sc.ssr.splice(c.index, 1);
           break;
+        case 'addSsr':
+          sc.ssr.push({ ...c.ssr, ...(c.ssr.params ? { params: { ...c.ssr.params } } : {}) });
+          break;
         case 'setTurns':
           sc.turns = c.turns;
           sc.halfFinalTurn = c.halfFinalTurn;
