@@ -8,6 +8,8 @@ import {
   cvpValuesModule,
   DC_BANZAI_MODULE,
   dcBanzaiModule,
+  SEWERS_MODULE,
+  sewersSsrModule,
   NO_DOUBLE_TIME_MODULE,
   noDoubleTimeModule,
   CONSIDERED_CX_MODULE,
@@ -988,6 +990,7 @@ export const SSR_MODULES: Record<string, RuleModule> = {
   [CVP_VALUES_MODULE]: cvpValuesModule,
   /** A Japanese Infantry unit with a DC may make a lone Banzai Charge at an AFV and attack it in CC (S71 SSR 2); params `DcBanzaiParams`. */
   [DC_BANZAI_MODULE]: dcBanzaiModule,
+  [SEWERS_MODULE]: sewersSsrModule,
   /** A victory condition stated in a special rule; `ScenarioDef.victory` does the work. */
   'victory-rule': victoryRuleModule,
 };
