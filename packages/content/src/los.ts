@@ -3,8 +3,8 @@ import type { HexId } from '@asl/engine';
 import type { HeightObstacle, HexGridMap, LosAtOptions, LosEnd, LosResult, MapHex } from '@asl/rules';
 import { blindHexesBehind, GEO, hexPixel as pixelOf, losEndPoint, obstacleEffect, orchardHinders } from '@asl/rules';
 
-/** VASL terrain codes that block LOS / hinder LOS at ground level (SK1 and SK2 terrain). */
-const OBSTACLE = new Set([40, 41, 50, 51, 60, 61, 203, 206]);
+/** VASL terrain codes that block LOS / hinder LOS at ground level (SK1, SK2, and full ASL buildings). */
+const OBSTACLE = new Set([40, 41, 42, 43, 50, 51, 52, 53, 60, 61, 203, 206]);
 /**
  * Hindrances that count where the thread crosses their depiction (SK1 1.1.1 grain, SK4 brush: "in
  * which the LOS crosses the ... depiction"). Orchard (63) is not among them: it is Inherent Terrain
@@ -17,8 +17,8 @@ const HINDRANCE_ID: Record<number, string> = { 24: 'grain', 25: 'brush' };
 /** The VASL codes a printed terrain is drawn with, for an SSR that turns its art into a hindrance. */
 const ART_CODES: Record<string, number[]> = { woods: [60, 61], brush: [25], grain: [24], orchard: [63] };
 const WOODS = new Set(ART_CODES['woods']);
-/** Building art (stone 40/41, wooden 50/51, the multi-building hexes 203/206): what still stands over a rubbled ground level. */
-const BUILDING_ART = new Set([40, 41, 50, 51, 203, 206]);
+/** Building art (stone 40–43, wooden 50–53, the multi-building hexes 203/206): what still stands over a rubbled ground level. */
+const BUILDING_ART = new Set([40, 41, 42, 43, 50, 51, 52, 53, 203, 206]);
 /** Road art (dirt, paved): an Orchard-Road hex is a tree-lined road, and a thread on these pixels is on its road. */
 const ROAD = new Set([65, 66]);
 const isOrchardRoad = (h: MapHex) => h.features.includes('orchard-road');
@@ -190,7 +190,7 @@ export function pixelTracers(
   }
   const isInherent = (h: MapHex) => (opts.inherentHindrance ? opts.inherentHindrance(h) : h.terrain === 'orchard' && !h.features.includes(NON_INHERENT));
   /** Wooden building art (the depictions a hut hex is judged by). */
-  const WOOD_BUILDING = new Set([50, 51, 203]);
+  const WOOD_BUILDING = new Set([50, 51, 52, 53, 203]);
   const locate = (x: number, y: number): { pb: PlacedBoard; i: number } | null => {
     // The board whose rectangle holds the point. A board may sit half a board along (S25: "0.5,0"), so this is not
     // the board at floor(x / width). A point on the map's far edge (the centre dots of its edge half hexes, and a
@@ -359,7 +359,7 @@ export function pixelTracers(
 }
 
 /** Building codes VASL draws a building with an upper level ("1 Level"): a Two Story House when nothing better is known. */
-const UPPER_LEVEL_CODES = new Set([41, 51]);
+const UPPER_LEVEL_CODES = new Set([41, 42, 43, 51, 52, 53]);
 
 /**
  * The full ASL pixel LOS between heights (ASLRB A6.2, A6.4–A6.43, B10.1–B10.23, B14.2; `hiEnd` is the higher end). The

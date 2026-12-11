@@ -1589,6 +1589,11 @@
     "SAN7": "markers/SAN7.webp"
   },
   "boards": {
+    "1": {
+      "image": "boards/1.webp",
+      "width": 1800,
+      "height": 645
+    },
     "t": {
       "image": "boards/t.webp",
       "width": 1800,

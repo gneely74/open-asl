@@ -5,6 +5,12 @@
       "node"
     ],
     "paths": {
+      "@asl/scenarios-local": [
+        "../packages/content/src/scenarios/localFallback.ts"
+      ],
+      "@asl/content/areas": [
+        "../packages/content/src/scenarios/areas.ts"
+      ],
       "@asl/*": [
         "../packages/*/src/index.ts"
       ]

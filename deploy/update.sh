@@ -13,13 +13,31 @@ git fetch origin "$BRANCH" --quiet
 
 LOCAL="$(git rev-parse HEAD)"
 REMOTE="$(git rev-parse "origin/$BRANCH")"
+CHANGED=0
 
-if [ "$LOCAL" = "$REMOTE" ]; then
+if [ "$LOCAL" != "$REMOTE" ]; then
+  echo "Deploying open-asl $LOCAL -> $REMOTE"
+  git reset --hard "$REMOTE"
+  CHANGED=1
+fi
+
+SCENARIOS_DIR="$DEPLOY_DIR/scenarios-local"
+SCENARIOS_BRANCH="${SCENARIOS_BRANCH:-main}"
+if [ -d "$SCENARIOS_DIR/.git" ]; then
+  git -C "$SCENARIOS_DIR" fetch origin "$SCENARIOS_BRANCH" --quiet
+  SLOCAL="$(git -C "$SCENARIOS_DIR" rev-parse HEAD)"
+  SREMOTE="$(git -C "$SCENARIOS_DIR" rev-parse "origin/$SCENARIOS_BRANCH")"
+  if [ "$SLOCAL" != "$SREMOTE" ]; then
+    echo "Deploying scenarios-local $SLOCAL -> $SREMOTE"
+    git -C "$SCENARIOS_DIR" reset --hard "$SREMOTE"
+    CHANGED=1
+  fi
+fi
+
+if [ "$CHANGED" -eq 0 ]; then
   exit 0
 fi
 
-echo "Deploying $LOCAL -> $REMOTE"
-git reset --hard "$REMOTE"
 pnpm install --frozen-lockfile
 pnpm --filter @asl/functions build
 sudo systemctl restart "$SERVICE_NAME"

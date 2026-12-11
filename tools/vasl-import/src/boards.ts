@@ -69,8 +69,12 @@ export const CODES = {
   brush: 25,
   stone: 40,
   stone1: 41,
+  stone2: 42,
+  stone3: 43,
   wood: 50,
   wood1: 51,
+  wood2: 52,
+  wood3: 53,
   woods: 60,
   forest: 61,
   orchard: 63,
@@ -81,7 +85,7 @@ export const CODES = {
   multipleStone: 206,
 } as const;
 
-const BUILDING = new Set<number>([CODES.stone, CODES.stone1, CODES.wood, CODES.wood1, CODES.multipleWood, CODES.multipleStone]);
+const BUILDING = new Set<number>([CODES.stone, CODES.stone1, CODES.stone2, CODES.stone3, CODES.wood, CODES.wood1, CODES.wood2, CODES.wood3, CODES.multipleWood, CODES.multipleStone]);
 const ROAD = new Set<number>([CODES.dirtRoad, CODES.pavedRoad]);
 
 /** Map a VASL code to our terrain id (SK1). Unknown codes fall back to open ground with a warning. */
@@ -95,10 +99,14 @@ export function terrainIdFor(code: number): string | null {
       return 'grain';
     case CODES.stone:
     case CODES.stone1:
+    case CODES.stone2:
+    case CODES.stone3:
     case CODES.multipleStone:
       return 'building-stone';
     case CODES.wood:
     case CODES.wood1:
+    case CODES.wood2:
+    case CODES.wood3:
     case CODES.multipleWood:
       return 'building-wood';
     case CODES.woods:
@@ -290,7 +298,7 @@ export function deriveBoard(board: string, g: LosGrid): BoardData {
       c.px++;
       c.kind[areaKind(code, grain[p] === 1)]++;
       if (BUILDING.has(code)) {
-        if (code === CODES.stone || code === CODES.stone1 || code === CODES.multipleStone) c.stone++;
+        if (code === CODES.stone || code === CODES.stone1 || code === CODES.stone2 || code === CODES.stone3 || code === CODES.multipleStone) c.stone++;
         else c.wood++;
         c.buildings.set(comp[p]!, (c.buildings.get(comp[p]!) ?? 0) + 1);
       }

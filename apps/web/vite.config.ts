@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, statSync, cpSync, mkdirSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { scenariosLocalAliases } from '../../packages/content/scenariosLocal.mjs';
 
 // The dev server fronts the Firebase emulators on its own origin, so the app works the same
 // on localhost and behind an HTTPS reverse proxy without exposing emulator ports.
@@ -94,6 +95,9 @@ const DEV_ENV = loadEnv('development', fileURLToPath(new URL('.', import.meta.ur
 
 export default defineConfig({
   define: { __BOT_VERSION__: JSON.stringify(botVersion()), __APP_VERSION__: JSON.stringify(appVersion()) },
+  resolve: {
+    alias: scenariosLocalAliases(),
+  },
   plugins: [react(), localAssets(), artPages(), {
     name: 'recording-runtimes',
     configResolved(config) {

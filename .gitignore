@@ -9,6 +9,8 @@ coverage/
 functions/.secret.local
 # Local-only assets: scenario card photographs and audio overrides you supply yourself (see docs/getting-started.md)
 assets-local/
+# Optional standalone private repo for personal/commercial scenario cards
+scenarios-local/
 tools/vasl-import/cache/
 functions/lib/
 # Local emulator state (pnpm dev exports here on exit)

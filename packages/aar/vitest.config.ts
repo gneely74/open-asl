@@ -1,7 +1,11 @@
 import { defineProject } from 'vitest/config';
 import { TEST_TIMEOUT } from '../../testing/slow';
+import { scenariosLocalAliases } from '../content/scenariosLocal.mjs';
 
 export default defineProject({
+  resolve: {
+    alias: scenariosLocalAliases(),
+  },
   test: {
     name: 'aar',
     include: ['test/**/*.test.ts'],

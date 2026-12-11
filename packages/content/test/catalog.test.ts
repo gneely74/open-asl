@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_SCENARIOS, COMMERCIAL_SCENARIOS, PRODUCTS, compareNumbers, productById, scenarioName, scenarioNumber, searchScenarios } from '../src';
+import { ALL_SCENARIOS, COMMERCIAL_SCENARIOS, PRODUCTS, compareNumbers, newGame, productById, scenarioName, scenarioNumber, searchScenarios, staticsFor } from '../src';
 
 describe('scenario catalogue', () => {
   it('gives every scenario a known product and a unique id and number within it', () => {
@@ -40,5 +40,14 @@ describe('scenario catalogue', () => {
     expect(ids({ text: 'german' })).toEqual(ALL_SCENARIOS.filter((s) => s.sides.some((x) => x.name === 'German')).map((s) => s.id));
     expect(ids({ text: 'german', product: 'demo' })).toEqual(['demo-crossroads', 'demo-gun-line', 'demo-armor', 'asl-testbed', 'asl-testbed-fire', 'asl-testbed-mines', 'asl-testbed-pillbox', 'asl-testbed-vehicles', 'asl-testbed-deploy', 'asl-testbed-movement', 'asl-testbed-stacking', 'asl-testbed-british', 'asl-testbed-morale', 'asl-testbed-cc', 'asl-testbed-prisoners', 'asl-testbed-hob', 'asl-testbed-integrity', 'asl-testbed-concealment', 'asl-testbed-search', 'asl-testbed-concealment-vehicles', 'asl-testbed-flame', 'asl-testbed-demolition']);
     expect(ids({ text: 'nothing matches this' })).toEqual([]);
+  });
+
+  it('initializes every loaded local/commercial scenario cleanly', () => {
+    for (const s of COMMERCIAL_SCENARIOS) {
+      const st = staticsFor(s);
+      expect([...st.map.hexes()].length, `${s.id} map hexes`).toBeGreaterThan(0);
+      const engine = newGame(s, 'test-seed');
+      expect(Object.keys(engine.state.pieces).length, `${s.id} pieces`).toBeGreaterThan(0);
+    }
   });
 });

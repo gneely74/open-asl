@@ -17,7 +17,7 @@ export interface HexParts {
 }
 
 export function parseHex(id: string): HexParts | null {
-  const m = id.match(/^([a-z])([A-Z]+)(\d+)$/);
+  const m = id.match(/^([a-z0-9]+)([A-Z]+)(\d+)$/);
   return m ? { id, board: m[1]!, row: m[2]!, col: hexrowIndex(m[2]!), n: Number(m[3]) } : null;
 }
 
