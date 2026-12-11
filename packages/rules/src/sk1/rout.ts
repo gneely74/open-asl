@@ -1829,7 +1829,7 @@ function enterHex(ctx: Ctx, act: ActiveRout, toLoc: LocId, cost: number, lowCraw
     };
     if (by.length > 0) {
       const lead = next.escort.length
-        ? Math.min(...next.escort.map((l) => ctx.query('unit.leadership', { unit: l, for: act.unit }, smc(ctx, pieceOf(ctx, l))!.leadership)))
+        ? Math.min(...next.escort.map((l) => ctx.query('unit.leadership', { unit: l, for: act.unit, morale: true }, smc(ctx, pieceOf(ctx, l))!.leadership)))
         : 0;
       const outcome = interdictionCheck(ctx, act.unit, lead);
       if (outcome === 'reduced' || outcome === 'eliminated' || outcome === 'broken') {

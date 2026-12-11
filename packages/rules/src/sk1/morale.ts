@@ -60,6 +60,11 @@ declare module '@asl/engine' {
     'mc.leadersByMorale': { ctx: Record<string, never>; value: boolean };
     /** Whether a MC passed by exactly its Morale pins the unit (SK1 3.2.1 "a required MC"); full ASL only an IFT MC (ASLRB A7.8). */
     'mc.pinsOnExact': { ctx: { unit: PieceId; reason: string }; value: boolean };
+    /**
+     * Whether a leader is superior to all other leaders regardless of Morale Level (full ASL: a Commissar, ASLRB A25.221):
+     * checks first in his Location before non-superior leaders, and his loss causes LLMC/LLTC to leaders of equal or higher Morale.
+     */
+    'leader.superior': { ctx: { unit: PieceId }; value: boolean };
   }
 }
 
@@ -137,6 +142,8 @@ interface LeaderLossEntry {
   leaderDrm: number;
   /** A leader lost to Defensive First Fire at a moving stack: only the units moving with him take the check. */
   only?: PieceId[];
+  /** Superior leader (ASLRB A25.221 Commissar): causes LLMC/LLTC even to leaders of equal or higher Morale. */
+  superior?: boolean;
 }
 
 const LL_KEY = 'sk1.leaderLoss';
@@ -247,6 +254,7 @@ export const moraleModule: RuleModule = {
       setTags(ctx, unit, { [T.broken]: true, [T.dm]: true, [T.pinned]: null, [T.cx]: null });
       if (wasGoodLeader && hex && !inCloseCombat(ctx, unit)) {
         const l = smc(ctx, p)!;
+        const superior = ctx.query('leader.superior', { unit }, false);
         ctx.emit('sk1.leaderLoss.queued', {
           entry: {
             kind: 'LLTC',
@@ -254,6 +262,7 @@ export const moraleModule: RuleModule = {
             side: p.side,
             leaderMorale: ctx.query('unit.morale', { unit }, l.morale),
             leaderDrm: ctx.query('unit.leadership', { unit }, l.leadership),
+            ...(superior ? { superior: true } : {}),
             ...lossOnly(ctx, unit),
           },
         });
@@ -359,9 +368,12 @@ export const moraleModule: RuleModule = {
       const alive = units.filter((id) => ctx.state.pieces[id]?.loc.kind !== 'eliminated');
       // Best leader checks first; a leader who passes unharmed lends his DRM to the others.
       const byMorale = ctx.query('mc.leadersByMorale', {}, false);
+      const superior = (id: PieceId) => (ctx.query('leader.superior', { unit: id }, false) ? 1 : 0);
       const leaders = alive
         .filter((id) => smc(ctx, pieceOf(ctx, id)))
         .sort((a, b) => {
+          const sup = superior(b) - superior(a);
+          if (sup) return sup;
           const la = smc(ctx, pieceOf(ctx, a))!;
           const lb = smc(ctx, pieceOf(ctx, b))!;
           // Full ASL: "higher Morale Level leaders checking before lower" (A10.2), by current Morale; then the better leader.
@@ -374,7 +386,7 @@ export const moraleModule: RuleModule = {
       // Only to his own side, and only while unpinned and in Good Order (not in Melee): `lendsLeadershipTo`. The lenders
       // of an earlier result group of the same attack (`opts.lenders`) are held to it too.
       const lendersTo = (to: PieceId) => lenders.filter((l) => lendsLeadershipTo(ctx, pieceOf(ctx, l), pieceOf(ctx, to)));
-      const leadershipFor = (l: PieceId, to: PieceId) => ctx.query('unit.leadership', { unit: l, for: to }, smc(ctx, pieceOf(ctx, l))!.leadership);
+      const leadershipFor = (l: PieceId, to: PieceId) => ctx.query('unit.leadership', { unit: l, for: to, morale: true }, smc(ctx, pieceOf(ctx, l))!.leadership);
       const lend = (to: PieceId) => Math.min(0, ...lendersTo(to).map((l) => leadershipFor(l, to)));
       const usable = (id: PieceId) => {
         const p = pieceOf(ctx, id);
@@ -408,7 +420,7 @@ export const moraleModule: RuleModule = {
               if (e.only && !e.only.includes(p.id)) return false;
               if (ctx.query('leaderLoss.exempt', { unit: p.id }, false)) return false;
               const m = ctx.query('unit.morale', { unit: p.id }, 0);
-              if (m >= e.leaderMorale) return false;
+              if (m >= e.leaderMorale && !(e.superior && smc(ctx, p))) return false;
               return e.kind === 'LLMC' || isGoodOrder(ctx, p);
             })
             .sort(byId);
@@ -455,6 +467,7 @@ export function eliminate(ctx: Ctx, unit: PieceId, reason: string) {
   // Units in CC neither take nor cause a LLMC (SK1 3.2.1, ASLRB A10.2), so a CC kill queues none.
   if (l && hex && !inCloseCombat(ctx, unit)) {
     // Leader loss: compare against the leader's good-order morale (wounds applied).
+    const superior = ctx.query('leader.superior', { unit }, false);
     ctx.emit('sk1.leaderLoss.queued', {
       entry: {
         kind: 'LLMC',
@@ -462,6 +475,7 @@ export function eliminate(ctx: Ctx, unit: PieceId, reason: string) {
         side: p.side,
         leaderMorale: ctx.query('unit.morale', { unit }, l.morale),
         leaderDrm: ctx.query('unit.leadership', { unit }, l.leadership),
+        ...(superior ? { superior: true } : {}),
         ...lossOnly(ctx, unit),
       },
     });

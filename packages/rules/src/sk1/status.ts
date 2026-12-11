@@ -111,8 +111,10 @@ declare module '@asl/engine' {
     /**
      * Leadership DRM a leader currently exerts (wound applied); `for` names the unit receiving it
      * where there is one, so a rule can deny it to some units (SSR: no leadership across nationalities).
+     * `morale`: true for morale activities (MC, TC, PTC, Rally), where a full ASL Commissar prohibits
+     * another leader's DRM (ASLRB A25.221).
      */
-    'unit.leadership': { ctx: { unit: PieceId; for?: PieceId }; value: number };
+    'unit.leadership': { ctx: { unit: PieceId; for?: PieceId; morale?: boolean }; value: number };
     /**
      * Whether a leader who is not in Good Order still lends his DRM to the rest of an attack's checks: never in the Starter
      * Kit; full ASL, a leader gone berserk in this attack until his Berserk TCs (ASLRB A15.41, Q&A to A15.1 & A15.41).

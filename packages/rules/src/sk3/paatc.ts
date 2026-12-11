@@ -32,7 +32,7 @@ export function paatcDrm(ctx: Ctx, unit: PieceId): { drm: number; explain: { id:
   let drm = 0;
   const leaders = personnelAt(ctx, loc, p.side).filter((l) => l.id !== unit && smc(ctx, l) && isGoodOrder(ctx, l) && !isPinned(l) && !isBroken(l));
   if (leaders.length) {
-    const best = Math.min(...leaders.map((l) => ctx.query('unit.leadership', { unit: l.id, for: unit }, smc(ctx, l)!.leadership)));
+    const best = Math.min(...leaders.map((l) => ctx.query('unit.leadership', { unit: l.id, for: unit, morale: true }, smc(ctx, l)!.leadership)));
     if (best !== 0) {
       drm += best;
       explain.push({ id: 'sk3.paatc.leader', label: `${best > 0 ? '+' : ''}${best} leadership` });

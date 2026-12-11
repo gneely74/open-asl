@@ -104,7 +104,7 @@ export function ovrIllegal(env: QueryEnv, ms: MoveState, to: LocId): string | nu
 /** The leader moving with the stack who may take the OVR NTC for it: a Good Order, unpinned one (A4.15, A10.2). */
 const ntcLeader = (env: QueryEnv, ms: MoveState): PieceId | undefined =>
   ms.units.filter((u) => !!smc(env, pieceOf(env, u)) && isGoodOrder(env, pieceOf(env, u)) && !isPinned(pieceOf(env, u))).sort((a, b) => leadership(env, a) - leadership(env, b) || (a < b ? -1 : 1))[0];
-const leadership = (env: QueryEnv, l: PieceId, unit?: PieceId) => env.query('unit.leadership', { unit: l, ...(unit ? { for: unit } : {}) }, smc(env, pieceOf(env, l))!.leadership);
+const leadership = (env: QueryEnv, l: PieceId, unit?: PieceId) => env.query('unit.leadership', { unit: l, ...(unit ? { for: unit } : {}), morale: true }, smc(env, pieceOf(env, l))!.leadership);
 
 /**
  * The LOS Hindrance DRM of a Location itself: its SMOKE (A24) and, at ground level, a Hindrance terrain (an orchard, brush,

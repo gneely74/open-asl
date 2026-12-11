@@ -125,7 +125,7 @@ export function shotOdds(env: QueryEnv, attack: FireAttackCtx): ShotOdds {
    * leader of its own side lends, unpinned and in Good Order, so never one in Melee (`lendsLeadershipTo`, SK1 3.2.1).
    */
   const lentBy = (lenders: Piece[], to: Piece) =>
-    Math.min(0, ...lenders.filter((l) => lendsLeadershipTo(env, l, to)).map((l) => env.query('unit.leadership', { unit: l.id, for: to.id }, smc(env, l)!.leadership)));
+    Math.min(0, ...lenders.filter((l) => lendsLeadershipTo(env, l, to)).map((l) => env.query('unit.leadership', { unit: l.id, for: to.id, morale: true }, smc(env, l)!.leadership)));
 
   // What becomes of one unit, as chances of each state it can end in.
   type Dist = { none: number; pinned: number; broken: number; reduced: number; reducedBroken: number; elim: number };

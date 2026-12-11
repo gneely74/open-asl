@@ -272,7 +272,7 @@ export const rallyModule: RuleModule = {
       ref: 'SK1 3.1',
       label: 'leadership',
       when: ({ leader, self }) => !!leader && !self,
-      apply: (v, { leader, unit }, env) => v + env.query('unit.leadership', { unit: leader!, for: unit }, smc(env, pieceOf(env, leader!))!.leadership),
+      apply: (v, { leader, unit }, env) => v + env.query('unit.leadership', { unit: leader!, for: unit, morale: true }, smc(env, pieceOf(env, leader!))!.leadership),
     });
 
     r.event<{ unit: PieceId; dr: number; leader: PieceId | null; defId: string | null; why?: string; drm?: number; decided?: boolean }>({ type: 'sk1.leaderCreation', apply() {} });
