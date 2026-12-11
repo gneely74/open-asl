@@ -15,6 +15,7 @@ import {
   isImmediate,
   mmcLost,
   squadEquivalentsInArea,
+  unbrokenSquadEquivalents,
   vehicleExitVp,
 } from '../sk1/scenario';
 import { isBroken, isGoodOrder, mmc, smc } from '../sk1/status';
@@ -248,6 +249,12 @@ export function observeCondition(
       metric('present', squadEquivalentsInArea(env, vc).total, vc.atLeast, 'se');
       target('area', vc.hexes);
       break;
+    case 'squadEquivalentsRatio': {
+      const mine = unbrokenSquadEquivalents(env, vc.side);
+      const theirs = unbrokenSquadEquivalents(env, enemy);
+      metric('unbrokenSe', mine, theirs * vc.ratio, 'se', theirs === 0 ? '>' : '>=');
+      break;
+    }
     case 'losFirepower':
       metric('firepower', losFirepower(env, vc).total, vc.fp, 'fp');
       target('area', vc.hexes);

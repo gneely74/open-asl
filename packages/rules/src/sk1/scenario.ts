@@ -1986,6 +1986,11 @@ export function achieved(env: QueryEnv, vc: VictoryCondition): boolean {
       return vc.of.some((c) => achieved(env, c));
     case 'squadEquivalentsIn':
       return squadEquivalentsInArea(env, vc).total >= vc.atLeast;
+    case 'squadEquivalentsRatio': {
+      const mine = unbrokenSquadEquivalents(env, vc.side);
+      const theirs = unbrokenSquadEquivalents(env, otherSide(env.state, vc.side));
+      return theirs === 0 ? mine > 0 : mine >= theirs * vc.ratio;
+    }
     case 'gunsEliminatedOrCaptured':
     case 'occupyGunHexes':
     case 'afvLead':
@@ -1994,6 +1999,22 @@ export function achieved(env: QueryEnv, vc: VictoryCondition): boolean {
       // Decided by the rule pack that knows Guns (sk2.guns) or vehicles (sk3); never holds without it.
       return env.query('vc.achieved', { vc }, null) ?? false;
   }
+}
+
+/**
+ * Unbroken on-map MMC squad-equivalents of `side`: each unbroken squad counts 1, each unbroken
+ * half-squad or crew counts 0.5 (ASLRB A1.5). Leaders, broken units, and offboard/eliminated units
+ * are not counted.
+ */
+export function unbrokenSquadEquivalents(env: QueryEnv, side: SideId): number {
+  let total = 0;
+  for (const p of Object.values(env.state.pieces)) {
+    if (p.side !== side || p.loc.kind !== 'hex' || isBroken(p)) continue;
+    const m = mmc(env, p);
+    if (!m) continue;
+    total += m.kind === 'squad' ? 1 : 0.5;
+  }
+  return total;
 }
 
 /**

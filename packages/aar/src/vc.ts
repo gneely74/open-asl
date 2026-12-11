@@ -1,5 +1,5 @@
 import type { QueryEnv } from '@asl/engine';
-import { PHASE_NAME, achieved, casualtyVp, clearAreasTally, controlState, cvpGoal, exitVp, hasUnitsLeft, hexName, hexNamer, squadEquivalentsLost, statics, vpTally, type ScenarioDef, type VictoryCondition } from '@asl/rules';
+import { PHASE_NAME, achieved, casualtyVp, clearAreasTally, controlState, cvpGoal, exitVp, hasUnitsLeft, hexName, hexNamer, squadEquivalentsLost, statics, unbrokenSquadEquivalents, vpTally, type ScenarioDef, type VictoryCondition } from '@asl/rules';
 import type { AarVictory, AarVictoryItem } from '@asl/platform';
 
 /*
@@ -79,6 +79,12 @@ export function standing(env: QueryEnv, scenario: ScenarioDef, vc: VictoryCondit
       const other = scenario.sides.find((s) => s.side !== vc.side)?.side ?? vc.side;
       return { have: squadEquivalentsLost(env, vc.side), need: squadEquivalentsLost(env, other), items: [] };
     }
+    case 'squadEquivalentsRatio': {
+      const other = scenario.sides.find((s) => s.side !== vc.side)?.side ?? vc.side;
+      const have = unbrokenSquadEquivalents(env, vc.side);
+      const theirs = unbrokenSquadEquivalents(env, other);
+      return { have, need: theirs === 0 ? 0.5 : theirs * vc.ratio, items: [] };
+    }
     default:
       return { have: achieved(env, vc) ? 1 : 0, need: 1, items: [] };
   }
@@ -117,6 +123,8 @@ export function conditionText(env: QueryEnv, scenario: ScenarioDef, vc: VictoryC
       return `Hold ${vc.vp} VP of Good Order Infantry in ${vc.hexesLabel ?? 'the objective'} at game end`;
     case 'squadEquivalentsIn':
       return `Hold ${vc.atLeast} unbroken squad equivalents in ${vc.hexesLabel ?? 'the objective'} at game end${vc.afvSe ? ` (an armed mobile AFV counts ${vc.afvSe})` : ''}`;
+    case 'squadEquivalentsRatio':
+      return `Hold at least a ${vc.ratio}:1 ratio of unbroken squad equivalents over the ${plural(sideName(scenario, other))} at game end`;
     case 'gunsEliminatedOrCaptured':
       return `Eliminate${vc.eliminatedOnly ? '' : ' or capture'} every ${sideName(scenario, vc.of)} Gun`;
     case 'occupyGunHexes':
@@ -287,6 +295,12 @@ export function winningClause(env: QueryEnv, scenario: ScenarioDef, vc: VictoryC
       return met ? `Cleared ${s.have} of the ${vc.areas.length} ${vc.areasLabel ?? 'areas'}, ${s.need} needed` : `cleared ${s.need} of the ${vc.areas.length} ${vc.areasLabel ?? 'areas'} (${s.have} by game end)`;
     case 'fewerLosses':
       return met ? `Lost ${s.have} squad equivalents to the enemy's ${s.need}` : `lost fewer squad equivalents (${s.have} against ${s.need})`;
+    case 'squadEquivalentsRatio': {
+      const theirs = unbrokenSquadEquivalents(env, other);
+      return met
+        ? `Held ${s.have} unbroken squad equivalents to the ${plural(sideName(scenario, other))}' ${theirs} (≥ ${vc.ratio}:1)`
+        : `held a ${vc.ratio}:1 ratio of unbroken squad equivalents (${s.have} to ${theirs})`;
+    }
     case 'vpTally':
       return met ? `Amassed ${s.have} VP, ${s.need} needed` : `amassed ${s.need} VP (${s.have} by game end)`;
     default:

@@ -1018,6 +1018,13 @@ export type VictoryCondition =
    * MA counts as 2 squad equivalents").
    */
   | { kind: 'squadEquivalentsIn'; side: SideId; hexes: HexId[]; atLeast: number; afvSe?: number; hexesLabel?: string }
+  /**
+   * `side` wins at game end if its unbroken MMC squad-equivalents on the map are at least `ratio`
+   * times the enemy's unbroken MMC squad-equivalents (ASL Scenario A: "a favorable 3:1 ratio
+   * (Russian to German) of unbroken squad-equivalents"). If the enemy has 0 unbroken squad-equivalents,
+   * holds whenever `side` has > 0.
+   */
+  | { kind: 'squadEquivalentsRatio'; side: SideId; ratio: number }
   | { kind: 'mobileAfv'; side: SideId; atLeast: number }
   /**
    * `side` wins at game end with at least `vp` victory points summed from `sources` (S32: "+2 VP per building hex
