@@ -324,12 +324,13 @@ function renderSw(def, assetFile, face, resolver) {
       </svg>`;
       return { svg, mode: 'procedural' };
     }
+    const isMgBack = def.type === 'HMG' || def.type === 'MMG' || def.type === 'LMG';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
       <defs>${defs}</defs>${body}
       <g clip-path="url(#${clipId})">
         <line x1="12" y1="12" x2="88" y2="88" stroke="#ffffff" stroke-width="6.5" opacity="0.92"/>
         <line x1="88" y1="12" x2="12" y2="88" stroke="#ffffff" stroke-width="6.5" opacity="0.92"/>
-        ${art ? `<image href="${toDataUri(art)}" x="10" y="20" width="62" height="60" preserveAspectRatio="xMidYMid meet"/>` : fallbackWeapon(def.type, ink)}
+        ${art ? `<image href="${toDataUri(art)}" ${isMgBack ? 'x="20" y="8" width="52" height="84"' : 'x="10" y="20" width="62" height="60"'} preserveAspectRatio="xMidYMid meet"/>` : fallbackWeapon(def.type, ink)}
         ${def.repair ? `<text x="8" y="22" text-anchor="start" font-family="${FONT}" font-weight="800" font-size="18" fill="${ink}">R${def.repair}</text>` : ''}
         ${def.pp !== undefined ? `<text x="86" y="50" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="13" fill="${ink}" transform="rotate(-90 86 50)">${def.pp}PP</text>` : ''}
         ${is50 ? `<text x="10" y="90" text-anchor="start" font-family="${FONT}" font-weight="800" font-size="13" fill="${ink}">.50</text>` : ''}
@@ -356,12 +357,12 @@ function renderSw(def, assetFile, face, resolver) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
     <defs>${defs}</defs>${body}
     <g clip-path="url(#${clipId})">
-      ${art ? `<image href="${toDataUri(art)}" x="3" y="14" width="44" height="72" preserveAspectRatio="xMidYMid meet"/>` : fallbackWeapon(def.type, ink)}
+      ${art ? `<image href="${toDataUri(art)}" ${isMg ? 'x="2" y="6" width="42" height="88"' : 'x="3" y="14" width="44" height="72"'} preserveAspectRatio="xMidYMid meet"/>` : fallbackWeapon(def.type, ink)}
       ${def.id === 'am.MTR' ? `<text x="9" y="20" text-anchor="start" font-family="${FONT}" font-weight="800" font-size="13" fill="${ink}">M2</text>` : ''}
       ${isJaAtr ? `<text x="14" y="54" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="10.5" fill="${ink}" transform="rotate(-90 14 54)">20L Type 97</text>` : ''}
       <text x="93" y="21" text-anchor="end" font-family="${FONT}" font-weight="800" font-size="${title.length > 4 ? 15 : title.length > 3 ? 16 : 19}" fill="${ink}">${escXml(title)}</text>
       ${def.pp !== undefined && def.pp > 0 ? `<text x="54" y="50" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="12.5" fill="${ink}" transform="rotate(-90 54 50)">${def.pp}PP</text>` : ''}
-      ${is50 ? `<text x="41" y="66" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="11.5" fill="${ink}">.50</text>` : ''}
+      ${is50 ? `<text x="80" y="67" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="12" fill="${ink}">.50</text>` : ''}
       ${def.rof ? `<rect x="68" y="30" width="23" height="23" fill="none" stroke="${ink}" stroke-width="2.2"/><text x="79.5" y="48" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="${isJaMtr ? 14.5 : 17}" fill="${ink}">${def.rof}${isJaMtr ? '*' : ''}</text>` : ''}
       ${wpText ? `<text x="93" y="39" text-anchor="end" font-family="${FONT}" font-weight="800" font-size="11.5" fill="${ink}">${wpText}</text>` : ''}
       ${tkText ? `<text x="93" y="54" text-anchor="end" font-family="${FONT}" font-weight="800" font-size="13" fill="${ink}">${escXml(tkText)}</text>` : ''}

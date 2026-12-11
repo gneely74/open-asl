@@ -358,42 +358,42 @@
     {
       "id": "ru_svg_ruhmg",
       "nationality": "ru",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
         "ru_svg_ruHMG.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII Soviet PM1910 Maxim water-cooled heavy machine gun on its wheeled Sokolov mount with gun shield, crisp side profile view pointing left, Soviet olive green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII Soviet PM1910 Maxim water-cooled heavy machine gun with thick fluted water jacket, armored gun shield, two small wheels on Sokolov wheeled carriage, rear trail handles, and green ammo box with cloth belt, Soviet 4BO olive green and gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "ru_svg_ruhmg50",
       "nationality": "ru",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
         "ru_svg_ruHMG50.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII Soviet DShK 12.7mm heavy machine gun with finned barrel and muzzle brake on its wheeled/tripod mount, crisp side profile view pointing left, Soviet olive green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII Soviet DShK 12.7mm heavy machine gun with long finned barrel and prominent muzzle brake on a heavy tripod/wheeled mount with large ammo box beside it, Soviet 4BO olive green and dark gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "ru_svg_rummg",
       "nationality": "ru",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
         "ru_svg_ruMMG.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII Soviet SG-43 Goryunov medium machine gun on its wheeled mount, crisp side profile view pointing left, Soviet olive green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII Soviet SG-43 Goryunov medium machine gun on its compact wheeled mount with narrow armored gun shield and metal ammo box beside it, Soviet 4BO olive green and gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "ru_svg_rulmg",
       "nationality": "ru",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
         "ru_svg_ruLMG.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII Soviet DP-27 Degtyaryov light machine gun with its iconic flat top-mounted pan magazine, bipod, and wood stock, crisp side profile view pointing left, gunmetal steel and walnut wood with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII Soviet DP-27 Degtyaryov light machine gun with its iconic large flat round top-mounted pan magazine, front bipod legs, and walnut buttstock, gunmetal steel and warm brown wood. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "ru_svg_ruatr",
@@ -720,47 +720,42 @@
     {
       "id": "am_svg_amhmg",
       "nationality": "am",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
-        "am_svg_amHMG.webp",
-        "al_svg_alHMG.webp"
+        "am_svg_amHMG.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII US M1917A1 Browning water-cooled heavy machine gun mounted on a low tripod, crisp side profile view pointing left, olive drab green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII US Army Browning M1917A1 .30-caliber water-cooled heavy machine gun with thick cylindrical water jacket on a heavy tripod with splayed legs, olive drab ammo box and canvas ammo belt, US olive drab and dark gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "am_svg_amhmg50",
       "nationality": "am",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
-        "am_svg_amHMG50.webp",
-        "al_svg_alHMG50.webp"
+        "am_svg_amHMG50.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII US M2 Browning .50 caliber heavy machine gun on an M3 tripod, crisp side profile view pointing left, dark gunmetal steel and olive drab tripod with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII US Army Browning M2 .50-caliber heavy machine gun with long heavy barrel and perforated cooling shroud on a sturdy M3 tripod with splayed legs, spade grips at rear, and large .50-cal ammo box with brass belt, US olive drab and dark gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "am_svg_ammmg",
       "nationality": "am",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
-        "am_svg_amMMG.webp",
-        "al_svg_alMMG.webp"
+        "am_svg_amMMG.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII US M1919A4 Browning air-cooled medium machine gun on a low tripod, perforated barrel jacket, crisp side profile view pointing left, dark gunmetal steel and olive drab with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII US Army Browning M1919A4 .30-caliber air-cooled medium machine gun with perforated barrel shroud mounted on an M2 tripod with splayed legs and olive drab ammo box with cloth belt, US olive drab and dark gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "am_svg_amlmg",
       "nationality": "am",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
-        "am_svg_amLMG.webp",
-        "al_svg_alLMG.webp",
-        "it_svg_itLMG.webp"
+        "am_svg_amLMG.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII US M1919A6 / BAR light machine gun with bipod and buttstock, crisp side profile view pointing left, dark steel and walnut wood stock with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII US Army Browning M1919A6 light machine gun with perforated barrel jacket, front bipod legs, shoulder stock, and small ammo pouch, dark parkerized gunmetal steel and walnut wood. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "am_svg_ambaz",
@@ -1000,23 +995,22 @@
     {
       "id": "br_svg_brhmg",
       "nationality": "br",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
-        "br_svg_brHMG.webp",
-        "br_svg_brMMG.webp"
+        "br_svg_brHMG.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII British Vickers .303 water-cooled heavy machine gun with fluted cooling jacket mounted on a tripod, crisp side profile view pointing left, khaki brown-green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII British Army Vickers .303 water-cooled heavy machine gun on a heavy tripod with wide splayed legs, condenser hose and tin, brass-bound ammo box and canvas ammo belt, khaki-brown mount, brass accents, and dark gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "br_svg_brlmg",
       "nationality": "br",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
         "br_svg_brLMG.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII British Bren .303 light machine gun with its iconic curved top-mounted box magazine and front bipod, crisp side profile view pointing left, gunmetal steel and walnut wood stock with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII British Army Bren light machine gun with slim barrel, front bipod legs, dark wood stock, and top-mounted magazine seen from directly overhead, dark gunmetal steel and warm brown wood. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "br_svg_brpiat",
@@ -1205,24 +1199,22 @@
     {
       "id": "ja_svg_jahmg",
       "nationality": "ja",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
-        "ja_svg_jaHMG.webp",
-        "ja_svg_jaHMG50.webp",
-        "ja_svg_jaMMG.webp"
+        "ja_svg_jaHMG.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII Imperial Japanese Type 92 heavy machine gun with finned air-cooled barrel and side feed strip mounted on its three-legged tripod, crisp side profile view pointing left, gunmetal steel and khaki brown with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII Imperial Japanese Army Type 92 heavy machine gun with heavy finned barrel on a sturdy tripod with wide splayed legs, rear carrying handles, brass feed strip and dual ammo boxes, mustard-khaki mount and dark gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "ja_svg_jalmg",
       "nationality": "ja",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
         "ja_svg_jaLMG.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII Imperial Japanese Type 99 light machine gun with curved top-mounted magazine, finned barrel, bipod, and wood buttstock, crisp side profile view pointing left, gunmetal steel and warm wood with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII Imperial Japanese Army Type 96/99 light machine gun with finned barrel, front bipod legs, top curved magazine, and wooden buttstock, dark blued steel and warm chestnut wood. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "ja_svg_jaatr",
@@ -1339,13 +1331,12 @@
     {
       "id": "it_svg_ithmg",
       "nationality": "it",
-      "category": "sw",
+      "category": "sw_mg_topdown",
       "aspectRatio": "1:1",
       "outputs": [
-        "it_svg_itHMG.webp",
-        "it_svg_itMMG.webp"
+        "it_svg_itHMG.webp"
       ],
-      "prompt": "Clean military technical illustration of a WWII Italian Breda Mod. 37 heavy machine gun with heavy barrel and horizontal brass cartridge strip mounted on a tripod, crisp side profile view pointing left, gunmetal steel and Italian grey-green with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "WWII Italian Army Fiat-Revelli Modello 1935 heavy machine gun on a heavy tripod with wide splayed legs, spade grips, and metal ammo box with belt, Italian grey-green mount and dark gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     },
     {
       "id": "it_gun_at47",
@@ -1767,6 +1758,129 @@
         "al_role_hero-wounded.webp"
       ],
       "prompt": "Clean WWII military wargame counter illustration of a wounded WWII Allied Minor infantry hero in olive-khaki uniform and boots, helmet off with a white gauze bandage wrapped around his forehead and bandaged arm, kneeling on one knee grimly aiming a bolt-action rifle to the left, stoic defiant expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_svg_gelmg",
+      "nationality": "ge",
+      "category": "sw_mg_topdown",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_svg_geLMG.webp",
+        "ge_svg_geLMGb.webp"
+      ],
+      "prompt": "WWII German MG-34/42 light machine gun deployed on its front bipod legs with round assault drum magazine and dark wood buttstock, gunmetal grey steel and dark walnut wood. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
+    },
+    {
+      "id": "ge_svg_gemmg",
+      "nationality": "ge",
+      "category": "sw_mg_topdown",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_svg_geMMG.webp",
+        "ge_svg_geMMGb.webp"
+      ],
+      "prompt": "WWII German MG-34/42 medium machine gun mounted on a Lafette tripod with splayed tripod legs, ammunition box on the left side and metal ammo belt feeding in, field-grey tripod and gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
+    },
+    {
+      "id": "ge_svg_gehmg",
+      "nationality": "ge",
+      "category": "sw_mg_topdown",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_svg_geHMG.webp",
+        "ge_svg_geHMGb.webp"
+      ],
+      "prompt": "WWII German heavy MG-42 machine gun mounted on a full heavy Lafette 42 tripod with wide splayed legs, optical sight, ammunition box and brass ammo belt feeding from the left, field-grey mount, dark olive ammo tin, and gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
+    },
+    {
+      "id": "br_svg_brmmg",
+      "nationality": "br",
+      "category": "sw_mg_topdown",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_svg_brMMG.webp"
+      ],
+      "prompt": "WWII British Army Vickers .303 water-cooled medium machine gun with corrugated cylindrical water jacket on a khaki tripod with splayed legs and ammo box with canvas belt, khaki-olive mount and gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
+    },
+    {
+      "id": "it_svg_itlmg",
+      "nationality": "it",
+      "category": "sw_mg_topdown",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_svg_itLMG.webp"
+      ],
+      "prompt": "WWII Italian Army Breda Modello 30 light machine gun with slim barrel, front bipod legs, side-mounted magazine on the right, and wooden buttstock, gunmetal steel and warm walnut wood. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
+    },
+    {
+      "id": "it_svg_itmmg",
+      "nationality": "it",
+      "category": "sw_mg_topdown",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_svg_itMMG.webp"
+      ],
+      "prompt": "WWII Italian Army Breda M37 medium machine gun on a tripod with splayed legs, horizontal brass feed strip and olive-grey ammo box, Italian grey-green mount and gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
+    },
+    {
+      "id": "al_svg_allmg",
+      "nationality": "al",
+      "category": "sw_mg_topdown",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_svg_alLMG.webp"
+      ],
+      "prompt": "WWII Allied Minor ZB vz. 26 / FM 24/29 light machine gun with finned barrel, front bipod legs, top magazine, and wooden stock, dark gunmetal steel and walnut wood. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
+    },
+    {
+      "id": "al_svg_almmg",
+      "nationality": "al",
+      "category": "sw_mg_topdown",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_svg_alMMG.webp"
+      ],
+      "prompt": "WWII Allied Minor Browning wz. 30 medium machine gun mounted on a tripod with splayed legs and khaki-olive ammo box with cloth belt, olive-khaki mount and gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
+    },
+    {
+      "id": "al_svg_alhmg",
+      "nationality": "al",
+      "category": "sw_mg_topdown",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_svg_alHMG.webp"
+      ],
+      "prompt": "WWII Allied Minor water-cooled Maxim/Hotchkiss heavy machine gun on a heavy tripod with wide splayed legs and metal ammo box with belt, olive-khaki mount and dark gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
+    },
+    {
+      "id": "al_svg_alhmg50",
+      "nationality": "al",
+      "category": "sw_mg_topdown",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_svg_alHMG50.webp"
+      ],
+      "prompt": "WWII Allied Minor heavy 12.7mm/.50-caliber machine gun with long heavy barrel on a sturdy tripod with splayed legs and large ammo box with brass belt, olive-khaki mount and dark gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
+    },
+    {
+      "id": "ja_svg_jammg",
+      "nationality": "ja",
+      "category": "sw_mg_topdown",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_svg_jaMMG.webp"
+      ],
+      "prompt": "WWII Imperial Japanese Army Type 92 medium machine gun with thick finned air-cooled barrel on a tripod with splayed legs, side brass feed strip and mustard-khaki ammo box, mustard-olive mount and dark blued steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
+    },
+    {
+      "id": "ja_svg_jahmg50",
+      "nationality": "ja",
+      "category": "sw_mg_topdown",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_svg_jaHMG50.webp"
+      ],
+      "prompt": "WWII Imperial Japanese Army Type 93 13.2mm heavy machine gun with long heavy finned barrel on a heavy tripod with wide splayed legs and large ammo box, mustard-olive mount and dark gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
     }
   ]
 }
