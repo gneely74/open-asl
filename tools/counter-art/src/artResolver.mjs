@@ -38,7 +38,17 @@ export function createArtResolver(artDirs) {
       if (def.kind === 'crew') return get(`${n}_role_broken-hs.webp`);
       return get(`${n}_role_broken-squad.webp`);
     }
-    if (def.kind === 'leader' || def.kind === 'hero') return get(`${n}_role_leader.webp`);
+    if (def.kind === 'leader') {
+      const id = def.id;
+      const isElite = /L10[123]$/.test(id);
+      const isNco = /L8[01]$|ja\.L90$/.test(id);
+      const isJunior = /L70$|L61$|ja\.L8p1$/.test(id);
+      if (isElite && get(`${n}_role_leader-elite.webp`)) return get(`${n}_role_leader-elite.webp`);
+      if (isNco && get(`${n}_role_leader-nco.webp`)) return get(`${n}_role_leader-nco.webp`);
+      if (isJunior && get(`${n}_role_leader-junior.webp`)) return get(`${n}_role_leader-junior.webp`);
+      return get(`${n}_role_leader.webp`);
+    }
+    if (def.kind === 'hero') return get(`${n}_role_leader-elite.webp`) || get(`${n}_role_leader.webp`);
     if (def.kind === 'crew') return get(`${n}_role_crew.webp`);
     if (def.kind === 'hs') return (isEng && get(`${n}_role_hs-eng.webp`)) || get(`${n}_role_hs.webp`);
     return (isEng && get(`${n}_role_squad-eng.webp`)) || get(`${n}_role_squad.webp`);

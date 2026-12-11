@@ -246,11 +246,18 @@ function renderLeader(def, face, resolver) {
     return { svg, mode: art ? 'hd' : 'fallback' };
   }
 
+  const mirrorLeader = /L102$|L91$|L80$|L61$|ja\.L101$|ja\.L90$/.test(def.id);
+  const leaderImg = art
+    ? (mirrorLeader
+      ? `<g transform="translate(68 0) scale(-1 1)"><image href="${toDataUri(art)}" x="4" y="8" width="60" height="84" preserveAspectRatio="xMidYMid meet"/></g>`
+      : `<image href="${toDataUri(art)}" x="4" y="8" width="60" height="84" preserveAspectRatio="xMidYMid meet"/>`)
+    : fallbackInfantry('leader', 'front', ink);
+
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
     <defs>${defs}</defs>
     ${body}
     <g clip-path="url(#${clipId})">
-      ${art ? `<image href="${toDataUri(art)}" x="4" y="8" width="60" height="84" preserveAspectRatio="xMidYMid meet"/>` : fallbackInfantry('leader', 'front', ink)}
+      ${leaderImg}
       <text x="80" y="54" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="22" fill="${ink}" transform="rotate(-90 80 54)">${def.morale}${mod}</text>
     </g>
   </svg>`;

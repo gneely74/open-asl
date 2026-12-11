@@ -1407,6 +1407,252 @@
         "it_gun_svg_itAR75s_n9.webp"
       ],
       "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Italian Cannone da 75/27 field gun deployed in firing position, medium gun barrel pointing straight UP toward the top edge of the image, flat gun shield and two large wheels in middle, and a SINGLE NARROW CLOSED BOX TRAIL (NOT split apart) extending straight DOWN toward the bottom edge, Italian grey-green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ms_smoke_cloud",
+      "nationality": "shared",
+      "category": "marker",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "MS_smoke_cloud.webp"
+      ],
+      "prompt": "Clean WWII wargame counter technical illustration of a dense, billowing battlefield smoke screen bank rolling across the ground, dramatic layered curling clouds of light grey, silver-white, and charcoal-shaded smoke with bold vintage hand-inked outlines and crosshatch shading, wide horizontal cloud bank shape, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground line, no border, centered with margin."
+    },
+    {
+      "id": "ms_wp_plume",
+      "nationality": "shared",
+      "category": "marker",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "MS_wp_plume.webp"
+      ],
+      "prompt": "Clean WWII wargame counter technical illustration of an exploding white phosphorus (WP) shell burst plume rising sharply upward with dramatic billowing white-silver smoke tendrils and bright fiery sparks at its base, bold vintage hand-inked outlines and grey crosshatch shading, tall vertical plume shape, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no border, centered with margin."
+    },
+    {
+      "id": "ge_leader_elite",
+      "nationality": "ge",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_role_leader-elite.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a heroic senior WWII German Wehrmacht officer (Knight's Cross commander) in field-grey tunic, officer peaked cap, and riding boots, striding boldly forward pointing ahead with his Luger pistol while holding binoculars on his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_leader_nco",
+      "nationality": "ge",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_role_leader-nco.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a crouching WWII German Wehrmacht field sergeant (Unteroffizier) in field-grey uniform and Stahlhelm helmet peering intently through field binoculars with an MP40 slung across his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_leader_junior",
+      "nationality": "ge",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_role_leader-junior.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young WWII German Wehrmacht junior lieutenant (6+1 / 7-0) in oversized field-grey uniform and Stahlhelm helmet looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin.",
+      "status": "pending_regeneration"
+    },
+    {
+      "id": "ru_leader_elite",
+      "nationality": "ru",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_role_leader-elite.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a heroic senior Soviet Red Army commissar/commander in khaki-ochre gymnastyorka tunic, peaked cap with red star, and boots, striding boldly forward waving a raised TT-33 pistol high rallying troops, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_leader_nco",
+      "nationality": "ru",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_role_leader-nco.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a crouching Soviet Red Army field sergeant in khaki-ochre gymnastyorka tunic and SSh-40 steel helmet peering through field binoculars with a PPSh-41 submachine gun slung across his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_leader_junior",
+      "nationality": "ru",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_role_leader-junior.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young Soviet Red Army junior lieutenant (6+1 / 7-0) in khaki-ochre uniform and pilotka side cap looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin.",
+      "status": "pending_regeneration"
+    },
+    {
+      "id": "am_leader_elite",
+      "nationality": "am",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_role_leader-elite.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a heroic senior WWII US Army airborne/infantry captain in olive drab M43 field jacket and M1 steel helmet striding boldly forward waving a raised Colt .45 pistol and pointing ahead, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_leader_nco",
+      "nationality": "am",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_role_leader-nco.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a crouching WWII US Army veteran sergeant in olive drab uniform and M1 helmet peering intently through field binoculars with a Thompson SMG slung across his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_leader_junior",
+      "nationality": "am",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_role_leader-junior.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young WWII US Army second lieutenant (6+1 / 7-0) in olive drab uniform and M1 helmet looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_leader_elite",
+      "nationality": "br",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_role_leader-elite.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a heroic senior WWII British Army major in khaki battledress and officer peaked cap striding boldly forward waving a Webley revolver and swagger stick rallying troops, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_leader_nco",
+      "nationality": "br",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_role_leader-nco.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a crouching WWII British Army sergeant in khaki battledress and Brodie helmet peering through field binoculars with a Sten SMG slung across his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_leader_junior",
+      "nationality": "br",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_role_leader-junior.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young WWII British Army subaltern (6+1 / 7-0) in khaki battledress and Brodie helmet looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_leader_elite",
+      "nationality": "it",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_role_leader-elite.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a heroic senior WWII Italian Army officer in grey-green tunic and peaked cap striding forward raising his Beretta pistol rallying troops, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_leader_nco",
+      "nationality": "it",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_role_leader-nco.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a crouching WWII Italian Army sergeant in grey-green uniform and M33 helmet peering through binoculars with a Beretta SMG slung across his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_leader_junior",
+      "nationality": "it",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_role_leader-junior.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young WWII Italian Army junior officer (6+1 / 7-0) in grey-green uniform and M33 helmet looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "al_leader_elite",
+      "nationality": "al",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_role_leader-elite.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a heroic senior WWII Allied Minor officer in olive-khaki uniform and peaked cap striding boldly forward raising his pistol rallying troops, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "al_leader_nco",
+      "nationality": "al",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_role_leader-nco.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a crouching WWII Allied Minor sergeant in olive-khaki uniform and steel helmet peering through binoculars with a rifle slung across his back, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "al_leader_junior",
+      "nationality": "al",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_role_leader-junior.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young WWII Allied Minor junior lieutenant (6+1 / 7-0) in olive-khaki uniform and steel helmet looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_leader_elite",
+      "nationality": "ja",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_role_leader-elite.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a fierce senior Imperial Japanese Army officer in mustard-khaki uniform and field cap charging forward swinging a drawn katana sword overhead rallying troops, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_leader_nco",
+      "nationality": "ja",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_role_leader-nco.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a crouching Imperial Japanese Army sergeant in mustard-khaki uniform and Type 90 helmet peering through field binoculars with a Nambu pistol holstered, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_leader_junior",
+      "nationality": "ja",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_role_leader-junior.webp"
+      ],
+      "status": "pending_generation",
+      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young Imperial Japanese Army junior officer (8+1) in mustard-khaki uniform and Type 90 helmet looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
     }
   ]
 }

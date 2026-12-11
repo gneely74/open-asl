@@ -91,17 +91,19 @@ export function renderMarker(name, resolver) {
     const pal = PALETTES[nat];
     const { defs, body, clipId } = counterShell(pal);
     const ink = pal.ink;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-      <defs>${defs}</defs>${body}
+    const inner = `${body}
       <g clip-path="url(#${clipId})" font-family="${FONT}">
         ${isTur ? `<circle cx="50" cy="50" r="42" fill="none" stroke="#ffffff" stroke-width="3.5" opacity="0.9"/>` : ''}
         ${hdArt ? (isTur
           ? `<g transform="rotate(150 50 50)"><image href="${toDataUri(hdArt)}" x="16" y="10" width="68" height="76" preserveAspectRatio="xMidYMid meet"/></g>`
-          : `<image href="${toDataUri(hdArt)}" x="14" y="18" width="76" height="68" preserveAspectRatio="xMidYMid meet"/>`)
+          : `<image href="${toDataUri(hdArt)}" x="14" y="22" width="72" height="64" preserveAspectRatio="xMidYMid meet"/>`)
         : ''}
-        <text x="10" y="${isTur ? 90 : 25}" text-anchor="start" font-weight="900" font-size="22" fill="${ink}">${state.toUpperCase()}</text>
-      </g>
-    </svg>`;
+        <text x="10" y="${isTur ? 90 : 24}" text-anchor="start" font-weight="900" font-size="21" fill="${ink}">${state.toUpperCase()}</text>
+      </g>`;
+    // ORIG turret-ce/bu are 144x144 counters padded inside a 204x204 transparent canvas (offset 24,24 -> 17,17 on 142x142)
+    const svg = isTur
+      ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 142 142"><defs>${defs}</defs><g transform="translate(17 17)">${inner}</g></svg>`
+      : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${defs}</defs>${inner}</svg>`;
     return { svg, mode: hdArt ? 'hd' : 'procedural' };
   }
 
@@ -264,50 +266,65 @@ export function renderMarker(name, resolver) {
     };
   }
 
-  // Smoke & WP (matching white/grey stock, cloud/plume graphic, exact level & NMC text)
+  // Smoke & WP (HD billowing battlefield smoke & rising WP burst plume matching original layout)
   if (name === 'Smk12') {
+    const smkArt = resolver.get('MS_smoke_cloud.webp');
+    const graphic = smkArt
+      ? `<image href="${toDataUri(smkArt)}" x="4" y="51" width="92" height="44" preserveAspectRatio="xMidYMid meet"/>`
+      : smokeCloud(50, 74, '#94a3b8', '#334155');
     return {
       svg: multiLine(PALETTES.markerWarm, [
-        { text: 'Smoke', y: 25, size: 21, color: '#15803d', weight: 900 },
-        { text: '+2', x: 26, y: 49, size: 22, color: '#15803d', weight: 900 },
-        { text: 'level 2', x: 69, y: 47, size: 12.5, color: '#15803d', weight: 800 },
-      ], { graphic: smokeCloud(50, 74, '#94a3b8', '#334155') }),
-      mode: 'procedural',
+        { text: 'Smoke', y: 24, size: 21, color: '#15803d', weight: 900 },
+        { text: '+2', x: 26, y: 47, size: 22, color: '#15803d', weight: 900 },
+        { text: 'level 2', x: 69, y: 45, size: 12.5, color: '#15803d', weight: 800 },
+      ], { graphic }),
+      mode: smkArt ? 'hd' : 'procedural',
     };
   }
   if (name === 'Smk2' || name === 'Smk2gr') {
     const pal = name === 'Smk2gr' ? PALETTES.markerSmoke : PALETTES.markerWarm;
+    const smkArt = resolver.get('MS_smoke_cloud.webp');
+    const graphic = smkArt
+      ? `<image href="${toDataUri(smkArt)}" x="4" y="60" width="112" height="54" opacity="0.86" preserveAspectRatio="xMidYMid meet"/>`
+      : smokeCloud(60, 88, '#94a3b8', '#334155');
     return {
       svg: multiLine(pal, [
-        { text: 'Dispersed', y: 27, size: 20, color: '#181818', weight: 900 },
-        { text: '+2', x: 30, y: 54, size: 24, color: '#181818', weight: 900 },
-        { text: 'level 2', x: 82, y: 52, size: 14.5, color: '#181818', weight: 800 },
-      ], { size: 120, graphic: smokeCloud(60, 88, '#94a3b8', '#334155') }),
-      mode: 'procedural',
+        { text: 'Dispersed', y: 26, size: 20, color: '#181818', weight: 900 },
+        { text: '+2', x: 30, y: 52, size: 24, color: '#181818', weight: 900 },
+        { text: 'level 2', x: 82, y: 50, size: 14.5, color: '#181818', weight: 800 },
+      ], { size: 120, graphic }),
+      mode: smkArt ? 'hd' : 'procedural',
     };
   }
   if (name === 'Smk3') {
+    const smkArt = resolver.get('MS_smoke_cloud.webp');
+    const graphic = smkArt
+      ? `<image href="${toDataUri(smkArt)}" x="3" y="57" width="114" height="57" preserveAspectRatio="xMidYMid meet"/>`
+      : smokeCloud(60, 88, '#94a3b8', '#334155');
     return {
       svg: multiLine(PALETTES.markerWarm, [
-        { text: 'Smoke', y: 27, size: 23, color: '#181818', weight: 900 },
-        { text: '+3', x: 30, y: 54, size: 24, color: '#181818', weight: 900 },
-        { text: 'level 2', x: 82, y: 52, size: 14.5, color: '#181818', weight: 800 },
-      ], { size: 120, graphic: smokeCloud(60, 88, '#94a3b8', '#334155') }),
-      mode: 'procedural',
+        { text: 'Smoke', y: 26, size: 23, color: '#181818', weight: 900 },
+        { text: '+3', x: 30, y: 52, size: 24, color: '#181818', weight: 900 },
+        { text: 'level 2', x: 82, y: 50, size: 14.5, color: '#181818', weight: 800 },
+      ], { size: 120, graphic }),
+      mode: smkArt ? 'hd' : 'procedural',
     };
   }
   if (name === 'WP1' || name === 'WP2') {
     const isDisp = name === 'WP1';
-    const plume = `<path d="M52,102 L48,68 L36,42 L58,52 L60,26 L74,48 L84,38 L70,70 L68,102 Z" fill="#e2e8f0" stroke="#334155" stroke-width="2"/>`;
+    const wpArt = resolver.get('MS_wp_plume.webp');
+    const plume = wpArt
+      ? `<image href="${toDataUri(wpArt)}" x="20" y="${isDisp ? 22 : 6}" width="78" height="${isDisp ? 78 : 94}" opacity="${isDisp ? 0.88 : 1}" preserveAspectRatio="xMidYMid meet"/>`
+      : `<path d="M52,102 L48,68 L36,42 L58,52 L60,26 L74,48 L84,38 L70,70 L68,102 Z" fill="#e2e8f0" stroke="#334155" stroke-width="2"/>`;
     return {
       svg: multiLine(PALETTES.markerWarm, [
-        ...(isDisp ? [{ text: 'Dispersed', y: 24, size: 18, color: '#181818', weight: 900 }] : []),
-        { text: 'level 4', x: 18, y: 66, size: 13.5, color: '#181818', weight: 800, rot: -90 },
-        { text: 'NMC', x: 102, y: 54, size: 13, color: '#181818', weight: 900, rot: 90 },
-        { text: '+1', x: 102, y: 94, size: 16, color: '#181818', weight: 900 },
-        { text: isDisp ? 'WP +1' : 'WP +2', x: 54, y: 111, size: 18, color: '#181818', weight: 900 },
+        ...(isDisp ? [{ text: 'Dispersed', y: 23, size: 18, color: '#181818', weight: 900 }] : []),
+        { text: 'level 4', x: 16, y: 66, size: 13.5, color: '#181818', weight: 800, rot: -90 },
+        { text: 'NMC', x: 103, y: 54, size: 13, color: '#181818', weight: 900, rot: 90 },
+        { text: '+1', x: 103, y: 94, size: 16, color: '#181818', weight: 900 },
+        { text: isDisp ? 'WP +1' : 'WP +2', x: 54, y: 112, size: 18, color: '#181818', weight: 900 },
       ], { size: 120, graphic: plume }),
-      mode: 'procedural',
+      mode: wpArt ? 'hd' : 'procedural',
     };
   }
 
