@@ -2474,6 +2474,138 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
           text: `  ⬆ ${(p['units'] as string[]).map(name).join(', ')} emerge from the Sewer into ${hexLabel(p['hex'] as string)}${p['fromEncircled'] ? ' (pinned & CX from Encirclement)' : ''} (ASLRB B8.42)`,
         });
         break;
+      case 'asl.wp.updated':
+      case 'asl.tunnel.state':
+      case 'asl.oba.state':
+      case 'asl.ordnance.delibImmob.set':
+      case 'asl.specialAmmo.depleted':
+        break;
+      case 'asl.wp.placed': {
+        const marker = p['marker'] as { hex?: string; dispersed?: boolean } | undefined;
+        if (marker?.hex) {
+          out.push({
+            seq: e.seq,
+            kind: 'fire',
+            text: `  ☁ ${marker.dispersed ? 'Dispersed WP (+1)' : 'WP (+2)'} placed in ${hexLabel(marker.hex)} (ASLRB A24.3)`,
+          });
+        }
+        break;
+      }
+      case 'asl.wp.grenade':
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `  ☁ WP grenades (${name(p['unit'] as string)} → ${hexLabel(p['to'] as string)}): dr ${p['dr']} ≤ ${p['needed']} — ${p['placed'] ? 'WP placed' : 'no WP'} (ASLRB A24.3, A25.34)`,
+        });
+        break;
+      case 'asl.crest.set': {
+        const dirs = ['N', 'NE', 'SE', 'S', 'SW', 'NW'];
+        const dir = dirs[Number(p['ca'] ?? 0)] ?? String(p['ca']);
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `  ▲ ${name(p['unit'] as string)} claims Crest status in ${hexLabel(p['hex'] as string)} facing ${dir} (ASLRB B20.9)`,
+        });
+        break;
+      }
+      case 'asl.crest.clear':
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `  ▼ ${name(p['unit'] as string)} drops Crest status (ASLRB B20.95)`,
+        });
+        break;
+      case 'asl.bridge.destroyed':
+        out.push({
+          seq: e.seq,
+          kind: 'fire',
+          text: `  ✸ Bridge in ${hexLabel(p['hex'] as string)} is destroyed (ASLRB B6.33)`,
+        });
+        break;
+      case 'asl.tunnel.recorded':
+        out.push({
+          seq: e.seq,
+          kind: 'info',
+          text: `  Tunnel recorded between ${hexLabel(p['a'] as string)} and ${hexLabel(p['b'] as string)} (ASLRB B8.6)`,
+        });
+        break;
+      case 'asl.tunnel.entered':
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `  ⬇ ${(p['units'] as string[]).map(name).join(', ')} enter the tunnel from ${hexLabel(p['from'] as string)} toward ${hexLabel(p['to'] as string)} (ASLRB B8.61)`,
+        });
+        break;
+      case 'asl.tunnel.emerged':
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `  ⬆ ${(p['units'] as string[]).map(name).join(', ')} emerge from the tunnel into ${hexLabel(p['hex'] as string)}${p['eliminated'] ? ' — eliminated!' : p['fromEncircled'] ? ' (pinned & CX)' : ''} (ASLRB B8.61)`,
+        });
+        break;
+      case 'asl.ordnance.delibImmob':
+        out.push({
+          seq: e.seq,
+          kind: 'fire',
+          text: `  ✸ Deliberate Immobilization vs ${name(p['target'] as string)}: ${p['immobilized'] ? 'Immobilized!' : 'no effect'} (ASLRB C5.7)`,
+        });
+        break;
+      case 'asl.specialAmmo.depletion':
+        out.push({
+          seq: e.seq,
+          kind: 'info',
+          text: `  ${name(p['piece'] as string)} ${p['ammo']} check: DR ${p['dr']} vs ${p['depletion']} — ${p['depleted'] ? 'depleted' : 'available'} (ASLRB C8.9)`,
+        });
+        break;
+      case 'asl.specialAmmo.wpHit':
+        out.push({
+          seq: e.seq,
+          kind: 'fire',
+          text: `  ☁ Ordnance ${p['dispersed'] ? 'Dispersed WP (+1)' : 'WP (+2)'} hit in ${hexLabel(p['hex'] as string)} (ASLRB C8.6)`,
+        });
+        break;
+      case 'asl.oba.contact':
+        out.push({
+          seq: e.seq,
+          kind: 'check',
+          text: `  📡 OBA ${p['maintenance'] ? 'Maintenance' : 'Contact'} (${name(p['observer'] as string)}): DR ${p['dr']} (final ${p['final']} ≤ ${p['needed']}) — ${p['malfunctioned'] ? 'malfunctioned!' : p['passed'] ? 'Contact' : 'no contact'} (ASLRB C1.2)`,
+        });
+        break;
+      case 'asl.oba.access':
+        out.push({
+          seq: e.seq,
+          kind: 'check',
+          text: `  🎴 OBA Battery Access draw: ${p['chit'] === 'black' ? 'Black — Access granted' : p['cancelled'] ? '2nd Red — Battery permanently cancelled!' : p['extraChit'] ? 'Red (Extra Chit — returned to deck)' : 'Red — Access denied'} (ASLRB C1.21)`,
+        });
+        break;
+      case 'asl.oba.ar':
+        out.push({
+          seq: e.seq,
+          kind: 'fire',
+          text: `  ✸ OBA AR at ${hexLabel(p['arHex'] as string)} (${p['mission']}): accuracy dr ${p['accuracyDr']} — ${p['accurate'] ? `Accurate SR in ${hexLabel(p['srHex'] as string)}` : `Inaccurate, drifts to ${hexLabel(p['srHex'] as string)}`} (ASLRB C1.3)`,
+        });
+        break;
+      case 'asl.oba.correct':
+        out.push({
+          seq: e.seq,
+          kind: 'fire',
+          text: `  ◎ OBA Correction toward ${hexLabel(p['targetHex'] as string)}: accuracy dr ${p['accuracyDr']} — ${p['accurate'] ? `Accurate in ${hexLabel(p['landedHex'] as string)}` : `drifts to ${hexLabel(p['landedHex'] as string)}`} (ASLRB C1.4)`,
+        });
+        break;
+      case 'asl.oba.ffe':
+        out.push({
+          seq: e.seq,
+          kind: 'fire',
+          text: `  ✸ OBA ${p['stage']} (${p['mission']}) at ${hexLabel(p['hex'] as string)}${p['fp'] ? ` · ${p['fp']} FP across 7-hex blast area` : ''} (ASLRB C1.5)`,
+        });
+        break;
+      case 'asl.oba.cancelled':
+        out.push({
+          seq: e.seq,
+          kind: 'info',
+          text: `  ✖ OBA ${p['wasFfe'] ? 'FFE' : 'SR'} cancelled (ASLRB C1.35)`,
+        });
+        break;
       case 'sk4.ja.stepReduced': {
         const to = counters[p['to'] as string];
         out.push({ seq: e.seq, kind: 'info', text: `  ↓ Step Reduction (SK4 8.1.2): ${asDef(p['unit'] as string, p['from'] as string)} becomes ${to ? defLabel(to) : p['to']}${p['broken'] ? ', broken' : ''}` });

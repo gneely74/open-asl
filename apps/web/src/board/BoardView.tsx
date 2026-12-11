@@ -17,6 +17,7 @@ import { WRECK_PREFIX, wreckTexture } from './wreckArt';
 import type { BoardFx } from '../fx/useGameFx';
 import type { WeatherFxKind } from '../game/weatherView';
 import { smoke58Chits } from '../game/smoke';
+import { wpAt } from '@asl/rules';
 import { sniperCounters } from '../game/sniper';
 import { releaseCaptureSource, setCaptureSource } from './capture';
 import { personnelStack } from './stacking';
@@ -3880,7 +3881,11 @@ export function BoardView({
       const locMarkers: string[] = [];
       // One ½" Smoke grenade counter per grenade placed in the hex (SK4 3.3.1; ASLRB A24.2), not the ⅝" Dispersed Smoke.
       for (let i = 0; i < smokeGrenades(markers); i++) locMarkers.push('Smk12');
-      for (const c of smoke58Chits(markers)) locMarkers.push(c.marker);
+      const s58 = smoke58Chits(markers);
+      for (const c of s58) locMarkers.push(c.marker);
+      if (!s58.some((c) => c.marker === 'WP1' || c.marker === 'WP2')) {
+        for (const w of wpAt(env as never, hex)) locMarkers.push(w.dispersed ? 'WP1' : 'WP2');
+      }
       if (markers['cc']) locMarkers.push('CC');
       if (markers['melee']) locMarkers.push('Melee');
       if (markers[CAVE_GONE] && caveHexes.has(hex)) locMarkers.push('CaveOG');

@@ -205,6 +205,8 @@ import { enemyVehicleAt, shotContext } from '@asl/rules';
 import { ACQ_CHOICE_DECISION, CONCEAL_RTPH_DECISION, backblastFrom, mmc, squadEquivalents, LEADER_PTC_DECISION, ONCE_DR_DECISION, actionIllegal, onceDrRules, ordnanceWeaponIllegal, banzaiStepRefusal, banzaiSteps, banzaiState, banzaiWindowsPending, concealRtphUnits, concealmentActive, declareIllegal as banzaiIllegal, dcChargeOptions, isJapanese, obConcealment, redactState } from '@asl/rules';
 import { hwCandidates, hwDeclareIllegal, hwState, hwStepIllegal, hwWindowsPending } from '@asl/rules';
 import { SEWER_LOST_DECISION, manholeUsable, sewerDestinations, sewerEmergeIllegal, sewerEnterIllegal, sewerState, sewersParams } from '@asl/rules';
+import { isRoofLoc } from '@asl/rules';
+import { crestEntries, obaHudModules, obaWheelEntries, tunnelEntries, wpGrenadeEntries, type GroupedWheelOption, type SimpleWheelOption } from './game/chaptersBcEntries';
 import { counterTerrainIllegal, defaultFortPlacement, fortArea, fortCounters, fortKindName, fortPlaceIllegal, fortPools, fortSetupIllegal, fortificationView, fortificationsParams, hipIllegal, isPillboxLoc, roadblockExtension, type FortPlacement } from '@asl/rules';
 import { CZ_OVR_DECISION, MANDATORY_TPBF, OFFBOARD_SETUP_DECISION, OVR_EVADE, OVR_PLACE, entryCz, isPlacementHex, obCz } from '@asl/rules';
 import { SNIPER_CHOICE_DECISION, SNIPER_PLACE_DECISION, SNIPER_REPOSITION_DECISION, currentSan, sniperPlaceIllegal } from '@asl/rules';
@@ -5091,11 +5093,12 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
           const err = plain(placementIllegal(shownEnv, placing.owner, todo, next, true) ?? (pb || levels.some(isPillboxLoc) ? fortSetupIllegal(shownEnv, placing.owner, { type: 'setup.place', side: placing.owner, decisionId: placing.id, placements: next, beneath: [...pendingBeneath].filter((id) => next[id] && !isPillboxLoc(next[id]!)) }) : null));
           const lv = levelOfLoc(loc);
           const cave = isCaveLoc(loc);
+          const roof = isRoofLoc(loc);
           items.push(
-            action(cave ? 'Set up in the Cave' : pb ? `Set up in the pillbox (room for ${pbCap} squad${pbCap === 1 ? '' : 's'})` : lv ? `Set up at level ${lv}` : levels.some(isCaveLoc) ? 'Set up on the hill' : levels.some(isPillboxLoc) ? 'Set up outside the pillbox' : 'Set up on the ground', () => { setPending(next); setError(null); }, {
-              icon: cave ? '◒' : pb ? '▣' : lv ? '▲' : '▼',
+            action(cave ? 'Set up in the Cave' : pb ? `Set up in the pillbox (room for ${pbCap} squad${pbCap === 1 ? '' : 's'})` : roof ? 'Set up on the rooftop' : lv ? `Set up at level ${lv}` : levels.some(isCaveLoc) ? 'Set up on the hill' : levels.some(isPillboxLoc) ? 'Set up outside the pillbox' : 'Set up on the ground', () => { setPending(next); setError(null); }, {
+              icon: cave ? '◒' : pb ? '▣' : roof || lv ? '▲' : '▼',
               disabled: !!err,
-              hint: err ?? `${who.length === 1 ? pieceLabel(env, who[0]) : `These ${who.length} units`} ${cave ? 'in the Cave Location, under the Cave counter (+2 TEM; S70 SSR 2)' : pb ? `inside the pillbox, a Location of its own (ASLRB B30.1, B30.111)` : lv ? `on level ${lv} of the building (Level counter, ASLRB B23.421)` : 'on the ground level'}; tick units in the stack card to move only some`,
+              hint: err ?? `${who.length === 1 ? pieceLabel(env, who[0]) : `These ${who.length} units`} ${cave ? 'in the Cave Location, under the Cave counter (+2 TEM; S70 SSR 2)' : pb ? `inside the pillbox, a Location of its own (ASLRB B30.1, B30.111)` : roof ? 'on the rooftop of the building (ASLRB B23.8)' : lv ? `on level ${lv} of the building (Level counter, ASLRB B23.421)` : 'on the ground level'}; tick units in the stack card to move only some`,
             }),
           );
         }
@@ -5670,6 +5673,13 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
             }
           }
         }
+        // Full ASL Tunnels (ASLRB B8.61): units in tunnel transit may emerge into the destination hex during the MPh.
+        if (fullAslRules && owner) {
+          for (const e of tunnelEntries(env, hex, owner, [], phase, (a) => plain(session.check(a as never)))) {
+            if ('items' in e) items.push(group(e.label, e.items.map((x) => action(x.label, () => run(x.action as never, true), { icon: x.icon, disabled: x.disabled, hint: x.hint })), { icon: e.icon, hint: e.hint }));
+            else items.push(action(e.label, () => run(e.action as never, true), { icon: e.icon, disabled: e.disabled, hint: e.hint }));
+          }
+        }
         // S71 SSR 2: a Japanese unit with a DC may charge an AFV alone, then attack it in CC (CCV 5, -3).
         // Offered without the LOS requirement, which is checked when the charge is declared (ASLRB A6.11).
         const dcCharges = owner ? dcChargeOptions(env, owner, { skipLos: true }).filter((a) => own.includes(a.leader)) : [];
@@ -5866,12 +5876,13 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
         if (!elsewhere && ms.hex)
           for (const a of legal.filter((x) => x.type === 'move.step' && hexOfLoc(x['to'] as string) === ms.hex && !isPillboxLoc(x['to'] as string) && !(ms.sub === 'pb' && x['to'] === ms.hex))) {
             const to = a['to'] as string;
-            const up = levelOfLoc(to) > (ms.level ?? 0);
+            const roof = isRoofLoc(to);
+            const up = roof || levelOfLoc(to) > (ms.level ?? 0);
             const cost = env.query('move.stepCost', { ms, to }, 1);
             items.push(
-              action(levelOfLoc(to) ? `Level ${levelOfLoc(to)} · ${cost} MF` : `Ground · ${cost} MF`, () => run({ type: 'move.step', to }, true), {
+              action(roof ? `Rooftop · ${cost} MF` : levelOfLoc(to) ? `Level ${levelOfLoc(to)} · ${cost} MF` : `Ground · ${cost} MF`, () => run({ type: 'move.step', to }, true), {
                 icon: up ? '▲' : '▼',
-                hint: `${up ? 'Up' : 'Down'} the stairs of ${hexLabel(ms.hex)} (ASLRB B23.4); the defender may fire at the stack there`,
+                hint: roof ? `Onto the rooftop of ${hexLabel(ms.hex)} (ASLRB B23.8); the defender may fire at the stack there` : `${up ? 'Up' : 'Down'} the stairs of ${hexLabel(ms.hex)} (ASLRB B23.4); the defender may fire at the stack there`,
               }),
             );
           }
@@ -5911,6 +5922,24 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
           items.push(action('Place DC…', () => setMode(mode === 'dc' ? 'normal' : 'dc'), { icon: '✸', active: mode === 'dc', disabled: !!dcWhy, hint: dcWhy ?? 'Then click an amber hex: an adjacent hex, enemy-held ones included. Placing costs the MF entering it would, spent in this hex, so place it before the stack\'s MF run out or it ends its move (SK1 4.3; an enemy AFV there is the target: a PAATC first, SK4 4.3)' }));
         }
         if (ms.hex) {
+          // Full ASL WP grenades (ASLRB A24.3, A25.34, A25.46) and Depression Crest status (ASLRB B20.9).
+          if (!elsewhere && fullAslRules && !ms.vehicle) {
+            const checkFn = (a: Record<string, unknown>) => plain(session.check(a as never));
+            const wpGroup = wpGrenadeEntries(env, ms, checkFn);
+            if (wpGroup) {
+              items.push(
+                group(
+                  wpGroup.label,
+                  wpGroup.items.map((x) => action(x.label, () => run(x.action as never, true), { icon: x.icon, disabled: x.disabled, hint: x.hint })),
+                  { icon: wpGroup.icon, hint: wpGroup.hint },
+                ),
+              );
+            }
+            for (const e of crestEntries(env, ms.hex, ms.units, checkFn)) {
+              if ('items' in e) items.push(group(e.label, e.items.map((x) => action(x.label, () => run(x.action as never, true), { icon: x.icon, disabled: x.disabled, hint: x.hint })), { icon: e.icon, hint: e.hint }));
+              else items.push(action(e.label, () => run(e.action as never, true), { icon: e.icon, disabled: e.disabled, hint: e.hint }));
+            }
+          }
           // Recovery (and so capture of an enemy weapon, SK1 5.5 / ASLRB A21.1) by a moving unit of the player's choosing
           // (ticking a mover here means leaving it behind, so there is no shortcut by selection).
           const rec = recoverMenu('move.recover', unpossessedSwAt(env, ms.hex), ms.units.map((u) => state.pieces[u]!).filter(Boolean));
@@ -6774,8 +6803,9 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
           items.push(action(into ? 'Advance into the pillbox' : 'Advance out of the pillbox', () => run({ type: 'advance', units, to }), { icon: into ? '⌂' : '⬆', disabled: !!why, hint: why ?? (into ? 'Into the pillbox of this hex: one Location (ASLRB A4.7)' : 'Out of the pillbox, halting in its hex, even beside the enemy (ASLRB B30.6)') }));
           continue;
         }
-        const up = levelOfLoc(to) > levelOfLoc(at);
-        items.push(action(up ? `Advance up to level ${levelOfLoc(to)}` : 'Advance down to the ground', () => run({ type: 'advance', units, to }), { icon: up ? '▲' : '▼', disabled: !!why, hint: why ?? 'Up or down the stairs of this hex: an advance of one Location (ASLRB A4.7, B23.422)' }));
+        const roof = isRoofLoc(to);
+        const up = roof || levelOfLoc(to) > levelOfLoc(at);
+        items.push(action(roof ? 'Advance onto the rooftop' : up ? `Advance up to level ${levelOfLoc(to)}` : 'Advance down to the ground', () => run({ type: 'advance', units, to }), { icon: up ? '▲' : '▼', disabled: !!why, hint: why ?? (roof ? 'Onto the rooftop of this building: an advance of one Location (ASLRB B23.8)' : 'Up or down the stairs of this hex: an advance of one Location (ASLRB A4.7, B23.422)') }));
       }
       // Full ASL: from beneath a trench into the bunker of the next hex, along the trench (ASLRB B30.8).
       for (const to of at && fullAslRules ? adjacentLocs(env, at).filter((l) => isPillboxLoc(l) && hexOfLoc(l) !== hex) : []) {
@@ -6805,6 +6835,16 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
             }),
           );
         }
+      }
+      // Full ASL Crest status (ASLRB B20.9) and Tunnels (ASLRB B8.61) in the APh.
+      if (fullAslRules && owner) {
+        const checkFn = (a: Record<string, unknown>) => plain(session.check(a as never));
+        const toItem = (e: SimpleWheelOption | GroupedWheelOption): WheelItem =>
+          'items' in e
+            ? group(e.label, e.items.map((x) => action(x.label, () => run(x.action as never, true), { icon: x.icon, disabled: x.disabled, hint: x.hint })), { icon: e.icon, hint: e.hint })
+            : action(e.label, () => run(e.action as never, true), { icon: e.icon, disabled: e.disabled, hint: e.hint });
+        for (const e of crestEntries(env, hex, units, checkFn)) items.push(toItem(e));
+        for (const e of tunnelEntries(env, hex, owner, units, phase, checkFn)) items.push(toItem(e));
       }
       // A vehicle may still Button Up or go CE in the APh (SK4 3.7, ASLRB D5.33).
       const vehiclesHere = vehiclesIn(hex).filter((v) => v.loc.kind === 'hex');
@@ -6869,6 +6909,14 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
       const call = (observer: PieceId) => run({ type: 'ssr.oba', hex, observer }, true);
       if (spotters.length === 1) items.push(action(`${label}: ${pieceLabel(env, spotters[0]!)} observes`, () => call(spotters[0]!.id), { icon: '✸', hint }));
       else if (spotters.length > 1) items.push(group(label, spotters.map((l) => action(`${pieceLabel(env, l)} observes`, () => call(l.id), { hint })), { icon: '✸', hint }));
+    }
+    // Full ASL Offboard Artillery (ASLRB C1.1–C1.7): Radio/Phone Contact, Battery Access, AR/SR/FFE placement, correction, conversion, advance, and cancel.
+    if (decision.kind === 'phase' && fullAslRules && owner && (phase === 'PFPh' || phase === 'DFPh')) {
+      const checkFn = (a: Record<string, unknown>) => plain(session.check(a as never));
+      for (const e of obaWheelEntries(env, hex, owner, phase, checkFn)) {
+        if ('items' in e) items.push(group(e.label, e.items.map((x) => action(x.label, () => run(x.action as never, true), { icon: x.icon, disabled: x.disabled, hint: x.hint })), { icon: e.icon, hint: e.hint }));
+        else items.push(action(e.label, () => run(e.action as never, true), { icon: e.icon, disabled: e.disabled, hint: e.hint }));
+      }
     }
     return items;
   }
@@ -7969,6 +8017,38 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
                         </button>
                       ))}
                     </div>
+                  </div>
+                );
+              })()}
+              {decision.kind === 'phase' && fullAslRules && owner && (phase === 'PFPh' || phase === 'DFPh') && (() => {
+                const obaMods = obaHudModules(env, owner, phase, (a) => plain(session.check(a as never)));
+                if (obaMods.length === 0) return null;
+                return (
+                  <div className="composer">
+                    <h3>Offboard Artillery (C1)</h3>
+                    {obaMods.map((m) => (
+                      <div key={m.id} style={{ marginTop: 6 }}>
+                        <p className="hint" style={{ margin: '2px 0' }}>
+                          <b>{m.title}</b> ({m.fp} FP · {m.blacksLeft}B/{m.redsLeft}R{m.redDrawn ? `, ${m.redDrawn} red drawn` : ''}) — {m.statusText}
+                          {m.preRegHex ? ` · Pre-Reg ${hexLabel(m.preRegHex)}` : ''}
+                        </p>
+                        {m.quickActions.length > 0 && (
+                          <div className="buttons">
+                            {m.quickActions.map((qa) => (
+                              <button
+                                key={qa.label}
+                                className={qa.primary ? 'primary' : 'ghost'}
+                                disabled={qa.disabled}
+                                title={qa.hint}
+                                onClick={() => run(qa.action as never, true)}
+                              >
+                                {qa.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 );
               })()}

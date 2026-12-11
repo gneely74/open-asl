@@ -3,7 +3,8 @@ import { guardLine, prisonerLines } from '../game/prisoners';
 import { hobLines, woundMarker, woundedHeroFace } from '../game/heatOfBattle';
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { HexId, Piece, PieceId, QueryEnv } from '@asl/engine';
-import { HW_TAG, isCz, czAt, locKey, realConcealedAt, bunkerTrenches, controlState, hexName, laborLoc, pillboxLoc, entrenchmentAt, entrenchmentName, haltedUnits, isEntrenched, lastMineAttacks, roadblockObstacles, sewerLoc, sewerState, stunLabel } from '@asl/rules';
+import { HW_TAG, crestCaOf, inCrest, isCz, czAt, locKey, realConcealedAt, bunkerTrenches, controlState, hexName, laborLoc, pillboxLoc, entrenchmentAt, entrenchmentName, haltedUnits, isEntrenched, lastMineAttacks, roadblockObstacles, sewerLoc, sewerState, stunLabel, wpAt } from '@asl/rules';
+import { obaMarkersAt } from '../game/chaptersBcEntries';
 import { AMMO_NAME, smokeDispenserLabel, acquisitionsAt, ammoOut, defOf, fireAt, fireMarker, fireNumbers, fortCounters, fortKindName, gunIdent, isWeaponDef, locationsOf, moveState, parseLabor, rubbleAt, shownFireMarker, smokeDrm, smokeGrenades, stackOrder, swHeldBy, terrainOf, windOf, type Statics, type VehicleDef } from '@asl/rules';
 import { counterImage, cxMarker, markerImage } from '../game/assets';
 import { ownCzNote, qmarkArt, standInNote } from '../game/cz58Entries';
@@ -151,6 +152,10 @@ function statusOf(env: QueryEnv, p: Piece): Status[] {
   if (t['banzai'] !== undefined) out.push({ label: t['banzai'] === 'charging' ? 'Banzai Charge' : 'Banzai (charged)', marker: 'Banzai' });
   if (t[HW_TAG] === true) out.push({ label: 'HW · Human Wave (+1 morale, Lax)' });
   if (t['sewerConcealed'] === true) out.push({ label: 'Sewer concealed' });
+  if (inCrest(env, p.id)) {
+    const caDir = ['N', 'NE', 'SE', 'S', 'SW', 'NW'][crestCaOf(env, p.id) ?? 0];
+    out.push({ label: caDir ? `Crest (${caDir})` : 'Crest' });
+  }
   if (t['caLocked']) out.push({ label: 'turned (cannot move)' });
   if (t['hazardous']) out.push({ label: 'hazardous movement' });
   if (t['manhandled']) out.push({ label: 'manhandled' });
@@ -363,8 +368,10 @@ function locationMarkers(env: QueryEnv, hex: HexId): { marker: string; label: st
   const grenades = smokeGrenades(m);
   for (let i = 0; i < grenades; i++) out.push({ marker: 'Smk12', label: grenades > 1 ? `Smoke grenades ${i + 1} of ${grenades}: +${smokeDrm(env, hex)} in all, at most +3` : 'Smoke grenades (+2)' });
   const s58 = smoke58Chits(m);
-  const several = grenades + s58.length > 1;
-  for (const c of s58) out.push(several ? { ...c, label: `${c.label}: +${smokeDrm(env, hex)} in all, at most +3` } : c);
+  const hasWp58 = s58.some((c) => c.marker === 'WP1' || c.marker === 'WP2');
+  const wps = hasWp58 ? [] : wpAt(env, hex).map((w) => (w.dispersed ? { marker: 'WP1', label: 'Dispersed WP (+1)' } : { marker: 'WP2', label: 'WP (+2)' }));
+  const several = grenades + s58.length + wps.length > 1;
+  for (const c of [...s58, ...wps]) out.push(several ? { ...c, label: `${c.label}: +${smokeDrm(env, hex)} in all, at most +3` } : c);
   if (m['cc']) out.push({ marker: 'CC', label: 'Close Combat' });
   if (m['melee']) out.push({ marker: 'Melee', label: 'Melee' });
   const rfp = m['residualFp'] as number | undefined;
@@ -402,7 +409,7 @@ export function stackIn(env: QueryEnv, hex: HexId): { piece: Piece; held: Piece[
 
 /** Whether the card has anything to list in a hex (a counter, or a fortification this viewer may see): without, it is not drawn. */
 export function hasPeek(env: QueryEnv, hex: HexId): boolean {
-  return stackIn(env, hex).length > 0 || fortLines(env, hex).length > 0 || laneLines(env, hex).length > 0;
+  return stackIn(env, hex).length > 0 || fortLines(env, hex).length > 0 || laneLines(env, hex).length > 0 || obaMarkersAt(env, hex).length > 0;
 }
 
 /** The building level a counter stands on (full ASL; 0 at ground level and off the map). */
@@ -420,11 +427,15 @@ export function StackPeek({ env, hex, at, bounds, placements, rotation, interact
   const stack = stackIn(env, hex);
   const forts = fortLines(env, hex);
   const lanes = laneLines(env, hex);
+  const obaMarks = obaMarkersAt(env, hex);
   // As `hasPeek`: nothing to list, no card.
-  if (stack.length === 0 && forts.length === 0 && lanes.length === 0) return null;
+  if (stack.length === 0 && forts.length === 0 && lanes.length === 0 && obaMarks.length === 0) return null;
   // A pillbox is a Location of its own (B30.1): its units are listed under their own heading, above the ground's.
   const inPillbox = (p: Piece) => p.loc.kind === 'hex' && p.loc.sub === 'pb';
   const pillboxUnits = stack.filter((e) => inPillbox(e.piece));
+  // A Rooftop Location (B23.8): listed above the building's upper levels.
+  const onRoof = (p: Piece) => p.loc.kind === 'hex' && p.loc.sub === 'roof';
+  const roofUnits = stack.filter((e) => onRoof(e.piece));
   // A Sewer Location is subterranean (B8.2): its units are listed under their own heading, below the ground's.
   const inSewer = (p: Piece) => p.loc.kind === 'hex' && p.loc.sub === 'sewer';
   const sewerUnits = stack.filter((e) => inSewer(e.piece));
@@ -434,7 +445,7 @@ export function StackPeek({ env, hex, at, bounds, placements, rotation, interact
     sewerRec?.emergence === 'discovered' ? 'Discovered' : sewerRec?.emergence === 'emerge' ? 'May Emerge' : sewerRec?.emergence === 'stay' ? 'Stay' : null,
   ].filter(Boolean);
   const sewerHeading = sewerTags.length ? `Sewer (${sewerTags.join(', ')})` : 'Sewer';
-  const aboveUnits = stack.filter((e) => !inPillbox(e.piece) && !inSewer(e.piece));
+  const aboveUnits = stack.filter((e) => !inPillbox(e.piece) && !onRoof(e.piece) && !inSewer(e.piece));
   const aboveLevels = [...new Set(aboveUnits.map((e) => levelOfPiece(e.piece)))].sort((a, b) => b - a);
   // A concealed enemy stack is its "?" and the counters beneath it (SK4 8.3: the height of a stack is plain to see).
   const beneath = (p: Piece) => (defOf(env, p).kind === 'unknown' && typeof p.tags['counters'] === 'number' ? (p.tags['counters'] as number) : 0);
@@ -611,6 +622,17 @@ export function StackPeek({ env, hex, at, bounds, placements, rotation, interact
                 </li>,
               ]
             : []),
+        ]}
+        {obaMarks.map((o) => (
+          <li key={`oba-${o.moduleId}`} className="peek-loc loc-head upper">
+            ✸ {o.label}
+          </li>
+        ))}
+        {roofUnits.length > 0 && [
+          <li key="roof" className="peek-loc loc-head upper">
+            Rooftop
+          </li>,
+          ...roofUnits.map((e) => [...[...e.held].reverse().map((h) => row(h, true)), row(e.piece, false)]),
         ]}
         {aboveLevels.length < 2
           ? aboveUnits.map((e) => [...[...e.held].reverse().map((h) => row(h, true)), row(e.piece, false)])

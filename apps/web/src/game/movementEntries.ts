@@ -56,7 +56,7 @@ export function minimumMoveNote(env: QueryEnv, ms: MoveState, to: string, units:
  * Double Time waits for the player. In the Starter Kit Double Time is declared only as the move starts (SK1 3.3) and
  * `move.doubleTime` is never legal, so a spent stack there ends as before.
  */
-export const MOVE_GOES_ON: ReadonlySet<string> = new Set(['move.step', 'move.manhandle', 'move.smoke', 'move.recover', 'move.placeDc', 'move.breach', 'move.exit', 'move.doubleTime']);
+export const MOVE_GOES_ON: ReadonlySet<string> = new Set(['move.step', 'move.manhandle', 'move.smoke', 'move.wp', 'move.recover', 'move.placeDc', 'move.breach', 'move.exit', 'move.doubleTime']);
 /** A legal action lets the spent stack go on (see `MOVE_GOES_ON`). */
 export const moveGoesOn = (legal: readonly { type: string }[]) => legal.some((a) => MOVE_GOES_ON.has(a.type));
 
