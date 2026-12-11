@@ -25,6 +25,11 @@ export function MemberPresence() {
   return auth.status === 'member' ? <Presence uid={auth.user.uid} /> : null;
 }
 
+function newConnectionId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 function Presence({ uid }: { uid: string }) {
   const location = useLocation();
   const area = areaOf(location.pathname);
@@ -33,7 +38,7 @@ function Presence({ uid }: { uid: string }) {
   const writeRef = useRef<() => void>(() => {});
   useEffect(() => writeRef.current(), [area]);
   useEffect(() => {
-    const connectionId = crypto.randomUUID();
+    const connectionId = newConnectionId();
     const connection = ref(realtime, `presence/${uid}/${connectionId}`);
     const disconnect = onDisconnect(connection);
     let lastInput = Date.now();

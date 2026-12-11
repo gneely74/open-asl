@@ -119,7 +119,7 @@ export default defineConfig({
   publicDir: 'art',
   server: {
     port: 5173,
-    host: '127.0.0.1',
+    host: DEV_ENV['VITE_DEV_HOST'] || '127.0.0.1',
     // Extra host names the dev server answers to, e.g. behind a reverse proxy: VITE_DEV_ALLOWED_HOSTS=.example.net,dev.example.org
     allowedHosts: ['localhost', ...(DEV_ENV['VITE_DEV_ALLOWED_HOSTS'] ?? '').split(',').map((h) => h.trim()).filter(Boolean)],
     proxy: {

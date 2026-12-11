@@ -8,6 +8,7 @@ import { getStorage } from 'firebase/storage';
 import { getDatabase } from 'firebase/database';
 import type { CallableName, Callables } from '@asl/platform';
 import { unreleasedRuntimeId } from '@asl/content';
+import { connectSameOriginDatabaseEmulator } from './databaseEmulator';
 import { connectSameOriginStorageEmulator } from './storageEmulator';
 
 /**
@@ -31,8 +32,7 @@ export const app = initializeApp({
   appId: env.VITE_FIREBASE_APP_ID,
   // The emulator is reached through the dev origin like everything else (ws:// or wss:// as the page is), so presence works behind an HTTPS reverse proxy too.
   // The namespace must be the one the emulator is configured for (the default instance name), or it silently opens an empty one.
-  // A ws(s):// scheme makes the SDK websocket-only: its long-polling fallback rebuilds URLs from the host the emulator reports
-  // in its handshake (127.0.0.1:9000), which nothing but this machine can reach, so a browser that once fell back would never recover.
+  // A ws(s):// scheme makes the SDK websocket-only, and connectSameOriginDatabaseEmulator marks the repo as an emulator so it ignores the 127.0.0.1:9000 host in the emulator handshake.
   databaseURL: usingEmulators ? `${location.origin.replace(/^http/, 'ws')}/?ns=${projectId}-default-rtdb` : env.VITE_FIREBASE_DATABASE_URL ?? `https://${projectId}-default-rtdb.firebaseio.com`,
 });
 
@@ -50,6 +50,7 @@ export const realtime = getDatabase(app);
 if (usingEmulators) {
   connectAuthEmulator(auth, location.origin, { disableWarnings: true });
   connectSameOriginStorageEmulator(storage, location);
+  connectSameOriginDatabaseEmulator(realtime, location);
 }
 
 /**

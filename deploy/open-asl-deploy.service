@@ -1,0 +1,14 @@
+[Unit]
+Description=Open ASL Auto-Deploy Check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=grady
+WorkingDirectory=/opt/open-asl
+Environment=DEPLOY_DIR=/opt/open-asl
+Environment=BRANCH=main
+Environment=SERVICE_NAME=open-asl
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/opt/open-asl/deploy/update.sh
