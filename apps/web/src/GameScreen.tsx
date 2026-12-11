@@ -203,6 +203,8 @@ import { maBffRefusal, maRmgRefusal, recallPrepRefusal, vehicleMgUnavailable, en
 import { WIRE_DROP_DECISION, HD_CHOICE_DECISION, hullDownLabel, shotHullDown, WA_RPH_DECISION, CLEARANCE_RULE, roadblockBetween, clearanceCandidates, hasWa, lastWireExit, roadblockObstacles, stackWire, taskDrm, type ClearanceKind, type WireExitResult } from '@asl/rules';
 import { enemyVehicleAt, shotContext } from '@asl/rules';
 import { ACQ_CHOICE_DECISION, CONCEAL_RTPH_DECISION, backblastFrom, mmc, squadEquivalents, LEADER_PTC_DECISION, ONCE_DR_DECISION, actionIllegal, onceDrRules, ordnanceWeaponIllegal, banzaiStepRefusal, banzaiSteps, banzaiState, banzaiWindowsPending, concealRtphUnits, concealmentActive, declareIllegal as banzaiIllegal, dcChargeOptions, isJapanese, obConcealment, redactState } from '@asl/rules';
+import { hwCandidates, hwDeclareIllegal, hwState, hwStepIllegal, hwWindowsPending } from '@asl/rules';
+import { SEWER_LOST_DECISION, manholeUsable, sewerDestinations, sewerEmergeIllegal, sewerEnterIllegal, sewerState, sewersParams } from '@asl/rules';
 import { counterTerrainIllegal, defaultFortPlacement, fortArea, fortCounters, fortKindName, fortPlaceIllegal, fortPools, fortSetupIllegal, fortificationView, fortificationsParams, hipIllegal, isPillboxLoc, roadblockExtension, type FortPlacement } from '@asl/rules';
 import { CZ_OVR_DECISION, MANDATORY_TPBF, OFFBOARD_SETUP_DECISION, OVR_EVADE, OVR_PLACE, entryCz, isPlacementHex, obCz } from '@asl/rules';
 import { SNIPER_CHOICE_DECISION, SNIPER_PLACE_DECISION, SNIPER_REPOSITION_DECISION, currentSan, sniperPlaceIllegal } from '@asl/rules';
@@ -278,6 +280,7 @@ import { chooseTrayDock, sniperAvoidHexes, sniperAvoidWords, type TrayDock } fro
 import { CalloutBanner, GameOver, YourCall, type AarCue } from './fx/Overlays';
 import { gameOverText } from './game/gameOver';
 import { banzaiCandidates, toggleBanzaiHex } from './game/banzaiDraft';
+import { hwDeclarationCandidates, pickHwStepLoc, toggleHwHex, type HwDraft } from './game/hwDraft';
 import type { MatchAwards } from '@asl/platform';
 import { DICE_LOG_LIMIT, useGameFx } from './fx/useGameFx';
 import { usePresentation } from './game/presentation';
@@ -835,7 +838,7 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
   // These decisions require panel controls. Reveal them once when this seat can answer,
   // including when reopening a game with the Orders panel previously collapsed.
   useEffect(() => {
-    if (owner && (decision?.kind === ONCE_DR_DECISION || decision?.kind === ACQ_CHOICE_DECISION)) setSideCollapsed(false);
+    if (owner && (decision?.kind === ONCE_DR_DECISION || decision?.kind === ACQ_CHOICE_DECISION || decision?.kind === SEWER_LOST_DECISION)) setSideCollapsed(false);
   }, [decision?.id, decision?.kind, owner, setSideCollapsed]);
   const waitingOn = !resolving && decision && !owner ? decision.owner : undefined;
   const ms = moveState(env);
@@ -1078,6 +1081,15 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
   const [banzaiDraft, setBanzaiDraft] = useState<{ leader: PieceId; units: PieceId[]; target: HexId | null } | null>(null);
   /** The charging unit the player will step next (clicking one of its green hexes moves it). */
   const [banzaiUnit, setBanzaiUnit] = useState<PieceId | null>(null);
+  /** A Russian Human Wave being composed (ASLRB A25.23): the ticked units and the target hex once clicked. */
+  const [hwDraft, setHwDraft] = useState<HwDraft | null>(null);
+  /** The active Human Wave unit the player will step next (clicking one of its green hexes moves it). */
+  const [hwUnit, setHwUnit] = useState<PieceId | null>(null);
+  const hwActive = !!hwState(env);
+  useEffect(() => {
+    if (phase !== 'MPh' || hwActive) setHwDraft(null);
+    if (!hwActive) setHwUnit(null);
+  }, [phase, state.turn, hwActive]);
   /**
    * A facing ring in play (SK4 3.2.4), opened from the wheel's "turn toward…" entries: a vehicle's
    * hull or turret while it moves, or a Gun's Covered Arc change in its fire phase. Each hexspine's
@@ -1932,6 +1944,10 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
     const err = run({ type: 'banzai.window', hex }, true);
     if (!err && then) setAfterWindow({ hex, gun: then === 'gun' });
   };
+  const toHwWindow = (hex: HexId, then: 'fire' | 'gun' | null) => {
+    const err = run({ type: 'hw.window', hex }, true);
+    if (!err && then) setAfterWindow({ hex, gun: then === 'gun' });
+  };
   useEffect(() => {
     if (!afterWindow || resolving) return;
     if (decision?.kind !== 'firstFire' || ms?.hex !== afterWindow.hex) {
@@ -1982,6 +1998,10 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
         const others = banzaiWindowsPending(env);
         if (banzaiState(env)?.dff)
           return { title: `Banzai Impulse over · ${at}`, text: others.length ? `Fire at the Banzai units here, or at ${others.map(hexLabel).join(', ')} first (right-click it); pass to move on` : 'Fire at the Banzai units here, or pass' };
+        // A Human Wave Impulse's end (ASLRB A25.232): one Location's window at a time, any of them first.
+        const hwOthers = hwWindowsPending(env);
+        if (hwState(env)?.dff)
+          return { title: `Human Wave Impulse over · ${at}`, text: hwOthers.length ? `Fire at the Human Wave units here, or at ${hwOthers.map((l) => hexLabel(hexOfLoc(l))).join(', ')} first (right-click it); pass to move on` : 'Fire at the Human Wave units here, or pass' };
         return decision.data?.['ending']
           ? { title: `Move over in ${at}`, text: `Their move ends there${ms && assaultMoving(ms) ? ' (Assault Movement: no FFNAM)' : ''}: your last chance to fire at them, or pass` }
           : (() => {
@@ -3705,6 +3725,24 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
       }
       if (banzaiDraft.target) highlights.set(banzaiDraft.target, RED);
     }
+    // A Russian Human Wave (ASLRB A25.23): the target in red, active HW hexes in blue (amber once moved this Impulse),
+    // legal step destinations for the selected stepper in green. While drafting: ticked units in blue, target in red.
+    const hw = hwState(env);
+    if (hw && phase === 'MPh' && owner === hw.side && decision?.kind === 'phase') {
+      for (const u of hw.units) {
+        const h = hexOfUnit(u);
+        if (h && highlights.get(h) !== BLUE) highlights.set(h, hw.moved.includes(u) ? AMBER : BLUE);
+      }
+      highlights.set(hw.target, RED);
+      const stepper = hwUnit && hw.units.includes(hwUnit) && !hw.moved.includes(hwUnit) ? hwUnit : hw.units.find((u) => !hw.moved.includes(u) && hwCandidates(env, u).length > 0);
+      if (stepper) for (const loc of hwCandidates(env, stepper)) highlights.set(hexOfLoc(loc), GREEN);
+    } else if (hwDraft && phase === 'MPh' && decision?.kind === 'phase') {
+      for (const u of hwDraft.units) {
+        const h = hexOfUnit(u);
+        if (h) highlights.set(h, BLUE);
+      }
+      if (hwDraft.target) highlights.set(hwDraft.target, RED);
+    }
     // The moving stack's MF/MP left, on the map beside it for every player and watcher (not under an open facing ring).
     const badges: HexBadge[] = [];
     // Off-board artillery (SSR): the target of a mission on its way; where the last salvo landed, its drift and blast.
@@ -3890,6 +3928,7 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
     }
     // Full ASL Infantry OVR (ASLRB A4.151): the hexes the ATTACKER may put the slipping SMC in.
     if (decision?.kind === OVR_PLACE && decision.owner === owner) for (const h of (decision.data?.['hexes'] as string[] | undefined) ?? []) highlights.set(h as HexId, AMBER);
+    if (decision?.kind === SEWER_LOST_DECISION && decision.owner === owner) for (const h of (decision.data?.['destinations'] as HexId[] | undefined) ?? []) highlights.set(h, AMBER);
     for (const a of legal) {
       // Full ASL: the stairs of the stack's own hex are a wheel entry, not a green hex (ASLRB B23.4).
       // A Bypass is a corner handle, not a green hex; the obstacle a stack in Bypass may enter is green (full ASL).
@@ -3978,7 +4017,7 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
     // Full ASL: the hexes searched or Mopped Up this phase keep a dashed outline and a chip of what they showed (A12.152).
     for (const m of searchMarks) if (m.chip) badges.push({ hex: m.hex, text: m.chip });
     return { controls, badges, ...(searchMarks.length ? { outlines: searchMarks.map((m) => ({ hex: m.hex, color: 0x4fd6d0 })) } : {}), ...(arrows.length ? { arrows } : {}), selectedHex, highlights, selectedPieces: selected, los, ...(declaredFire ? { declaredFire } : {}), ...(spent.size ? { spent } : {}), ...(ghost.size ? { ghost } : {}), ...(onRoad ? { onRoad } : {}), ...(smokeTried?.size ? { smokeTried } : {}), ...(amUnits?.size ? { assaultMoving: amUnits } : {}), ...(bypass ? { bypass, inBypass: inBypass! } : {}), ...(snap ? { snap } : {}), ...(fireLanes.length ? { fireLanes } : {}) };
-  }, [sniperUi, sniperChoice, previewMs, declared, directors, leaveOut, mopWith, molPick, dcPick, setDcDraft, setDcHand, setDcDetFor, setDcRule, setDcLocked, searchMarks, resolving, czWin, czAsk, czLeft, czTimeUp, czOnline?.held, czHeld, snapAim, sprayWith, lanePlacing, laneHovered, laneChosen, lanePlaces, rotation, snapShown, ms, legal, selected, lowCrawl, target, selectedHex, isFireDecision, state, env, placing, picked, pending, todo, phase, routs, routing, routShown, routChoosing, routPreviewShown, ccPick, ccMarks, surrender, chargePick, theirDraft, fortifying, fortifiable, fortPicks, ssrMarks, caFor, caTurret, pendingCa, pendingTca, pendingDummies58, pendingBig, pendingBigCa, swHexes, ring, owner, decision, session, turnable, mode, anchors, obaShown, banzaiDraft, banzaiUnit, bypassControls, smokePlan, smokeNext, dashTo, shownEnv, detHoverHex]);
+  }, [sniperUi, sniperChoice, previewMs, declared, directors, leaveOut, mopWith, molPick, dcPick, setDcDraft, setDcHand, setDcDetFor, setDcRule, setDcLocked, searchMarks, resolving, czWin, czAsk, czLeft, czTimeUp, czOnline?.held, czHeld, snapAim, sprayWith, lanePlacing, laneHovered, laneChosen, lanePlaces, rotation, snapShown, ms, legal, selected, lowCrawl, target, selectedHex, isFireDecision, state, env, placing, picked, pending, todo, phase, routs, routing, routShown, routChoosing, routPreviewShown, ccPick, ccMarks, surrender, chargePick, theirDraft, fortifying, fortifiable, fortPicks, ssrMarks, caFor, caTurret, pendingCa, pendingTca, pendingDummies58, pendingBig, pendingBigCa, swHexes, ring, owner, decision, session, turnable, mode, anchors, obaShown, banzaiDraft, banzaiUnit, hwDraft, hwUnit, bypassControls, smokePlan, smokeNext, dashTo, shownEnv, detHoverHex]);
 
   // ------------------------------------------------------------------ board clicks
   const onHexClick = (hex: HexId, e: { shift: boolean; ctrl: boolean; at: MapPoint; screen?: { x: number; y: number } }) => {
@@ -4054,6 +4093,13 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
       const put = legal.find((a) => a.type === 'ovr.place' && a['hex'] === hex);
       if (put) run(put);
       else setError('Put him in one of the amber hexes: an adjacent Accessible Location free of your units, not a minefield, Wire or Open Ground while another is left (ASLRB A4.151)');
+      return;
+    }
+    // Full ASL Sewer Movement (ASLRB B8.41): DEFENDER places a Lost sewer stack in one of the amber Sewer Locations.
+    if (decision?.kind === SEWER_LOST_DECISION && decision.owner === owner) {
+      const put = legal.find((a) => a.type === 'sewer.placeLost' && a['to'] === hex);
+      if (put) run(put);
+      else setError('Choose one of the amber destination Sewer Locations (ASLRB B8.41)');
       return;
     }
     // A scattered acquired stack: clicking one of the amber hexes keeps the Acquired counter there (SK4 6.10).
@@ -4166,6 +4212,38 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
       const from = stepper ? state.pieces[stepper]?.loc : undefined;
       if (stepper && from?.kind === 'hex' && statics.map.neighbors(from.hex).includes(hex)) {
         setError(plain(banzaiStepRefusal(env, stepper, hex)));
+        return;
+      }
+    }
+    // A Russian Human Wave being declared (ASLRB A25.23): click an enemy hex for target, or a friendly hex to toggle units.
+    if (decision?.kind === 'phase' && phase === 'MPh' && hwDraft && owner) {
+      if (unitsHereOf(hex).some((p) => p.side !== owner)) setHwDraft({ ...hwDraft, target: hex });
+      else {
+        const r = toggleHwHex(env, owner, hwDraft, hex);
+        if (r && 'draft' in r) setHwDraft(r.draft);
+        else setError(r?.error ?? 'Click an enemy hex for the target, or one of your hexes to tick its Russian Infantry');
+      }
+      return;
+    }
+    // A Russian Human Wave under way: a green hex steps the active unit; a HW hex selects another unmoved unit.
+    const hwClick = hwState(env);
+    if (decision?.kind === 'phase' && phase === 'MPh' && hwClick && owner === hwClick.side) {
+      const stepper = hwUnit && hwClick.units.includes(hwUnit) && !hwClick.moved.includes(hwUnit) ? hwUnit : hwClick.units.find((u) => !hwClick.moved.includes(u) && hwCandidates(env, u).length > 0);
+      const stepLoc = stepper ? pickHwStepLoc(env, stepper, hex) : null;
+      if (stepper && stepLoc) {
+        setHwUnit(null);
+        run({ type: 'hw.step', unit: stepper, to: stepLoc }, true);
+        return;
+      }
+      const here = hwClick.units.filter((u) => state.pieces[u]?.loc.kind === 'hex' && (state.pieces[u]!.loc as { hex?: string }).hex === hex && !hwClick.moved.includes(u));
+      if (here.length) {
+        setHwUnit(here[0]!);
+        setSelectedHex(hex);
+        return;
+      }
+      const from = stepper ? state.pieces[stepper]?.loc : undefined;
+      if (stepper && from?.kind === 'hex' && (from.hex === hex || statics.map.neighbors(from.hex).includes(hex))) {
+        setError(plain(hwStepIllegal(env, stepper, hex)));
         return;
       }
     }
@@ -5503,6 +5581,95 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
             );
           }
         }
+        // Full ASL Russian Human Wave (ASLRB A25.23): open the composer pre-ticking eligible Russian Infantry in this hex.
+        if (!hwState(env) && !hwDraft && owner) {
+          const hwCands = hwDeclarationCandidates(env, owner);
+          const hereHw = hwCands.filter((c) => c.hex === hex && c.why === null);
+          if (hereHw.length > 0) {
+            items.push(
+              action('Human Wave (A25.23)', () => setHwDraft({ units: hereHw.map((c) => c.id), target: null }), {
+                icon: '!',
+                hint: 'Declare a Russian Human Wave across >= 3 contiguous hexes with >= 2 MMC/hex average and >= 1 leader, within 8 hexes in LOS: 8 MF, +1 morale, Lax, pin & HoB immunity (ASLRB A25.23)',
+              }),
+            );
+          }
+        }
+        // Full ASL Sewer Movement (ASLRB B8.4): enter from a usable Manhole Location or move from a Sewer Location.
+        if (sewersParams(env) && owner && !sewerState(env).pendingLost) {
+          const sewerEligible = unitsHere
+            .filter(
+              (p) =>
+                p.side === owner &&
+                p.loc.kind === 'hex' &&
+                p.loc.sub === 'sewer' &&
+                (mmc(env, p) || smc(env, p)) &&
+                p.tags['broken'] !== true &&
+                p.tags['moved'] === undefined &&
+                p.tags['fire'] === undefined &&
+                p.tags['firedSw'] === undefined,
+            )
+            .map((p) => p.id);
+          const sewerSelected = chosen.filter((id) => sewerEligible.includes(id));
+          const sewerMovers = sewerSelected.length ? sewerSelected : sewerEligible;
+          if (sewerMovers.length > 0) {
+            const dests = sewerDestinations(env, hex, owner, true, sewerMovers);
+            if (dests.length > 0) {
+              items.push(
+                group(
+                  'Sewer Movement…',
+                  dests.map((to) => {
+                    const why = plain(sewerEnterIllegal(env, sewerMovers, owner, to));
+                    return action(`→ ${hexLabel(to)}`, () => run({ type: 'sewer.enter', units: sewerMovers, to }, true), {
+                      disabled: !!why,
+                      hint: why ?? `Move in Sewer to ${hexLabel(to)} (ASLRB B8.41)`,
+                    });
+                  }),
+                  { icon: '⬇', hint: 'Move from this Sewer Location to a new Sewer Location ≤ 3 hexes away (ASLRB B8.41)' },
+                ),
+              );
+            }
+          }
+          if (manholeUsable(env, hex)) {
+            const manholeEligible = unitsHere
+              .filter(
+                (p) =>
+                  p.side === owner &&
+                  p.loc.kind === 'hex' &&
+                  !p.loc.level &&
+                  !p.loc.sub &&
+                  (mmc(env, p) || smc(env, p)) &&
+                  p.tags['broken'] !== true &&
+                  p.tags['moved'] === undefined &&
+                  p.tags['fire'] === undefined &&
+                  p.tags['firedSw'] === undefined,
+              )
+              .map((p) => p.id);
+            const manholeSelected = chosen.filter((id) => manholeEligible.includes(id));
+            const manholeMovers = manholeSelected.length ? manholeSelected : manholeEligible;
+            if (manholeMovers.length > 0) {
+              const dests = sewerDestinations(env, hex, owner, false, manholeMovers);
+              const needsTc = !sewersParams(env)?.sides?.includes(owner);
+              if (dests.length > 0) {
+                items.push(
+                  group(
+                    sewerMovers.length > 0 ? 'Enter Sewer from Manhole…' : 'Sewer Movement…',
+                    dests.map((to) => {
+                      const why = plain(sewerEnterIllegal(env, manholeMovers, owner, to));
+                      return action(`→ ${hexLabel(to)}${needsTc ? ' (4TC)' : ''}`, () => run({ type: 'sewer.enter', units: manholeMovers, to }, true), {
+                        disabled: !!why,
+                        hint: why ?? (needsTc ? `Enter Sewer toward ${hexLabel(to)} — 4TC required by a Good Order leader (ASLRB B8.4, B8.41)` : `Enter Sewer toward ${hexLabel(to)} (ASLRB B8.4, B8.41)`),
+                      });
+                    }),
+                    {
+                      icon: '⬇',
+                      hint: needsTc ? 'Enter the Manhole for Sewer Movement (4TC required by a Good Order leader; ASLRB B8.4)' : 'Enter the Manhole for Sewer Movement (ASLRB B8.4, B8.41)',
+                    },
+                  ),
+                );
+              }
+            }
+          }
+        }
         // S71 SSR 2: a Japanese unit with a DC may charge an AFV alone, then attack it in CC (CCV 5, -3).
         // Offered without the LOS requirement, which is checked when the charge is declared (ASLRB A6.11).
         const dcCharges = owner ? dcChargeOptions(env, owner, { skipLos: true }).filter((a) => own.includes(a.leader)) : [];
@@ -5897,10 +6064,17 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
       const hexDecl = wheelDecl({ fireDecision: isFireDecision, declared, selected: selected.size, lined: !!gunShot || !!pfShot }, buildDecl, firstFireAt(hex) ?? hex);
       // Another Banzai hex whose Impulse-end window is still to come (SK4 8.1.8.6): fire there first.
       const banzaiNext = decision.kind === 'firstFire' && banzaiWindowsPending(env).includes(hex);
+      // Another Human Wave Location whose Impulse-end window is still to come (ASLRB A25.232): fire there first.
+      const hwNext = decision.kind === 'firstFire' && hwWindowsPending(env).some((l) => l === hex || hexOfLoc(l) === hex);
       if (banzaiNext && declared && !pfShot) {
         items.push(action('Fire at this hex', () => toBanzaiWindow(hex, gunShot ? 'gun' : 'fire'), { icon: '✦', hint: `Banzai Impulse over: the defender may fire at any Banzai hex (SK4 8.1.8.6). ${hexLabel(ms?.hex ?? '')} comes up again after this one` }));
       } else if (banzaiNext && !declared) {
         items.push(action('Fire at this Banzai hex now', () => toBanzaiWindow(hex, null), { icon: '✦', hint: `Turn to this Banzai hex first, then pick the firers; ${hexLabel(ms?.hex ?? '')} comes up again after it (SK4 8.1.8.6)` }));
+        items.push(...previewItems(hex, selected.size === 0));
+      } else if (hwNext && declared && !pfShot) {
+        items.push(action('Fire at this hex', () => toHwWindow(hex, gunShot ? 'gun' : 'fire'), { icon: '✦', hint: `Human Wave Impulse over: the defender may fire at any Human Wave Location (ASLRB A25.232). ${hexLabel(ms?.hex ?? '')} comes up again after this one` }));
+      } else if (hwNext && !declared) {
+        items.push(action('Fire at this Human Wave hex now', () => toHwWindow(hex, null), { icon: '✦', hint: `Turn to this Human Wave hex first, then pick the firers; ${hexLabel(ms?.hex ?? '')} comes up again after it (ASLRB A25.232)` }));
         items.push(...previewItems(hex, selected.size === 0));
       } else if (enemyHere && declared && pfShot) {
         const { drm, notes } = pfCheckDrm(env, pfShot.unit, pfShot.targetType === 'VTT');
@@ -6616,6 +6790,22 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
       if (own.length > 1) items.push(selectAll);
     }
     if (decision.kind === 'phase' && phase === 'APh') {
+      // Full ASL Sewer Movement (ASLRB B8.42): units in a Sewer Location may emerge into the Manhole Location in the APh.
+      if (sewersParams(env) && owner) {
+        const sewerHere = unitsHere.filter((p) => p.side === owner && p.loc.kind === 'hex' && p.loc.sub === 'sewer' && (mmc(env, p) || smc(env, p))).map((p) => p.id);
+        const sewerSelected = chosen.filter((id) => sewerHere.includes(id));
+        const sewerUnits = sewerSelected.length ? sewerSelected : sewerHere;
+        if (sewerUnits.length > 0) {
+          const why = plain(sewerEmergeIllegal(env, sewerUnits, owner));
+          items.push(
+            action('Emerge from Sewer (B8.41)', () => run({ type: 'sewer.emerge', units: sewerUnits }, true), {
+              icon: '⬆',
+              disabled: !!why,
+              hint: why ?? 'Advance out of the Sewer Location into the Manhole Location (ASLRB B8.42)',
+            }),
+          );
+        }
+      }
       // A vehicle may still Button Up or go CE in the APh (SK4 3.7, ASLRB D5.33).
       const vehiclesHere = vehiclesIn(hex).filter((v) => v.loc.kind === 'hex');
       const chooser = vehicleChooser(hex, vehiclesHere);
@@ -7565,7 +7755,7 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
         ) : waitingOn ? (
           <section className={`panel decision waiting side-${waitingOn}`}>
             <div className="who">{sideName(waitingOn)} — {session.mySide === null ? 'their orders' : 'waiting for their orders'}</div>
-            <h2>{decisionTitle(decision!.kind, phase, fortOpen, decision!.data?.['ending'] === true && !banzaiState(env)?.dff, fortByLoc, appearing)}</h2>
+            <h2>{decisionTitle(decision!.kind, phase, fortOpen, decision!.data?.['ending'] === true && !banzaiState(env)?.dff && !hwState(env)?.dff, fortByLoc, appearing)}</h2>
             {theirPlacing ? (
               <>
                 <p className="hint">
@@ -7600,7 +7790,7 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
           decision && (
             <section className={`panel decision side-${decision.owner}`}>
               <div className="who">{sideName(decision.owner)} — your orders</div>
-              <h2>{decisionTitle(decision.kind, phase, fortOpen, decision.data?.['ending'] === true && !banzaiState(env)?.dff, fortByLoc, appearing)}</h2>
+              <h2>{decisionTitle(decision.kind, phase, fortOpen, decision.data?.['ending'] === true && !banzaiState(env)?.dff && !hwState(env)?.dff, fortByLoc, appearing)}</h2>
               {error && <div className="error">{error}</div>}
               {sniperUi?.mine && <p className="hint wheel-hint">{sniperUi.note}</p>}
               {sniperChoice?.mine && <p className="hint wheel-hint">{sniperChoice.note}</p>}
@@ -7685,6 +7875,100 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
                         );
                       })}
                     </ul>
+                  </div>
+                );
+              })()}
+              {hwDraft && decision.kind === 'phase' && phase === 'MPh' && (() => {
+                // Checked as it is drawn up without the LOS to the target, which is checked when declared (ASLRB A6.11).
+                const err = hwDraft.target ? plain(hwDeclareIllegal(env, owner!, hwDraft.target, hwDraft.units, { skipLos: true })) : 'Click an enemy hex on the map as the target';
+                const candidates = hwDeclarationCandidates(env, owner!);
+                const toggle = (id: PieceId) => setHwDraft({ ...hwDraft, units: hwDraft.units.includes(id) ? hwDraft.units.filter((u) => u !== id) : [...hwDraft.units, id] });
+                return (
+                  <div className="composer">
+                    <h3>Human Wave (A25.23)</h3>
+                    <p className="hint">
+                      Target: {hwDraft.target ? hexLabel(hwDraft.target) : 'click an enemy hex on the map'}. Tick units across &gt;= 3 contiguous hexes with &gt;= 2 MMC/hex average and &gt;= 1 leader, within 8 hexes in LOS, not adjacent to enemy (A25.23).
+                    </p>
+                    <ul className="pieces">
+                      {candidates.map((c) => (
+                        <li key={c.id} className="piece" title={c.why ?? undefined}>
+                          <label>
+                            <input type="checkbox" checked={hwDraft.units.includes(c.id)} disabled={c.why !== null && !hwDraft.units.includes(c.id)} onChange={() => toggle(c.id)} />
+                            {c.label} <span className="muted small">{hexLabel(c.hex)}</span>
+                            {c.why && <span className="muted small"> · {c.why}</span>}
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                    {err && <p className="hint">{err}</p>}
+                    <div className="buttons">
+                      <button className="ghost" onClick={() => setHwDraft(null)}>
+                        Cancel
+                      </button>
+                      <button className="primary" disabled={!!err} onClick={() => { const d = hwDraft; setHwDraft(null); run({ type: 'hw.declare', target: d.target!, units: d.units }, true); }}>
+                        Human Wave!
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+              {(() => {
+                const hw = hwState(env);
+                if (!hw || decision.kind !== 'phase' || phase !== 'MPh' || owner !== hw.side) return null;
+                const stepper = hwUnit && hw.units.includes(hwUnit) && !hw.moved.includes(hwUnit) ? hwUnit : hw.units.find((u) => !hw.moved.includes(u) && hwCandidates(env, u).length > 0);
+                return (
+                  <div className="composer">
+                    <h3>Human Wave — Impulse {hw.impulse}</h3>
+                    <p className="hint">
+                      Target {hexLabel(hw.target)}. Every unit steps one Location this Impulse (Forward, enemy-occupied Side, or same-hex level change toward ground/enemy); after all act, the defender may fire at each Human Wave Location. {hw.moved.length} of {hw.units.length} acted. Click a green hex to move {stepper ? pieceLabel(env, state.pieces[stepper]) : 'the next unit'}, or a Human Wave hex to pick another unit.
+                    </p>
+                    <ul className="pieces">
+                      {hw.units.map((u) => {
+                        const p = state.pieces[u];
+                        if (!p) return null;
+                        const moved = hw.moved.includes(u);
+                        const rangeMarked = hw.rangeMarked.includes(u);
+                        const holdErr = plain(session.check({ type: 'hw.hold', unit: u }));
+                        return (
+                          <li key={u} className={`piece ${u === stepper ? 'sel' : ''}`}>
+                            <label>
+                              <input type="radio" name="hw-unit" checked={u === stepper} disabled={moved} onChange={() => setHwUnit(u)} />
+                              {pieceLabel(env, p)}{' '}
+                              <span className="muted small">
+                                {p.loc.kind === 'hex' ? hexLabel(p.loc.hex) : ''} · {hw.spent[u] ?? 0}/{hw.allowance[u] ?? 0} MF
+                                {rangeMarked ? ' · Range' : ''}
+                                {moved ? ' · acted' : ''}
+                              </span>
+                            </label>
+                            {!moved && !holdErr && (
+                              <button className="ghost small" onClick={() => run({ type: 'hw.hold', unit: u }, true)} title="Hold in place this Impulse (no legal step available, ASLRB A25.232)">
+                                Hold here
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })()}
+              {decision.kind === SEWER_LOST_DECISION && decision.owner === owner && (() => {
+                const dests = (decision.data?.['destinations'] as HexId[] | undefined) ?? [];
+                const lostUnits = (decision.data?.['units'] as PieceId[] | undefined) ?? [];
+                const fromHex = decision.data?.['fromHex'] ? hexLabel(String(decision.data['fromHex'])) : '';
+                return (
+                  <div className="composer">
+                    <h3>Lost in Sewer (B8.41) — choose destination Sewer Location</h3>
+                    <p className="hint">
+                      {lostUnits.length ? lostUnits.map((u) => pieceLabel(env, state.pieces[u])).join(', ') : 'The enemy stack'} got lost moving in the sewer{fromHex ? ` from ${fromHex}` : ''}. Click an amber hex on the map or pick a destination Sewer Location below; Emergence is rolled there with +1 lost DRM (ASLRB B8.41, B8.42).
+                    </p>
+                    <div className="buttons">
+                      {dests.map((h) => (
+                        <button key={h} className="primary" onClick={() => run({ type: 'sewer.placeLost', to: h })}>
+                          {hexLabel(h)}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 );
               })()}
@@ -8395,6 +8679,8 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
                   <p className="hint">
                     {banzaiState(env)?.dff
                       ? <>Banzai Impulse over: you may fire at any of the Banzai units (SK4 8.1.8.6), one hex at a time. Now {hexLabel(String(decision.data?.['hex'] ?? ''))}{banzaiWindowsPending(env).length ? <>; to fire at {banzaiWindowsPending(env).map(hexLabel).join(', ')} first, declare your firers and right-click that hex</> : null}. Pass when done here.</>
+                      : hwState(env)?.dff
+                      ? <>Human Wave Impulse over: you may fire at any of the Human Wave units (ASLRB A25.232), one Location at a time. Now {hexLabel(String(decision.data?.['hex'] ?? ''))}{hwWindowsPending(env).length ? <>; to fire at {hwWindowsPending(env).map((l) => hexLabel(hexOfLoc(l))).join(', ')} first, declare your firers and right-click that hex</> : null}. Pass when done here.</>
                       : decision.data?.['ending']
                       ? <>Enemy units have stopped in {hexLabel(String(decision.data?.['hex'] ?? ''))} with movement left: your last chance to fire at them there before another unit moves (SK1 3.3.1). Select your firers (shift-click hexes, tick units), then right-click the stack (or press and hold on it): <b>Fire!</b> Or pass.</>
                       : <>{firstFireMoveText(hexLabel(String(decision.data?.['hex'] ?? '')))} Select your firers (shift-click hexes, tick units), then right-click the moving stack (or press and hold on it): <b>Fire!</b> Or pass and let them move on.</>}
@@ -9122,6 +9408,8 @@ function decisionTitle(kind: string, phase: string, fortifyOpen = false, endingM
       return 'Overrun: stay or slip away?';
     case OVR_PLACE:
       return 'Overrun: where does the SMC go?';
+    case SEWER_LOST_DECISION:
+      return 'Lost in Sewer: choose destination (B8.41)';
     case SNIPER_PLACE_DECISION:
       return 'Place the Sniper counter (A14.2)';
     case SNIPER_REPOSITION_DECISION:

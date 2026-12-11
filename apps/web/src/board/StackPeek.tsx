@@ -3,7 +3,7 @@ import { guardLine, prisonerLines } from '../game/prisoners';
 import { hobLines, woundMarker, woundedHeroFace } from '../game/heatOfBattle';
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { HexId, Piece, PieceId, QueryEnv } from '@asl/engine';
-import { isCz, czAt, locKey, realConcealedAt, bunkerTrenches, controlState, hexName, laborLoc, pillboxLoc, entrenchmentAt, entrenchmentName, haltedUnits, isEntrenched, lastMineAttacks, roadblockObstacles, stunLabel } from '@asl/rules';
+import { HW_TAG, isCz, czAt, locKey, realConcealedAt, bunkerTrenches, controlState, hexName, laborLoc, pillboxLoc, entrenchmentAt, entrenchmentName, haltedUnits, isEntrenched, lastMineAttacks, roadblockObstacles, sewerLoc, sewerState, stunLabel } from '@asl/rules';
 import { AMMO_NAME, smokeDispenserLabel, acquisitionsAt, ammoOut, defOf, fireAt, fireMarker, fireNumbers, fortCounters, fortKindName, gunIdent, isWeaponDef, locationsOf, moveState, parseLabor, rubbleAt, shownFireMarker, smokeDrm, smokeGrenades, stackOrder, swHeldBy, terrainOf, windOf, type Statics, type VehicleDef } from '@asl/rules';
 import { counterImage, cxMarker, markerImage } from '../game/assets';
 import { ownCzNote, qmarkArt, standInNote } from '../game/cz58Entries';
@@ -149,6 +149,8 @@ function statusOf(env: QueryEnv, p: Piece): Status[] {
   if (t['hip']) out.push({ label: 'hidden (HIP): the enemy cannot see it' });
   if (t['concealed']) out.push({ label: 'concealed' });
   if (t['banzai'] !== undefined) out.push({ label: t['banzai'] === 'charging' ? 'Banzai Charge' : 'Banzai (charged)', marker: 'Banzai' });
+  if (t[HW_TAG] === true) out.push({ label: 'HW · Human Wave (+1 morale, Lax)' });
+  if (t['sewerConcealed'] === true) out.push({ label: 'Sewer concealed' });
   if (t['caLocked']) out.push({ label: 'turned (cannot move)' });
   if (t['hazardous']) out.push({ label: 'hazardous movement' });
   if (t['manhandled']) out.push({ label: 'manhandled' });
@@ -420,10 +422,20 @@ export function StackPeek({ env, hex, at, bounds, placements, rotation, interact
   const lanes = laneLines(env, hex);
   // As `hasPeek`: nothing to list, no card.
   if (stack.length === 0 && forts.length === 0 && lanes.length === 0) return null;
-  const levels = [...new Set(stack.map((e) => levelOfPiece(e.piece)))].sort((a, b) => b - a);
   // A pillbox is a Location of its own (B30.1): its units are listed under their own heading, above the ground's.
   const inPillbox = (p: Piece) => p.loc.kind === 'hex' && p.loc.sub === 'pb';
   const pillboxUnits = stack.filter((e) => inPillbox(e.piece));
+  // A Sewer Location is subterranean (B8.2): its units are listed under their own heading, below the ground's.
+  const inSewer = (p: Piece) => p.loc.kind === 'hex' && p.loc.sub === 'sewer';
+  const sewerUnits = stack.filter((e) => inSewer(e.piece));
+  const sewerRec = sewerUnits.length > 0 ? sewerState(env).stacks[sewerLoc(hex)] : undefined;
+  const sewerTags = [
+    sewerRec?.lost ? 'Lost' : null,
+    sewerRec?.emergence === 'discovered' ? 'Discovered' : sewerRec?.emergence === 'emerge' ? 'May Emerge' : sewerRec?.emergence === 'stay' ? 'Stay' : null,
+  ].filter(Boolean);
+  const sewerHeading = sewerTags.length ? `Sewer (${sewerTags.join(', ')})` : 'Sewer';
+  const aboveUnits = stack.filter((e) => !inPillbox(e.piece) && !inSewer(e.piece));
+  const aboveLevels = [...new Set(aboveUnits.map((e) => levelOfPiece(e.piece)))].sort((a, b) => b - a);
   // A concealed enemy stack is its "?" and the counters beneath it (SK4 8.3: the height of a stack is plain to see).
   const beneath = (p: Piece) => (defOf(env, p).kind === 'unknown' && typeof p.tags['counters'] === 'number' ? (p.tags['counters'] as number) : 0);
   const rows = stack.reduce((n, e) => n + 1 + e.held.length, 0);
@@ -592,19 +604,29 @@ export function StackPeek({ env, hex, at, bounds, placements, rotation, interact
             Pillbox
           </li>,
           ...pillboxUnits.map((e) => [...[...e.held].reverse().map((h) => row(h, true)), row(e.piece, false)]),
-          <li key="pb-ground" className="peek-loc loc-head ground">
-            Outside the pillbox
-          </li>,
+          ...(aboveUnits.length > 0
+            ? [
+                <li key="pb-ground" className="peek-loc loc-head ground">
+                  Outside the pillbox
+                </li>,
+              ]
+            : []),
         ]}
-        {levels.length < 2
-          ? stack.filter((e) => !inPillbox(e.piece)).map((e) => [...[...e.held].reverse().map((h) => row(h, true)), row(e.piece, false)])
-          : levels.map((lv) => [
+        {aboveLevels.length < 2
+          ? aboveUnits.map((e) => [...[...e.held].reverse().map((h) => row(h, true)), row(e.piece, false)])
+          : aboveLevels.map((lv) => [
               <li key={`lv${lv}`} className={`peek-loc loc-head ${lv ? 'upper' : 'ground'}`}>
                 {lv ? <img src={markerImage(`Lev${lv}`) ?? ''} alt="" width={18} height={18} draggable={false} /> : null}
                 {lv ? `Level ${lv}` : 'Ground level'}
               </li>,
-              ...stack.filter((e) => levelOfPiece(e.piece) === lv && !inPillbox(e.piece)).map((e) => [...[...e.held].reverse().map((h) => row(h, true)), row(e.piece, false)]),
+              ...aboveUnits.filter((e) => levelOfPiece(e.piece) === lv).map((e) => [...[...e.held].reverse().map((h) => row(h, true)), row(e.piece, false)]),
             ])}
+        {sewerUnits.length > 0 && [
+          <li key="sewer" className="peek-loc loc-head ground">
+            {sewerHeading}
+          </li>,
+          ...sewerUnits.map((e) => [...[...e.held].reverse().map((h) => row(h, true)), row(e.piece, false)]),
+        ]}
       </ul>
       {interactive && (stack.some((e) => interactive.selectable(e.piece)) || interactive.onClose) && (
         <div className="peek-hint">{[stack.some((e) => interactive.selectable(e.piece)) && 'click a chit to select · right-click it for actions', interactive.onClose && 'Esc closes'].filter(Boolean).join(' · ')}</div>

@@ -2393,6 +2393,87 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
       case 'sk4.banzai.ended':
         out.push({ seq: e.seq, kind: 'info', text: `  The Banzai Charge is over` });
         break;
+      case 'asl.hw.state':
+      case 'asl.sewer.state':
+        break;
+      case 'asl.hw.declared':
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `  ! Human Wave! ${(p['units'] as string[]).map(name).join(', ')} charge toward ${hexLabel(p['target'] as string)} (grain ${p['grainAxis']}; ASLRB A25.23: 8 MF, +1 morale, Lax, one Location per Impulse)`,
+        });
+        break;
+      case 'asl.hw.step':
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `  ➜ ${name(p['unit'] as string)} advances ${hexLabel(p['from'] as string)} → ${hexLabel(p['to'] as string)} (${p['cost']} MF, Impulse ${p['impulse']})`,
+        });
+        break;
+      case 'asl.hw.hold':
+        out.push({
+          seq: e.seq,
+          kind: 'info',
+          text: `  ■ ${name(p['unit'] as string)} holds in place (Human Wave Impulse ${p['impulse']})`,
+        });
+        break;
+      case 'asl.hw.impulse':
+        if ((p['mf'] as number) > 0)
+          out.push({
+            seq: e.seq,
+            kind: 'info',
+            text: `  Impulse ${p['impulse']} over: every Human Wave unit is charged ${p['mf']} MF; the defender may fire at each Human Wave Location`,
+          });
+        else
+          out.push({
+            seq: e.seq,
+            kind: 'info',
+            text: `  Human Wave Impulse ${p['impulse']}: ${(p['units'] as string[]).map(name).join(', ')} each step one Location, then the defender may fire (ASLRB A25.232)`,
+          });
+        break;
+      case 'asl.hw.out':
+        out.push({ seq: e.seq, kind: 'info', text: `  ${name(p['unit'] as string)} leaves the Human Wave: ${p['why']}` });
+        break;
+      case 'asl.hw.ended':
+        out.push({ seq: e.seq, kind: 'info', text: `  The Human Wave is over` });
+        break;
+      case 'asl.sewer.tc':
+        out.push({
+          seq: e.seq,
+          kind: 'check',
+          text: `  Sewer entry 4TC (${name(p['leader'] as string)} in ${hexLabel(p['hex'] as string)}): DR ${p['dr']} — ${p['passed'] ? 'passed' : 'failed (leader pinned, stack marked moved)'} (ASLRB B8.4)`,
+        });
+        break;
+      case 'asl.sewer.moveDr': {
+        const drm = Number(p['drm'] ?? 0);
+        const drmText = drm ? ` + ${drm} = ${p['final']}` : '';
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `  ⬇ Sewer Movement (${(p['units'] as string[]).map(name).join(', ')}, ${hexLabel(p['from'] as string)} → ${hexLabel(p['to'] as string)}): dr ${p['dr']}${drmText} — ${p['lost'] ? 'Lost! DEFENDER places the stack' : 'arrived in Sewer'} (ASLRB B8.41)`,
+        });
+        break;
+      }
+      case 'asl.sewer.emergence': {
+        const drm = Number(p['drm'] ?? 0);
+        const drmText = drm > 0 ? ` + ${drm} = ${p['final']}` : drm < 0 ? ` - ${Math.abs(drm)} = ${p['final']}` : '';
+        const explain = (p['explain'] as string[] | undefined) ?? [];
+        const why = explain.length ? ` [${explain.join(', ')}]` : '';
+        const resultLabel = p['result'] === 'emerge' ? 'May Emerge in APh' : p['result'] === 'discovered' ? 'Discovered!' : 'Stay in Sewer';
+        out.push({
+          seq: e.seq,
+          kind: 'check',
+          text: `  Sewer Emergence in ${hexLabel(p['hex'] as string)} (${(p['units'] as string[]).map(name).join(', ')}): dr ${p['dr']}${drmText}${why} → ${resultLabel} (ASLRB B8.42)`,
+        });
+        break;
+      }
+      case 'asl.sewer.emerged':
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `  ⬆ ${(p['units'] as string[]).map(name).join(', ')} emerge from the Sewer into ${hexLabel(p['hex'] as string)}${p['fromEncircled'] ? ' (pinned & CX from Encirclement)' : ''} (ASLRB B8.42)`,
+        });
+        break;
       case 'sk4.ja.stepReduced': {
         const to = counters[p['to'] as string];
         out.push({ seq: e.seq, kind: 'info', text: `  ↓ Step Reduction (SK4 8.1.2): ${asDef(p['unit'] as string, p['from'] as string)} becomes ${to ? defLabel(to) : p['to']}${p['broken'] ? ', broken' : ''}` });
