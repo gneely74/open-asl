@@ -26,6 +26,8 @@ declare module '@asl/engine' {
     'control.view': { ctx: { stored: ControlState; viewer: SideId | null }; value: ControlState | null };
     /** Casualty VP value of an eliminated unit. */
     'vp.casualty': { ctx: { unit: PieceId }; value: number };
+    /** Extra Casualty VP for a side beyond its casualty ledger (full ASL A26.222: prisoners under guard). */
+    'vp.casualtyExtra': { ctx: { side: SideId }; value: number };
     /** Extra fields a default (AI/test) setup action carries, e.g. Gun Covered Arcs. */
     'setup.defaults': { ctx: { side: SideId; todo: PieceId[]; placements: Record<PieceId, HexId> }; value: Record<string, unknown> };
     /**
@@ -1807,9 +1809,9 @@ const sameRecord = <T>(a: Record<string, T> | undefined, b: Record<string, T> | 
 const sameControl = (a: ControlState, b: ControlState): boolean =>
   sameRecord(a.buildings, b.buildings) && sameRecord(a.afv, b.afv) && sameRecord(a.locations, b.locations) && ('afv' in a) === ('afv' in b) && ('locations' in a) === ('locations' in b);
 
-/** CVP `side` has lost: the sum of its casualty ledger. */
+/** CVP `side` has lost: the sum of its casualty ledger, plus any ruleset adjustment (`vp.casualtyExtra`). */
 export function casualtyVp(env: QueryEnv, side: SideId): number {
-  return casualties(env, side).reduce((a, c) => a + c.vp, 0);
+  return casualties(env, side).reduce((a, c) => a + c.vp, 0) + env.query('vp.casualtyExtra', { side }, 0);
 }
 
 export function exitVp(env: QueryEnv, side: SideId): number {
