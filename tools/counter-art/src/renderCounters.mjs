@@ -118,15 +118,17 @@ function renderSpecialCounter(assetFile, face, resolver) {
     const pal = PALETTES[nat] ?? PALETTES.ge;
     const { defs, body, clipId } = counterShell(pal);
     const ink = pal.ink;
-    const art = resolver.get(`${nat}_role_leader.webp`);
+    const art = isBack
+      ? (resolver.get(`${nat}_role_hero-wounded.webp`) || resolver.get(`${nat}_role_hero.webp`) || resolver.get(`${nat}_role_leader.webp`))
+      : (resolver.get(`${nat}_role_hero.webp`) || resolver.get(`${nat}_role_leader.webp`));
     const stats = isBack ? '1-3-8' : '1-4-9';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
       <defs>${defs}</defs>
       ${body}
       <g clip-path="url(#${clipId})">
-        ${art ? `<image href="${toDataUri(art)}" x="4" y="8" width="56" height="84" preserveAspectRatio="xMidYMid meet"/>` : fallbackInfantry('hero', 'front', ink)}
-        ${isBack ? `<text x="74" y="19" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="14" fill="${ink}">3MF</text>` : ''}
-        <text x="78" y="${isBack ? 60 : 54}" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="21" fill="${ink}" transform="rotate(-90 78 ${isBack ? 60 : 54})">${stats}</text>
+        ${art ? `<image href="${toDataUri(art)}" x="2" y="5" width="66" height="90" preserveAspectRatio="xMidYMid meet"/>` : fallbackInfantry('hero', 'front', ink)}
+        ${isBack ? `<text x="77" y="19" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="14" fill="${ink}">3MF</text>` : ''}
+        <text x="82" y="${isBack ? 61 : 54}" text-anchor="middle" font-family="${FONT}" font-weight="900" font-size="21" fill="${ink}" transform="rotate(-90 82 ${isBack ? 61 : 54})">${stats}</text>
       </g>
     </svg>`;
     return { svg, mode: art ? 'hd' : 'fallback' };

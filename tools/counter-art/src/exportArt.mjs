@@ -20,7 +20,9 @@ import { renderMarker } from './renderMarkers.mjs';
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../..');
 const ASSETS = JSON.parse(fs.readFileSync(path.join(REPO, 'packages/content/src/generated/assets.json'), 'utf8'));
 const COUNTERS = JSON.parse(fs.readFileSync(path.join(REPO, 'packages/content/src/generated/counters.json'), 'utf8'));
-const CHROME = '/usr/bin/google-chrome';
+const CHROME = fs.existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+  ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  : '/usr/bin/google-chrome';
 
 const args = process.argv.slice(2);
 const getArg = (flag, fallback) => {
@@ -43,7 +45,6 @@ const stats = { hd: 0, procedural: 0, fallback: 0 };
 
 for (const [id, entry] of Object.entries(ASSETS.counters)) {
   const def = COUNTERS[id];
-  if (!def) continue;
   for (const face of ['front', 'back', 'limbered']) {
     const relPath = entry[face];
     if (!relPath || jobs.has(relPath)) continue;

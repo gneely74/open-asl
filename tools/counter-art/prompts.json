@@ -7,11 +7,11 @@
     "orientations": {
       "infantry_role": "Three-quarter action pose facing left/right; no base, no ground shadow.",
       "sw": "Crisp side profile pointing left (mortars angled up-left).",
-      "gun_deployed": "Strictly top-down 90-degree overhead orthographic view, barrel pointing straight UP toward top edge, split trails fanning DOWN. Rendered at 150° (down-right) in renderCounters.mjs (mortars rendered at -30° up-left).",
-      "gun_limbered": "Strictly top-down 90-degree overhead orthographic view, barrel pointing straight UP, split trails swung closed and locked tightly together straight DOWN. Rendered at 150°.",
-      "tank_hull": "Strictly top-down 90-degree overhead orthographic view, hull ONLY with empty circular turret ring, pointing straight UP. Rendered at 150° (down-right).",
-      "tank_turret": "Strictly top-down 90-degree overhead orthographic view, turret ONLY with gun barrel pointing straight UP. Composited on 1024x1024 aligned to turret ring pivot_y; rendered at 150°.",
-      "tank_wreck": "Strictly top-down 90-degree overhead orthographic view, charred burned-out wreck pointing straight UP. Rendered at 150°."
+      "gun_deployed": "Strictly top-down 90-degree overhead orthographic view, barrel pointing straight UP toward top edge, split trails fanning DOWN. Rendered at 150\u00b0 (down-right) in renderCounters.mjs (mortars rendered at -30\u00b0 up-left).",
+      "gun_limbered": "Strictly top-down 90-degree overhead orthographic view, barrel pointing straight UP, split trails swung closed and locked tightly together straight DOWN. Rendered at 150\u00b0.",
+      "tank_hull": "Strictly top-down 90-degree overhead orthographic view, hull ONLY with empty circular turret ring, pointing straight UP. Rendered at 150\u00b0 (down-right).",
+      "tank_turret": "Strictly top-down 90-degree overhead orthographic view, turret ONLY with gun barrel pointing straight UP. Composited on 1024x1024 aligned to turret ring pivot_y; rendered at 150\u00b0.",
+      "tank_wreck": "Strictly top-down 90-degree overhead orthographic view, charred burned-out wreck pointing straight UP. Rendered at 150\u00b0."
     }
   },
   "styleTemplates": {
@@ -1456,7 +1456,7 @@
       "outputs": [
         "ge_role_leader-junior.webp"
       ],
-      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young WWII German Wehrmacht junior lieutenant in slightly oversized field-grey uniform and Stahlhelm helmet looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his Luger pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young WWII German Wehrmacht junior lieutenant in slightly oversized field-grey uniform and Stahlhelm helmet looking visibly nervous, hesitant, and unsure\u2014hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his Luger pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
     },
     {
       "id": "ru_leader_elite",
@@ -1486,7 +1486,7 @@
       "outputs": [
         "ru_role_leader-junior.webp"
       ],
-      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young Soviet Red Army junior lieutenant in khaki-ochre gymnastyorka uniform and pilotka side cap with red star looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his TT-33 pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young Soviet Red Army junior lieutenant in khaki-ochre gymnastyorka uniform and pilotka side cap with red star looking visibly nervous, hesitant, and unsure\u2014hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his TT-33 pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
     },
     {
       "id": "am_leader_elite",
@@ -1517,7 +1517,7 @@
       "outputs": [
         "am_role_leader-junior.webp"
       ],
-      "prompt": "Clean WWII military wargame counter illustration of a full-body figure from head to combat boots of a green, inexperienced young WWII US Army second lieutenant in olive drab field jacket, canvas leggings, and M1 steel helmet looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his Colt .45 pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "Clean WWII military wargame counter illustration of a full-body figure from head to combat boots of a green, inexperienced young WWII US Army second lieutenant in olive drab field jacket, canvas leggings, and M1 steel helmet looking visibly nervous, hesitant, and unsure\u2014hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his Colt .45 pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
     },
     {
       "id": "br_leader_elite",
@@ -1549,7 +1549,7 @@
       "outputs": [
         "br_role_leader-junior.webp"
       ],
-      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young WWII British Army subaltern in khaki battledress and Brodie soup-plate steel helmet looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his Webley revolver timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young WWII British Army subaltern in khaki battledress and Brodie soup-plate steel helmet looking visibly nervous, hesitant, and unsure\u2014hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his Webley revolver timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
     },
     {
       "id": "it_leader_elite",
@@ -1581,7 +1581,7 @@
       "outputs": [
         "it_role_leader-junior.webp"
       ],
-      "prompt": "Clean WWII military wargame counter illustration of a full-body figure from head to boots of a green, inexperienced young WWII Italian Army junior officer in grey-green grigio-verde uniform, brown leather boots, and M33 steel helmet looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his Beretta pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "Clean WWII military wargame counter illustration of a full-body figure from head to boots of a green, inexperienced young WWII Italian Army junior officer in grey-green grigio-verde uniform, brown leather boots, and M33 steel helmet looking visibly nervous, hesitant, and unsure\u2014hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his Beretta pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
     },
     {
       "id": "al_leader_elite",
@@ -1613,7 +1613,7 @@
       "outputs": [
         "al_role_leader-junior.webp"
       ],
-      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young WWII Allied Minor junior lieutenant in olive-khaki uniform and Adrian steel helmet looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young WWII Allied Minor junior lieutenant in olive-khaki uniform and Adrian steel helmet looking visibly nervous, hesitant, and unsure\u2014hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
     },
     {
       "id": "ja_leader_elite",
@@ -1646,7 +1646,127 @@
         "ja_role_leader-junior.webp"
       ],
       "status": "pending_generation",
-      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young Imperial Japanese Army junior officer (8+1) in mustard-khaki uniform and Type 90 helmet looking visibly nervous, hesitant, and unsure—hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+      "prompt": "Clean WWII military wargame counter illustration of a green, inexperienced young Imperial Japanese Army junior officer (8+1) in mustard-khaki uniform and Type 90 helmet looking visibly nervous, hesitant, and unsure\u2014hunched low in a defensive crouch, wide-eyed, glancing anxiously over his shoulder while awkwardly clutching a crumpled folded map and holding his pistol timidly near his chest, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_hero",
+      "nationality": "ge",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_role_hero.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a fearless charging WWII German Wehrmacht infantry hero in field-grey tunic, Stahlhelm helmet, and jackboots lunging boldly forward to the left firing an MP40 submachine gun from the hip while gripping a stick grenade in his other hand, gritty determined expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_hero_wounded",
+      "nationality": "ge",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_role_hero-wounded.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a wounded WWII German Wehrmacht infantry hero in field-grey uniform and jackboots, helmet off with a white gauze bandage wrapped around his forehead and a bandaged shoulder, kneeling on one knee grimly bracing and aiming an MP40 submachine gun to the left, stoic defiant expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_hero",
+      "nationality": "ru",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_role_hero.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a fearless charging Soviet Red Army infantry hero in khaki-ochre gymnastyorka tunic, SSh-40 steel helmet, and boots lunging boldly forward to the left firing a PPSh-41 drum-magazine submachine gun while gripping a hand grenade in his other hand, gritty determined expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_hero_wounded",
+      "nationality": "ru",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_role_hero-wounded.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a wounded Soviet Red Army infantry hero in khaki-ochre gymnastyorka uniform and boots, helmet off with a white gauze bandage wrapped around his head and bandaged arm, kneeling on one knee grimly aiming a PPSh-41 submachine gun to the left, stoic defiant expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_hero",
+      "nationality": "am",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_role_hero.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a fearless charging WWII US Army GI infantry hero in olive drab field jacket, M1 steel helmet, and canvas leggings lunging boldly forward to the left firing a Thompson submachine gun from the hip with a bandolier and hand grenade at his chest, gritty determined expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_hero_wounded",
+      "nationality": "am",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_role_hero-wounded.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a wounded WWII US Army GI infantry hero in olive drab field jacket and canvas leggings, M1 helmet slung on his hip with a white gauze bandage wrapped around his forehead and bandaged arm, kneeling on one knee grimly aiming a Thompson SMG to the left, stoic defiant expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_hero",
+      "nationality": "br",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_role_hero.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a fearless charging WWII British Army Tommy infantry hero in khaki battledress, Brodie soup-plate steel helmet, and gaiters lunging boldly forward to the left firing a Sten submachine gun from the hip while gripping a Mills bomb grenade in his other hand, gritty determined expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_hero_wounded",
+      "nationality": "br",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_role_hero-wounded.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a wounded WWII British Army Tommy infantry hero in khaki battledress and gaiters, Brodie helmet slung on his hip with a white gauze bandage wrapped around his forehead and bandaged arm, kneeling on one knee grimly aiming a Sten SMG to the left, stoic defiant expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_hero",
+      "nationality": "it",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_role_hero.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a fearless charging WWII Italian Army infantry hero in grey-green grigio-verde uniform, M33 steel helmet, and boots lunging boldly forward to the left firing a Beretta M38 submachine gun from the hip while gripping a hand grenade, gritty determined expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_hero_wounded",
+      "nationality": "it",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_role_hero-wounded.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a wounded WWII Italian Army infantry hero in grey-green grigio-verde uniform and boots, helmet off with a white gauze bandage wrapped around his forehead and bandaged arm, kneeling on one knee grimly aiming a Beretta M38 SMG to the left, stoic defiant expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "al_hero",
+      "nationality": "al",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_role_hero.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a fearless charging WWII Allied Minor infantry hero in olive-khaki uniform, Adrian steel helmet, and boots lunging boldly forward to the left charging with a bayoneted bolt-action rifle and hand grenade, gritty determined expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "al_hero_wounded",
+      "nationality": "al",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_role_hero-wounded.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a wounded WWII Allied Minor infantry hero in olive-khaki uniform and boots, helmet off with a white gauze bandage wrapped around his forehead and bandaged arm, kneeling on one knee grimly aiming a bolt-action rifle to the left, stoic defiant expression, full-body figure from head to boots completely visible with white margin underneath, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
     }
   ]
 }
