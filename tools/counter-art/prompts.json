@@ -1,0 +1,1412 @@
+{
+  "version": 1,
+  "description": "Reusable prompt manifest for Open ASL HD counter illustrations in tools/counter-art/art/.",
+  "conventions": {
+    "background": "Pure solid flat white (#FFFFFF) for flood-fill alpha cutout via tools/counter-art/src/cutout*.py.",
+    "aspectRatio": "1:1",
+    "orientations": {
+      "infantry_role": "Three-quarter action pose facing left/right; no base, no ground shadow.",
+      "sw": "Crisp side profile pointing left (mortars angled up-left).",
+      "gun_deployed": "Strictly top-down 90-degree overhead orthographic view, barrel pointing straight UP toward top edge, split trails fanning DOWN. Rendered at 150° (down-right) in renderCounters.mjs (mortars rendered at -30° up-left).",
+      "gun_limbered": "Strictly top-down 90-degree overhead orthographic view, barrel pointing straight UP, split trails swung closed and locked tightly together straight DOWN. Rendered at 150°.",
+      "tank_hull": "Strictly top-down 90-degree overhead orthographic view, hull ONLY with empty circular turret ring, pointing straight UP. Rendered at 150° (down-right).",
+      "tank_turret": "Strictly top-down 90-degree overhead orthographic view, turret ONLY with gun barrel pointing straight UP. Composited on 1024x1024 aligned to turret ring pivot_y; rendered at 150°.",
+      "tank_wreck": "Strictly top-down 90-degree overhead orthographic view, charred burned-out wreck pointing straight UP. Rendered at 150°."
+    }
+  },
+  "styleTemplates": {
+    "suffix_common": "subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin.",
+    "infantry_role": "Clean WWII military wargame counter illustration of {subject}, vintage hand-inked gouache style, warm muted uniform tones, crisp readable silhouette at small scale, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin.",
+    "sw": "Clean military technical illustration of a WWII {subject}, crisp side profile view pointing left, {colors} with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin.",
+    "gun_deployed": "Strictly top-down 90-degree overhead orthographic view of a WWII {subject} deployed in firing position, barrel pointing straight UP toward the top edge of the image, {carriage}, {colors} with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin.",
+    "gun_limbered": "Strictly top-down 90-degree overhead orthographic view of a WWII {subject} in LIMBERED travel/towing configuration, gun barrel pointing straight UP toward the top edge of the image, two rubber wheels in middle, and its two split trails SWUNG CLOSED AND LOCKED TIGHTLY TOGETHER parallel into a single narrow towing beam extending straight DOWN toward the bottom edge, {colors} with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin.",
+    "tank_hull": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII {subject} HULL ONLY with NO TURRET (showing empty circular dark turret ring opening in center), hull pointing straight UP toward the top edge of the image, {details}, {colors} with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin.",
+    "tank_turret": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII {subject} TURRET ONLY with its {gun} pointing straight UP toward the top edge of the image, {details}, {colors} with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin.",
+    "tank_wreck": "Strictly top-down 90-degree overhead orthographic technical illustration of a destroyed burned-out WWII {subject} WRECK pointing straight UP toward the top edge of the image, charred dark soot-blackened hull, blown open hatches, scorched twisted tracks and askew turret, dark charcoal and burnt brown tones with bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+  },
+  "assets": [
+    {
+      "id": "ms_sniper_ghillie",
+      "nationality": "shared",
+      "category": "sniper",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "MS_sniper_ghillie.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a prone camouflaged WWII sniper wearing a leafy burlap ghillie suit aiming a scoped bolt-action rifle to the right, muted olive-brown foliage tones, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_role_broken_squad",
+      "nationality": "ru",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_role_broken_squad.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two routed/pinned Soviet Red Army infantry soldiers in khaki-ochre gymnastyorka tunics and SSh-40 steel helmets lying flat prone taking cover on the ground with rifles dropped, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_role_hs",
+      "nationality": "ru",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_role_hs.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two advancing Soviet Red Army infantry soldiers (half-squad) in khaki-ochre gymnastyorka tunics and SSh-40 helmets carrying Mosin-Nagant rifle and PPSh-41 submachine gun, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_role_crew",
+      "nationality": "ru",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_role_crew.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two kneeling Soviet Red Army artillery/weapon crew soldiers in khaki-ochre uniforms and side caps operating binoculars and ammo box, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_role_leader",
+      "nationality": "ru",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_role_leader.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a standing Soviet Red Army infantry officer in khaki-ochre tunic, peaked cap, Sam Browne belt, holding pistol and pointing forward to the right, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_role_leader_broken",
+      "nationality": "ru",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_role_leader_broken.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a single routed/broken Soviet Red Army officer in khaki-ochre uniform lying prone taking cover on the ground, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_role_hs",
+      "nationality": "am",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_role_hs.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two advancing WWII US Army GI infantry soldiers (half-squad) in olive drab field jackets and M1 steel helmets carrying M1 Garand rifle and Thompson SMG, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_role_broken_squad",
+      "nationality": "am",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_role_broken_squad.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two routed/pinned WWII US Army GI soldiers in olive drab uniforms and M1 helmets lying prone taking cover on the ground, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_role_crew",
+      "nationality": "am",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_role_crew.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two kneeling WWII US Army artillery/weapon crewmen in olive drab uniforms and M1 helmets with binoculars and ammo crate, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_role_leader",
+      "nationality": "am",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_role_leader.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a standing WWII US Army infantry officer in olive drab field jacket and M1 helmet with pistol pointing forward to the right, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_role_leader_broken",
+      "nationality": "am",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_role_leader_broken.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a single routed/broken WWII US Army officer in olive drab uniform and M1 helmet lying prone taking cover on the ground, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_role_hs",
+      "nationality": "br",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_role_hs.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two advancing WWII British Army Tommy infantry soldiers (half-squad) in khaki battledress and Brodie soup-plate steel helmets carrying Lee-Enfield rifle and Sten gun, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_role_broken_squad",
+      "nationality": "br",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_role_broken_squad.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two routed/pinned WWII British Army soldiers in khaki battledress and Brodie helmets lying prone taking cover on the ground, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_role_crew",
+      "nationality": "br",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_role_crew.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two kneeling WWII British Army gun crewmen in khaki battledress and Brodie helmets operating field rangefinder and ammo box, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_role_leader",
+      "nationality": "br",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_role_leader.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a standing WWII British Army officer in khaki battledress and Brodie helmet holding Webley revolver and pointing forward to the right, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_role_leader_broken",
+      "nationality": "br",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_role_leader_broken.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a single routed/broken WWII British Army officer in khaki battledress and Brodie helmet lying prone taking cover on the ground, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_role_squad",
+      "nationality": "it",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_role_squad.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of three advancing WWII Italian Army infantry soldiers (full squad) in grey-green grigio-verde uniforms and M33 steel helmets carrying Carcano rifles, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_role_hs",
+      "nationality": "it",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_role_hs.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two advancing WWII Italian Army infantry soldiers (half-squad) in grey-green uniforms and M33 steel helmets carrying Carcano rifles, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_role_broken_squad",
+      "nationality": "it",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_role_broken_squad.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two routed/pinned WWII Italian Army soldiers in grey-green uniforms and M33 helmets lying prone taking cover on the ground, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_role_crew",
+      "nationality": "it",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_role_crew.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two kneeling WWII Italian Army gun crewmen in grey-green uniforms and M33 helmets with binoculars and ammo crate, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_role_leader",
+      "nationality": "it",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_role_leader.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a standing WWII Italian Army officer in grey-green tunic and M33 helmet holding Beretta pistol and pointing forward to the right, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_role_leader_broken",
+      "nationality": "it",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_role_leader_broken.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a single routed/broken WWII Italian Army officer in grey-green uniform and M33 helmet lying prone taking cover on the ground, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "al_role_squad",
+      "nationality": "al",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_role_squad.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of three advancing WWII Allied Minor (Polish/Greek/Dutch) infantry soldiers (full squad) in olive-khaki greatcoats and Adrian/Polish steel helmets carrying bolt-action rifles, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "al_role_hs",
+      "nationality": "al",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_role_hs.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two advancing WWII Allied Minor infantry soldiers (half-squad) in olive-khaki uniforms and steel helmets carrying bolt-action rifles, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "al_role_broken_squad",
+      "nationality": "al",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_role_broken_squad.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two routed/pinned WWII Allied Minor soldiers in olive-khaki uniforms and steel helmets lying prone taking cover on the ground, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "al_role_crew",
+      "nationality": "al",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_role_crew.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two kneeling WWII Allied Minor weapon crewmen in olive-khaki uniforms and steel helmets with binoculars and ammo box, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "al_role_leader",
+      "nationality": "al",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_role_leader.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a standing WWII Allied Minor infantry officer in olive-khaki tunic and field cap holding pistol and pointing forward to the right, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "al_role_leader_broken",
+      "nationality": "al",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "al_role_leader_broken.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a single routed/broken WWII Allied Minor officer in olive-khaki uniform lying prone taking cover on the ground, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_role_squad",
+      "nationality": "ja",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_role_squad.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of three advancing Imperial Japanese Army infantry soldiers (full squad) in mustard-khaki uniforms, puttees, and Type 90 steel helmets carrying Arisaka rifles with bayonets, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_role_hs",
+      "nationality": "ja",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_role_hs.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two advancing Imperial Japanese Army infantry soldiers (half-squad) in mustard-khaki uniforms and Type 90 helmets carrying Arisaka rifles with bayonets, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_role_broken_hs",
+      "nationality": "ja",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_role_broken_hs.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two pinned/broken Imperial Japanese Army soldiers in mustard-khaki uniforms and Type 90 helmets lying prone taking cover on the ground, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_role_crew",
+      "nationality": "ja",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_role_crew.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of two kneeling Imperial Japanese Army artillery crewmen in mustard-khaki uniforms and field caps with rangefinder and ammo box, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_role_leader",
+      "nationality": "ja",
+      "category": "role",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_role_leader.webp"
+      ],
+      "prompt": "Clean WWII military wargame counter illustration of a standing Imperial Japanese Army officer in mustard-khaki uniform and field cap raising a katana sword pointing forward, vintage hand-inked gouache style, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_svg_ruhmg",
+      "nationality": "ru",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_svg_ruHMG.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Soviet PM1910 Maxim water-cooled heavy machine gun on its wheeled Sokolov mount with gun shield, crisp side profile view pointing left, Soviet olive green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_svg_ruhmg50",
+      "nationality": "ru",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_svg_ruHMG50.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Soviet DShK 12.7mm heavy machine gun with finned barrel and muzzle brake on its wheeled/tripod mount, crisp side profile view pointing left, Soviet olive green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_svg_rummg",
+      "nationality": "ru",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_svg_ruMMG.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Soviet SG-43 Goryunov medium machine gun on its wheeled mount, crisp side profile view pointing left, Soviet olive green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_svg_rulmg",
+      "nationality": "ru",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_svg_ruLMG.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Soviet DP-27 Degtyaryov light machine gun with its iconic flat top-mounted pan magazine, bipod, and wood stock, crisp side profile view pointing left, gunmetal steel and walnut wood with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_svg_ruatr",
+      "nationality": "ru",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_svg_ruATR.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Soviet PTRD-41 14.5mm anti-tank rifle with very long barrel, muzzle brake, and front bipod, crisp side profile view pointing left, gunmetal steel and dark wood with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_svg_rumtr",
+      "nationality": "ru",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_svg_ruMTR.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Soviet 50mm RM-40 infantry mortar with bipod and round baseplate, crisp side profile view pointing up-left, Soviet olive green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_svg_rudc",
+      "nationality": "ru",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_svg_ruDC.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Soviet canvas demolition satchel charge with strapped TNT blocks and fuse igniter, crisp front-angle view, khaki canvas and dark hardware with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_svg_ruft",
+      "nationality": "ru",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_svg_ruFT.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Soviet ROKS-3 portable flamethrower cylindrical backpack tank and rifle-shaped ignition wand connected by hose, crisp side-angle view, Soviet olive green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_gun_aa85l",
+      "nationality": "ru",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_gun_svg_ruAA85L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Soviet 85mm 52-K anti-aircraft gun deployed on its four-legged cruciform outrigger carriage with long barrel pointing straight UP toward the top edge of the image, Soviet 4BO olive green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_gun_ar122l",
+      "nationality": "ru",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_gun_svg_ruAR122L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Soviet 122mm field howitzer deployed in firing position, long heavy barrel pointing straight UP toward the top edge of the image, gun shield and two heavy wheels in middle, and a SINGLE CLOSED BOX TRAIL (trails together as one narrow central beam, NOT split wide apart) extending straight DOWN toward the bottom edge, Soviet 4BO olive green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_gun_ar152s",
+      "nationality": "ru",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_gun_svg_ruAR152s.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Soviet 152mm heavy howitzer deployed in firing position, thick heavy short barrel pointing straight UP toward the top edge of the image, armored shield and dual heavy wheels in middle, and a COMPACT SINGLE CLOSED BOX TRAIL (trails locked together as one sturdy central beam, NOT split wide apart) extending straight DOWN toward the bottom edge, Soviet 4BO olive green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_gun_ar76l",
+      "nationality": "ru",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_gun_svg_ruAR76L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Soviet 76.2mm ZiS-3 divisional field gun deployed in firing position, long barrel with muzzle brake pointing straight UP toward the top edge of the image, sloped gun shield and two tires in middle, two split trails fanning DOWN toward the bottom edge, Soviet 4BO olive green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_gun_ar85l",
+      "nationality": "ru",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_gun_svg_ruAR85L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Soviet 85mm D-44 / field gun deployed in firing position, long barrel with muzzle brake pointing straight UP toward the top edge of the image, armored shield and two tires in middle, two long split trails fanning DOWN toward the bottom edge, Soviet 4BO olive green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_gun_at45l",
+      "nationality": "ru",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_gun_svg_ruAT45L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Soviet 45mm M-42 anti-tank gun deployed in firing position, slim long barrel pointing straight UP toward the top edge of the image, compact shield and two spoked/rubber wheels in middle, two slim split trails fanning DOWN toward the bottom edge, Soviet 4BO olive green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_gun_at57ll",
+      "nationality": "ru",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_gun_svg_ruAT57LL.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Soviet 57mm ZiS-2 anti-tank gun deployed in firing position, extra-long slim barrel pointing straight UP toward the top edge of the image, sloped shield and two tires in middle, two long split trails fanning DOWN toward the bottom edge, Soviet 4BO olive green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_gun_inf76s",
+      "nationality": "ru",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_gun_svg_ruINF76s.webp",
+        "ru_gun_svg_ruAR76s.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Soviet 76mm M1927 regimental infantry gun deployed in firing position, short stubby barrel pointing straight UP toward the top edge of the image, gun shield and two wheels in middle, compact box trail extending DOWN toward the bottom edge, Soviet 4BO olive green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_gun_mtr82s",
+      "nationality": "ru",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_gun_svg_ruMTR82s.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Soviet 82mm BM-37 heavy infantry mortar deployed in firing position, mortar tube and bipod pointing straight UP toward the top edge of the image, circular steel baseplate at the bottom, Soviet 4BO olive green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_gun_limbered",
+      "nationality": "ru",
+      "category": "gun_limbered",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_gun_svg_ruAA85L-l.webp",
+        "ru_gun_svg_ruAR122L-l.webp",
+        "ru_gun_svg_ruAR152s-l.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Soviet field artillery gun in LIMBERED travel/towing configuration, gun barrel pointing straight UP toward the top edge of the image, two wheels in middle, and its two split trails SWUNG CLOSED AND LOCKED TIGHTLY TOGETHER parallel into a single narrow towing beam extending straight DOWN toward the bottom edge, Soviet 4BO olive green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_t3485_hull",
+      "nationality": "ru",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_T3485.hull.webp",
+        "ru_veh_svg_T34M43.hull.webp",
+        "ru_veh_svg_T34M41.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet T-34 medium tank HULL ONLY with NO TURRET (showing empty circular dark turret ring opening in center-front), hull pointing straight UP toward the top edge of the image, sloped glacis with driver hatch, rear engine deck louvres and cylindrical external fuel drums, Soviet 4BO olive green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_t3485_turret",
+      "nationality": "ru",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_T3485.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.72,
+        "pivot": [
+          512,
+          456
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet T-34/85 medium tank TURRET ONLY with its long 85mm gun barrel pointing straight UP toward the top edge of the image, large rounded cast 3-man turret with commander cupola and twin roof ventilators, Soviet 4BO olive green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_t34m43_turret",
+      "nationality": "ru",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_T34M43.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.66,
+        "pivot": [
+          512,
+          456
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet T-34 M43 medium tank TURRET ONLY with its 76mm gun barrel pointing straight UP toward the top edge of the image, compact hexagonal turret with twin round Mickey-Mouse roof hatches, Soviet 4BO olive green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_t34m41_turret",
+      "nationality": "ru",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_T34M41.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.64,
+        "pivot": [
+          512,
+          456
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet T-34 M41 early medium tank TURRET ONLY with its 76mm gun barrel pointing straight UP toward the top edge of the image, compact narrow welded turret with single large forward-opening roof hatch, Soviet 4BO olive green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_is2_hull",
+      "nationality": "ru",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_IS2.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet IS-2 heavy tank HULL ONLY with NO TURRET (showing empty circular dark turret ring opening in center-front), hull pointing straight UP toward the top edge of the image, heavy wide tracked hull with stepped nose, external fuel drums and rear engine deck grilles, Soviet 4BO dark olive green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_is2_turret",
+      "nationality": "ru",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_IS2.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.76,
+        "pivot": [
+          512,
+          440
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet IS-2 heavy tank TURRET ONLY with its massive long 122mm gun barrel and prominent double-baffle muzzle brake pointing straight UP toward the top edge of the image, heavy rounded cast turret with cupola and rear MG, Soviet 4BO dark olive green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_kv_hull",
+      "nationality": "ru",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_KV1M41.hull.webp",
+        "ru_veh_svg_KV2.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet KV-1 heavy tank HULL ONLY with NO TURRET (showing empty circular dark turret ring opening in center), hull pointing straight UP toward the top edge of the image, wide rectangular boxy heavy tank hull with wide tracks and louvered rear engine deck, Soviet 4BO olive green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_kv1_turret",
+      "nationality": "ru",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_KV1M41.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.7,
+        "pivot": [
+          512,
+          466
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet KV-1 M41 heavy tank TURRET ONLY with its 76mm gun barrel pointing straight UP toward the top edge of the image, elongated boxy welded turret with rounded rear overhang and roof hatch, Soviet 4BO olive green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_kv2_turret",
+      "nationality": "ru",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_KV2.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.72,
+        "pivot": [
+          512,
+          466
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet KV-2 heavy assault tank TURRET ONLY with its thick stubby 152mm howitzer barrel pointing straight UP toward the top edge of the image, massive boxy slab-sided rectangular turret roof with round hatch, Soviet 4BO olive green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_bt7_hull",
+      "nationality": "ru",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_BT7M37.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet BT-7 fast cavalry tank HULL ONLY with NO TURRET (showing empty circular dark turret ring opening in center-front), hull pointing straight UP toward the top edge of the image, sleek narrow pointed-nose hull with rear engine vents, Soviet 4BO olive green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_bt7_turret",
+      "nationality": "ru",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_BT7M37.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.62,
+        "pivot": [
+          512,
+          444
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet BT-7 M37 fast tank TURRET ONLY with its slim 45mm gun barrel pointing straight UP toward the top edge of the image, compact conical turret with twin oval roof hatches, Soviet 4BO olive green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_t34_wreck",
+      "nationality": "ru",
+      "category": "tank_wreck",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_T3485b.webp",
+        "ru_veh_T34M43b.webp",
+        "ru_veh_T34M41b.webp",
+        "ru_veh_IS2b.webp",
+        "ru_veh_KV1M41b.webp",
+        "ru_veh_KV2b.webp",
+        "ru_veh_BT7M37b.webp",
+        "ru_veh_sheriiiab.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a destroyed burned-out WWII Soviet T-34 tank WRECK pointing straight UP toward the top edge of the image, charred dark soot-blackened hull, blown open hatches, scorched twisted tracks and askew turret, dark charcoal and burnt brown tones with bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_svg_amhmg",
+      "nationality": "am",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_svg_amHMG.webp",
+        "al_svg_alHMG.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII US M1917A1 Browning water-cooled heavy machine gun mounted on a low tripod, crisp side profile view pointing left, olive drab green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_svg_amhmg50",
+      "nationality": "am",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_svg_amHMG50.webp",
+        "al_svg_alHMG50.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII US M2 Browning .50 caliber heavy machine gun on an M3 tripod, crisp side profile view pointing left, dark gunmetal steel and olive drab tripod with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_svg_ammmg",
+      "nationality": "am",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_svg_amMMG.webp",
+        "al_svg_alMMG.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII US M1919A4 Browning air-cooled medium machine gun on a low tripod, perforated barrel jacket, crisp side profile view pointing left, dark gunmetal steel and olive drab with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_svg_amlmg",
+      "nationality": "am",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_svg_amLMG.webp",
+        "al_svg_alLMG.webp",
+        "it_svg_itLMG.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII US M1919A6 / BAR light machine gun with bipod and buttstock, crisp side profile view pointing left, dark steel and walnut wood stock with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_svg_ambaz",
+      "nationality": "am",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_svg_amBAZ43.webp",
+        "am_svg_amBAZ44.webp",
+        "am_svg_amBAZ45.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII US M1A1 Bazooka anti-tank rocket launcher tube with wooden shoulder stock and sight, crisp side profile view pointing left, olive drab green and dark steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_svg_ammtr",
+      "nationality": "am",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_svg_amMTR.webp",
+        "al_svg_alMTR46.webp",
+        "it_svg_itMTR.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII US M2 60mm infantry mortar with bipod and baseplate, crisp side profile view pointing up-left, olive drab green and steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_svg_amdc",
+      "nationality": "am",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_svg_amDC.webp",
+        "br_svg_brDC.webp",
+        "al_svg_alDC.webp",
+        "it_svg_itDC.webp",
+        "ja_svg_jaDC.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII US M2 canvas demolition satchel charge with shoulder strap and fuse igniter, crisp front-angle view, olive drab khaki canvas and dark hardware with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_svg_amft",
+      "nationality": "am",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_svg_amFT.webp",
+        "al_svg_alFT.webp",
+        "it_svg_itFT.webp",
+        "ja_svg_jaFT.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII US M2-2 portable flamethrower twin fuel tanks backpack and ignition wand connected by hose, crisp side-angle view, olive drab green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_gun_aa37l",
+      "nationality": "am",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_gun_svg_amAA37L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII US 37mm M1A2 anti-aircraft autocannon deployed on its four-legged cruciform outrigger carriage with barrel pointing straight UP toward the top edge of the image, olive drab green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_gun_aa76l",
+      "nationality": "am",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_gun_svg_amAA76L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII US 3-inch 76mm M3 heavy anti-aircraft gun deployed on its wide four-arm cruciform pedestal carriage with long barrel pointing straight UP toward the top edge of the image, olive drab green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_gun_ar105",
+      "nationality": "am",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_gun_svg_amAR105.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII US M2A1 105mm howitzer deployed in firing position, thick gun barrel pointing straight UP toward the top edge of the image, armored shield and rubber tires in middle, two wide split trails fanning DOWN toward the bottom edge of the image, olive drab green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_gun_ar155",
+      "nationality": "am",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_gun_svg_amAR155_.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII US M1 155mm heavy howitzer deployed in firing position, heavy barrel pointing straight UP toward the top edge of the image, dual-wheel carriage in middle, two massive split trails fanning DOWN toward the bottom edge of the image, olive drab green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_gun_ar75",
+      "nationality": "am",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_gun_svg_amAR75.webp",
+        "br_gun_svg_brAR75.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII US M1A1 75mm pack howitzer deployed in firing position, short barrel pointing straight UP toward the top edge of the image, compact box trail extending DOWN toward the bottom edge, two rubber tires, olive drab green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_gun_at37ll",
+      "nationality": "am",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_gun_svg_amAT37LL.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII US M3 37mm anti-tank gun deployed in firing position, slim long gun barrel pointing straight UP toward the top edge of the image, angular gun shield and two tires in middle, two slim split trails fanning DOWN toward the bottom edge of the image, olive drab green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_gun_at57l",
+      "nationality": "am",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_gun_svg_amAT57L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII US M1 57mm anti-tank gun deployed in firing position, long barrel pointing straight UP toward the top edge of the image, sloped armored shield and two tires in middle, two wide split trails fanning DOWN toward the bottom edge of the image, olive drab green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_gun_at76l",
+      "nationality": "am",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_gun_svg_amAT76L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII US M5 3-inch 76mm heavy anti-tank gun deployed in firing position, very long thick barrel pointing straight UP toward the top edge of the image, wide sloped gun shield and two heavy tires in middle, two long split trails fanning DOWN toward the bottom edge of the image, olive drab green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_gun_mtr81s",
+      "nationality": "am",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_gun_svg_amMTR81s.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII US M1 81mm heavy infantry mortar deployed in firing position, mortar tube and bipod pointing straight UP toward the top edge of the image, rectangular steel baseplate at the bottom, olive drab green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_gun_limbered",
+      "nationality": "am",
+      "category": "gun_limbered",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_gun_svg_amAA37L-l.webp",
+        "am_gun_svg_amAR105-l.webp",
+        "am_gun_svg_amAR155_-l.webp",
+        "br_gun_svg_brAA40L-l.webp",
+        "br_gun_svg_brAR88-l.webp",
+        "br_gun_svg_brAT40L-l.webp",
+        "br_gun_svg_brAT7625-l.webp",
+        "br_gun_svg_brAT76LL-l.webp",
+        "it_gun_svg_itAR105-l.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII US field artillery howitzer in LIMBERED travel/towing configuration, gun barrel pointing straight UP toward the top edge of the image, two rubber wheels in middle, and its two split trails SWUNG CLOSED AND LOCKED TIGHTLY TOGETHER parallel into a single narrow towing beam extending straight DOWN toward the bottom edge, olive drab green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_veh_m5a1_hull",
+      "nationality": "am",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_veh_svg_M5A1.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII US M5A1 Stuart light tank HULL ONLY with NO TURRET (showing empty circular dark turret ring opening in center of hull roof), hull pointing straight UP toward the top edge of the image, compact tracked hull with rear engine deck grilles, olive drab US Army green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_veh_m5a1_turret",
+      "nationality": "am",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_veh_svg_M5A1.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.62,
+        "pivot": [
+          512,
+          480
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII US M5A1 Stuart light tank TURRET ONLY with its 37mm gun barrel pointing straight UP toward the top edge of the image, compact rounded-back turret with twin hatches, olive drab US Army green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_veh_m8ac_hull",
+      "nationality": "am",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_veh_svg_M8AC.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII US M8 Greyhound 6x6 armored car HULL ONLY with NO TURRET (showing empty circular turret ring opening in center), hull pointing straight UP toward the top edge of the image, sleek angled armored car body with six rubber tires visible at sides, olive drab US Army green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_veh_m8ac_turret",
+      "nationality": "am",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_veh_svg_M8AC.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.58,
+        "pivot": [
+          512,
+          490
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII US M8 Greyhound armored car OPEN-TOP TURRET ONLY with its 37mm gun barrel pointing straight UP toward the top edge of the image, hexagonal open-top turret showing interior gun breech, olive drab US Army green with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "am_veh_wreck",
+      "nationality": "am",
+      "category": "tank_wreck",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_veh_M4A2Lb.webp",
+        "am_veh_M4A3b.webp",
+        "am_veh_M4A3E2b.webp",
+        "am_veh_M5A1b.webp",
+        "am_veh_M8ACb.webp",
+        "br_veh_cromivb.webp",
+        "br_veh_daimacb.webp",
+        "br_veh_mkvibb.webp",
+        "br_veh_sheriiaab.webp",
+        "ja_veh_ty89Bchirob.webp",
+        "ja_veh_ty95hagob.webp",
+        "ja_veh_ty97Bchihab.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a destroyed burned-out WWII US Sherman tank WRECK pointing straight UP toward the top edge of the image, charred dark soot-blackened hull, blown open hatches, scorched twisted tracks and askew turret, dark charcoal and burnt brown tones with bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_svg_brhmg",
+      "nationality": "br",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_svg_brHMG.webp",
+        "br_svg_brMMG.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII British Vickers .303 water-cooled heavy machine gun with fluted cooling jacket mounted on a tripod, crisp side profile view pointing left, khaki brown-green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_svg_brlmg",
+      "nationality": "br",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_svg_brLMG.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII British Bren .303 light machine gun with its iconic curved top-mounted box magazine and front bipod, crisp side profile view pointing left, gunmetal steel and walnut wood stock with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_svg_brpiat",
+      "nationality": "br",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_svg_brPIAT.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII British PIAT anti-tank spigot mortar projector with front trough, cylindrical tube, and monopod, crisp side profile view pointing left, khaki drab green and dark steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_svg_brmtr",
+      "nationality": "br",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_svg_brMTR.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII British 2-inch (51mm) infantry mortar with short tube and compact spade baseplate, crisp side profile view pointing up-left, khaki green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_svg_bratr",
+      "nationality": "br",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_svg_amATR.webp",
+        "al_svg_alATR.webp",
+        "it_svg_itATR.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII British Boys .55 caliber anti-tank rifle with long barrel, muzzle brake, top box magazine, and bipod, crisp side profile view pointing left, gunmetal steel and dark wood with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_svg_brft",
+      "nationality": "br",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_svg_brFT.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII British No. 2 Lifebuoy portable flamethrower with its distinctive circular donut-shaped fuel tank backpack and wand connected by hose, crisp side-angle view, khaki brown-green and gunmetal steel with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_gun_aa40l",
+      "nationality": "br",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_gun_svg_brAA40L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII British Bofors 40mm anti-aircraft autocannon deployed on its four-wheel cruciform outrigger carriage with flash-hider barrel pointing straight UP toward the top edge of the image, khaki brown-green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_gun_ar88",
+      "nationality": "br",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_gun_svg_brAR88.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII British Ordnance QF 25-pounder (88mm) field gun-howitzer deployed on its iconic circular steel firing turntable platform with box trail extending DOWN and gun barrel pointing straight UP toward the top edge of the image, khaki brown-green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_gun_at40l",
+      "nationality": "br",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_gun_svg_brAT40L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII British Ordnance QF 2-pounder (40mm) anti-tank gun deployed on its distinctive three-legged cruciform firing platform with slim barrel pointing straight UP toward the top edge of the image, khaki brown-green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_gun_at57l",
+      "nationality": "br",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_gun_svg_brAT57L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII British Ordnance QF 6-pounder (57mm) anti-tank gun deployed in firing position, long barrel pointing straight UP toward the top edge of the image, sloped armored shield and two tires in middle, two split trails fanning DOWN toward the bottom edge of the image, khaki brown-green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_gun_at76ll",
+      "nationality": "br",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_gun_svg_brAT76LL.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII British Ordnance QF 17-pounder (76mm) heavy anti-tank gun deployed in firing position, very long thick barrel with prominent double-baffle muzzle brake pointing straight UP toward the top edge of the image, wide sloped gun shield and two tires in middle, two long split trails fanning DOWN toward the bottom edge of the image, khaki brown-green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_gun_mtr76",
+      "nationality": "br",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_gun_svg_brMTR76.webp",
+        "br_gun_svg_brMTR76s.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII British Ordnance ML 3-inch (76mm) heavy infantry mortar deployed in firing position, mortar tube and bipod pointing straight UP toward the top edge of the image, rectangular steel baseplate at the bottom, khaki brown-green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_veh_cromiv_hull",
+      "nationality": "br",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_veh_svg_cromiv.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII British Cromwell IV cruiser tank HULL ONLY with NO TURRET (showing empty circular dark turret ring opening in center), hull pointing straight UP toward the top edge of the image, sleek rectangular riveted hull with twin rear engine louvre grilles, British khaki olive-brown armor with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_veh_cromiv_turret",
+      "nationality": "br",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_veh_svg_cromiv.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.66,
+        "pivot": [
+          512,
+          480
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII British Cromwell IV cruiser tank TURRET ONLY with its 75mm gun barrel pointing straight UP toward the top edge of the image, boxy slab-sided riveted rectangular turret with commander hatch and rear stowage bin, British khaki olive-brown armor with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_veh_daimac_hull",
+      "nationality": "br",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_veh_svg_daimac.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII British Daimler 4x4 armored car HULL ONLY with NO TURRET (showing empty circular turret ring opening in center), hull pointing straight UP toward the top edge of the image, compact angular four-wheeled armored car body with four chunky rubber tires at corners, British khaki olive-brown armor with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_veh_daimac_turret",
+      "nationality": "br",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_veh_svg_daimac.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.56,
+        "pivot": [
+          512,
+          485
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII British Daimler armored car TURRET ONLY with its 2-pounder 40mm gun barrel pointing straight UP toward the top edge of the image, angular faceted three-sided turret with twin roof hatches, British khaki olive-brown armor with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_veh_mkvib_hull",
+      "nationality": "br",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_veh_svg_mkvib.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII British Vickers Light Tank Mark VIB HULL ONLY with NO TURRET (showing empty circular turret ring opening in center), hull pointing straight UP toward the top edge of the image, very compact narrow tracked light tank hull, British khaki olive-brown armor with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_veh_mkvib_turret",
+      "nationality": "br",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_veh_svg_mkvib.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.56,
+        "pivot": [
+          512,
+          490
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII British Vickers Light Tank Mark VIB TURRET ONLY with its twin coaxial Vickers machine gun barrels pointing straight UP toward the top edge of the image, compact rounded cylindrical turret with commander cupola, British khaki olive-brown armor with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_svg_jahmg",
+      "nationality": "ja",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_svg_jaHMG.webp",
+        "ja_svg_jaHMG50.webp",
+        "ja_svg_jaMMG.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Imperial Japanese Type 92 heavy machine gun with finned air-cooled barrel and side feed strip mounted on its three-legged tripod, crisp side profile view pointing left, gunmetal steel and khaki brown with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_svg_jalmg",
+      "nationality": "ja",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_svg_jaLMG.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Imperial Japanese Type 99 light machine gun with curved top-mounted magazine, finned barrel, bipod, and wood buttstock, crisp side profile view pointing left, gunmetal steel and warm wood with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_svg_jaatr",
+      "nationality": "ja",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_svg_jaATR20.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Imperial Japanese Type 97 20mm anti-tank rifle with heavy long barrel, top magazine, front bipod, and carrying handles, crisp side profile view pointing left, gunmetal steel and wood with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_svg_jamtr",
+      "nationality": "ja",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_svg_jaMTR.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Imperial Japanese Type 89 50mm grenade discharger knee mortar with short tube, curved baseplate, and range shaft, crisp side profile view pointing up-left, dark gunmetal steel and khaki green with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_gun_at47l",
+      "nationality": "ja",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_gun_svg_jaAT47L.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Imperial Japanese Type 1 47mm anti-tank gun deployed in firing position, long slim barrel pointing straight UP toward the top edge of the image, sloped armored gun shield and two tires in middle, two split trails fanning DOWN toward the bottom edge of the image, Japanese khaki-olive green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_gun_inf70s",
+      "nationality": "ja",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_gun_svg_jaINF70s.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Imperial Japanese Type 92 70mm battalion infantry gun deployed in firing position, very short stubby barrel pointing straight UP toward the top edge of the image, compact armored shield and two small steel-spoked wheels in middle, two short split trails fanning DOWN toward the bottom edge of the image, Japanese khaki-olive green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_veh_chiha_hull",
+      "nationality": "ja",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_veh_svg_ty97Bchiha.hull.webp",
+        "ja_veh_svg_ty89Bchiro.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Imperial Japanese Type 97 Chi-Ha medium tank HULL ONLY with NO TURRET (showing empty circular dark turret ring opening in center), hull pointing straight UP toward the top edge of the image, riveted compact tracked hull in Japanese olive-brown and khaki-ochre camouflage with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_veh_chiha_turret",
+      "nationality": "ja",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_veh_svg_ty97Bchiha.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.62,
+        "pivot": [
+          512,
+          465
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Imperial Japanese Type 97 Shinhoto Chi-Ha medium tank TURRET ONLY with its long 47mm gun barrel pointing straight UP toward the top edge of the image, elongated rounded-back turret with commander cupola, Japanese olive-brown and khaki-ochre camouflage with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_veh_chiro_turret",
+      "nationality": "ja",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_veh_svg_ty89Bchiro.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.58,
+        "pivot": [
+          512,
+          465
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Imperial Japanese Type 89B Chi-Ro medium tank TURRET ONLY with its short stubby 57mm gun barrel pointing straight UP toward the top edge of the image, rounded asymmetric riveted turret with rear MG port and cupola, Japanese olive-brown and khaki-ochre camouflage with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_veh_hago_hull",
+      "nationality": "ja",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_veh_svg_ty95hago.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Imperial Japanese Type 95 Ha-Go light tank HULL ONLY with NO TURRET (showing empty circular dark turret ring opening in center), hull pointing straight UP toward the top edge of the image, very compact narrow riveted light tank hull in Japanese khaki-brown camouflage with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ja_veh_hago_turret",
+      "nationality": "ja",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ja_veh_svg_ty95hago.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.54,
+        "pivot": [
+          512,
+          495
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Imperial Japanese Type 95 Ha-Go light tank TURRET ONLY with its short 37mm gun barrel pointing straight UP toward the top edge of the image, tiny rounded conical turret with cupola hatch, Japanese khaki-brown camouflage with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_svg_ithmg",
+      "nationality": "it",
+      "category": "sw",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_svg_itHMG.webp",
+        "it_svg_itMMG.webp"
+      ],
+      "prompt": "Clean military technical illustration of a WWII Italian Breda Mod. 37 heavy machine gun with heavy barrel and horizontal brass cartridge strip mounted on a tripod, crisp side profile view pointing left, gunmetal steel and Italian grey-green with subtle realistic shading, bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_gun_at47",
+      "nationality": "it",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_gun_svg_itAT47.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Italian Cannone da 47/32 Elefantino anti-tank gun deployed in firing position, slim barrel pointing straight UP toward the top edge of the image, very low compact carriage with two small wheels and NO gun shield, two slim split trails fanning DOWN toward the bottom edge, Italian grey-green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_gun_ar75",
+      "nationality": "it",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_gun_svg_itAR75s_n10.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Italian Obice da 75/18 howitzer deployed in firing position, short stubby barrel with muzzle brake pointing straight UP toward the top edge of the image, compact curved gun shield and two wheels in middle, two split trails fanning DOWN toward the bottom edge, Italian grey-green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_gun_ar105",
+      "nationality": "it",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_gun_svg_itAR105.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Italian Cannone da 105/28 heavy field gun deployed in firing position, long barrel pointing straight UP toward the top edge of the image, wide gun shield and two large wheels in middle, long box trail extending DOWN toward the bottom edge, Italian grey-green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_gun_inf75_closed",
+      "nationality": "ge",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_gun_svg_geINF75.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII German 7.5cm leIG 18 light infantry gun deployed in firing position, short stubby barrel pointing straight UP toward the top edge of the image, compact armored gun shield and two wheels in middle, and a SINGLE NARROW CLOSED BOX TRAIL (legs together, NOT split apart) extending straight DOWN toward the bottom edge, German dark panzer grey and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_gun_at7625_closed",
+      "nationality": "br",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_gun_svg_brAT7625.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII British 17/25-pounder Pheasant 76mm anti-tank gun on a 25-pdr box-trail carriage deployed in firing position, very long thick barrel with double-baffle muzzle brake pointing straight UP toward the top edge of the image, sloped armored shield and two tires in middle, and a SINGLE NARROW CLOSED BOX TRAIL (NOT split apart) extending straight DOWN toward the bottom edge, British khaki brown-green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "it_gun_ar75_closed",
+      "nationality": "it",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "it_gun_svg_itAR75s_n8.webp",
+        "it_gun_svg_itAR75s_n9.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Italian Cannone da 75/27 field gun deployed in firing position, medium gun barrel pointing straight UP toward the top edge of the image, flat gun shield and two large wheels in middle, and a SINGLE NARROW CLOSED BOX TRAIL (NOT split apart) extending straight DOWN toward the bottom edge, Italian grey-green and gunmetal steel with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    }
+  ]
+}

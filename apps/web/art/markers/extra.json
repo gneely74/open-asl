@@ -1,3 +1,8 @@
 {
- "cx-ge": "markers/cx-ge.webp"
+  "cx-ge": "markers/cx-ge.webp",
+  "cx-ru": "markers/cx-ru.webp",
+  "cx-am": "markers/cx-am.webp",
+  "cx-br": "markers/cx-br.webp",
+  "cx-it": "markers/cx-it.webp",
+  "cx-al": "markers/cx-al.webp"
 }
