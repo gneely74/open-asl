@@ -66,7 +66,7 @@ describe('rulesets', () => {
 
   it('lists the test beds only under the Full ASL ruleset', () => {
     const commercial = new Set(COMMERCIAL_SCENARIOS.map((s) => s.id));
-    expect(scenariosOfRuleset('full-asl').filter((s) => !commercial.has(s.id)).map((s) => s.id)).toEqual(['asl-testbed', 'asl-testbed-fire', 'asl-testbed-mines', 'asl-testbed-pillbox', 'asl-testbed-vehicles', 'asl-testbed-deploy', 'asl-testbed-movement', 'asl-testbed-stacking', 'asl-testbed-british', 'asl-testbed-morale', 'asl-testbed-cc', 'asl-testbed-prisoners', 'asl-testbed-hob', 'asl-testbed-integrity', 'asl-testbed-concealment', 'asl-testbed-search', 'asl-testbed-concealment-vehicles', 'asl-testbed-flame', 'asl-testbed-demolition']);
+    expect(scenariosOfRuleset('full-asl').filter((s) => !commercial.has(s.id)).map((s) => s.id)).toEqual(['asl-testbed', 'asl-testbed-fire', 'asl-testbed-mines', 'asl-testbed-pillbox', 'asl-testbed-vehicles', 'asl-testbed-deploy', 'asl-testbed-movement', 'asl-testbed-stacking', 'asl-testbed-british', 'asl-testbed-morale', 'asl-testbed-cc', 'asl-testbed-prisoners', 'asl-testbed-hob', 'asl-testbed-integrity', 'asl-testbed-concealment', 'asl-testbed-search', 'asl-testbed-concealment-vehicles', 'asl-testbed-flame', 'asl-testbed-demolition', 'asl-testbed-chapters-bc']);
     expect(scenariosOfRuleset('starter-kit').map((s) => s.id)).not.toContain('asl-testbed');
     // It has the full counter set, like an SK3 game.
     expect(staticsFor(ASL_TESTBED_SCENARIO).counters['ru.447']).toBeDefined();

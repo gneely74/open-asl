@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { fixtureActions } from '@asl/content';
+import { usingEmulators } from '../firebase';
 import type { Session } from '../game/session';
 
 /**
@@ -11,7 +12,7 @@ import type { Session } from '../game/session';
  */
 export function useDevFixture(session: Session): string | null {
   const [params, setParams] = useSearchParams();
-  const id = import.meta.env.DEV ? params.get('fixture') : null;
+  const id = import.meta.env.DEV || usingEmulators ? params.get('fixture') : null;
   const [error, setError] = useState<string | null>(null);
   const done = useRef(false);
   useEffect(() => {

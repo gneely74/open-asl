@@ -838,5 +838,120 @@ export const ASL_TESTBED_DEMOLITION_SCENARIO: ScenarioDef = {
   ],
 };
 
+/**
+ * Compact zero-setup Full ASL sandbox on Board 20 (hexrows F–P) exercising the new Chapter A, B, and C
+ * features immediately on Turn 1: 105mm OBA (Radio + Pre-Registered Hex), US Paratroops WP grenades,
+ * 60mm Mortar, Rooftops (B23.8), Sewers (B8.4), and German Assault Engineers (FT/DC).
+ */
+export const ASL_TESTBED_CHAPTERS_BC_SCENARIO: ScenarioDef = {
+  id: 'asl-testbed-chapters-bc',
+  ruleset: 'full-asl',
+  product: 'demo',
+  number: 'T20',
+  title: 'T20 Full ASL Test Bed: Chapters A, B & C',
+  place: 'Sandbox, Board 20',
+  date: '10 July 1944',
+  history:
+    'Zero-setup Full ASL sandbox dropping straight into Turn 1 PFPh to test Chapter A (WP grenades, Assault Engineers), Chapter B (Rooftops, Sewers, Fortified Buildings), and Chapter C (105mm OBA with Radio, Pre-Registered Hex, and 60mm Mortar).',
+  victoryText: 'Sandbox: American side wins by controlling building 20M4 at game end.',
+  notes: [
+    'Fixed setup — starts immediately in Turn 1 PFPh with zero setup clicks.',
+    'US 9-2 leader in 20I4 has a Radio for 105mm OBA (HE/Smoke/WP/Harassing, Pre-Registered Hex 20M4).',
+    'US 7-4-7 Paratroops in 20J5/20K5 can throw WP grenades in MPh; Rooftop movement (B23.8) and Sewers (B8.4) are active.',
+  ],
+  boards: [{ board: '20', position: '0,0', columns: ['F', 'P'] }],
+  turns: 4,
+  halfFinalTurn: false,
+  month: 7,
+  ec: 'moderate',
+  firstSide: 'am',
+  sides: [
+    { side: 'am', name: 'American', nationality: 'am', elr: 4, san: 6, setupFirst: true },
+    { side: 'ge', name: 'German', nationality: 'ge', elr: 4, san: 6 },
+  ],
+  forces: [
+    {
+      id: 'am-obs',
+      group: 'OBA Observer',
+      side: 'am',
+      units: [{ def: 'am.L92', count: 1 }],
+      setup: { kind: 'hexes', hexes: ['20I4'] },
+    },
+    {
+      id: 'am-para-1',
+      group: 'Paratroops (WP Grenades)',
+      side: 'am',
+      units: [{ def: 'am.747', count: 1, withSw: ['am.LMG'] }],
+      setup: { kind: 'hexes', hexes: ['20J5'] },
+    },
+    {
+      id: 'am-para-2',
+      group: 'Paratroops (WP Grenades + BAZ)',
+      side: 'am',
+      units: [{ def: 'am.747', count: 1, withSw: ['am.BAZ44'] }],
+      setup: { kind: 'hexes', hexes: ['20K5'] },
+    },
+    {
+      id: 'am-mtr',
+      group: '60mm Mortar Team',
+      side: 'am',
+      units: [{ def: 'am.667', count: 1, withSw: ['am.MTR'] }],
+      setup: { kind: 'hexes', hexes: ['20I6'] },
+    },
+    {
+      id: 'ge-ae',
+      group: 'German Assault Engineers',
+      side: 'ge',
+      units: [{ def: 'ge.838', count: 1, withSw: ['ge.FT', 'ge.DC'] }],
+      setup: { kind: 'hexes', hexes: ['20M5'] },
+    },
+    {
+      id: 'ge-hq',
+      group: 'German Defense (20M4)',
+      side: 'ge',
+      units: [
+        { def: 'ge.467', count: 1, withSw: ['ge.MMG'] },
+        { def: 'ge.L91', count: 1 },
+      ],
+      setup: { kind: 'hexes', hexes: ['20M4'] },
+    },
+    {
+      id: 'ge-flank',
+      group: 'German Flank',
+      side: 'ge',
+      units: [{ def: 'ge.467', count: 1, withSw: ['ge.LMG'] }],
+      setup: { kind: 'hexes', hexes: ['20N5'] },
+    },
+  ],
+  victory: [
+    { kind: 'controlHexes', side: 'am', hexes: ['20M4'], atLeast: 1, hexesLabel: '20M4' },
+  ],
+  ssr: [
+    {
+      module: 'oba',
+      params: {
+        modules: [
+          {
+            id: 'us-105mm',
+            side: 'am',
+            caliber: 105,
+            fp: 20,
+            blackChits: 8,
+            redChits: 3,
+            radioType: 'radio',
+            smoke: true,
+            wp: true,
+            preRegHex: '20M4',
+          },
+        ],
+        rule: 'SSR 1',
+      },
+      text: '1. The American 9-2 leader has a Radio for 105mm OBA (20 FP, HE/Smoke/WP/Harassing, Pre-Registered Hex 20M4; ASLRB C1).',
+    },
+    { module: 'rooftops', params: { rule: 'SSR 2' }, text: '2. Rooftop movement is in effect (ASLRB B23.8).' },
+    { module: 'sewers', params: { sides: ['am', 'ge'], rule: 'SSR 3' }, text: '3. Both sides may use Sewer Movement (ASLRB B8.4).' },
+  ],
+};
+
 /** The scenarios that play under the Full ASL ruleset. */
-export const ASL_SCENARIOS: ScenarioDef[] = [ASL_TESTBED_SCENARIO, ASL_TESTBED_FIRE_SCENARIO, ASL_TESTBED_MINES_SCENARIO, ASL_TESTBED_PILLBOX_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, ASL_TESTBED_DEPLOY_SCENARIO, ASL_TESTBED_MOVEMENT_SCENARIO, ASL_TESTBED_STACKING_SCENARIO, ASL_TESTBED_BRITISH_SCENARIO, ASL_TESTBED_MORALE_SCENARIO, ASL_TESTBED_CC_SCENARIO, ASL_TESTBED_PRISONERS_SCENARIO, ASL_TESTBED_HOB_SCENARIO, ASL_TESTBED_INTEGRITY_SCENARIO, ASL_TESTBED_CONCEALMENT_SCENARIO, ASL_TESTBED_SEARCH_SCENARIO, ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, ASL_TESTBED_FLAME_SCENARIO, ASL_TESTBED_DEMOLITION_SCENARIO];
+export const ASL_SCENARIOS: ScenarioDef[] = [ASL_TESTBED_SCENARIO, ASL_TESTBED_FIRE_SCENARIO, ASL_TESTBED_MINES_SCENARIO, ASL_TESTBED_PILLBOX_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, ASL_TESTBED_DEPLOY_SCENARIO, ASL_TESTBED_MOVEMENT_SCENARIO, ASL_TESTBED_STACKING_SCENARIO, ASL_TESTBED_BRITISH_SCENARIO, ASL_TESTBED_MORALE_SCENARIO, ASL_TESTBED_CC_SCENARIO, ASL_TESTBED_PRISONERS_SCENARIO, ASL_TESTBED_HOB_SCENARIO, ASL_TESTBED_INTEGRITY_SCENARIO, ASL_TESTBED_CONCEALMENT_SCENARIO, ASL_TESTBED_SEARCH_SCENARIO, ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, ASL_TESTBED_FLAME_SCENARIO, ASL_TESTBED_DEMOLITION_SCENARIO, ASL_TESTBED_CHAPTERS_BC_SCENARIO];

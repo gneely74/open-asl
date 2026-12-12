@@ -8768,6 +8768,13 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
                   <p className="hint wheel-hint">
                     <b>{Object.keys(pending).length}/{todo.length}</b> placed · <b>Confirm setup</b> in the top bar once all are down{reserve ? ' (or the rest are kept in reserve)' : ''}, or right-click the map to confirm or auto-place the rest.
                   </p>
+                  {Object.keys(pending).length < todo.length && (
+                    <div className="buttons" style={{ marginTop: 6 }}>
+                      <button className="ghost" onClick={autoPlace} title="Put the remaining units in legal setup hexes">
+                        ⚡ Auto-place the rest
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
