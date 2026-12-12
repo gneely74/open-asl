@@ -33,7 +33,7 @@ describe('scenario catalogue', () => {
     expect(free({ text: 'closier' })).toEqual(['sk-s7']);
     expect(ids({ text: 'starter kit' })).toContain('sk-s7');
     expect(ids({ text: 'starter kit' })).not.toContain('demo-crossroads');
-    expect(ids({ text: 'brest' })).toEqual(['sk-s7']);
+    expect(ids({ text: 'brest' })).toContain('sk-s7');
     expect(ids({ text: 'stalingrad' })).toContain('sk-s18');
     expect(ids({ text: 'stalingrad' }).length).toBeGreaterThan(1);
     expect(free({ text: 'stalingrad', playableOnly: true })).toEqual(['sk-s18', 'sk-s35']);

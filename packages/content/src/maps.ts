@@ -2,6 +2,9 @@ import { HexGridMap, SK4_TERRAIN, type BoardPlacement, type HexGridMapOptions, t
 import boards from './generated/boards.json';
 import { BUILDING_LEVELS } from './buildingLevels';
 import { LOS_1 } from './generated/los-1';
+import { LOS_20 } from './generated/los-20';
+import { LOS_21 } from './generated/los-21';
+import { LOS_23 } from './generated/los-23';
 import { LOS_M } from './generated/los-m';
 import { LOS_N } from './generated/los-n';
 import { LOS_O } from './generated/los-o';
@@ -22,7 +25,7 @@ interface BoardJson {
 const BOARDS = boards as unknown as Record<string, BoardJson>;
 /** The feature of a hex a path an SSR draws runs through (SK4 8.2.1). */
 const SSR_PATH = 'path:ssr';
-const RASTERS: Record<string, RasterSource> = { '1': LOS_1, m: LOS_M, n: LOS_N, o: LOS_O, t: LOS_T, u: LOS_U, v: LOS_V, w: LOS_W, x: LOS_X, y: LOS_Y, z: LOS_Z };
+const RASTERS: Record<string, RasterSource> = { '1': LOS_1, '20': LOS_20, '21': LOS_21, '23': LOS_23, m: LOS_M, n: LOS_N, o: LOS_O, t: LOS_T, u: LOS_U, v: LOS_V, w: LOS_W, x: LOS_X, y: LOS_Y, z: LOS_Z };
 const decoded = new Map<string, BoardRaster>();
 
 export const availableBoards = () => Object.keys(BOARDS).sort();

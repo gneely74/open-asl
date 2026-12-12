@@ -1594,6 +1594,23 @@
       "width": 1800,
       "height": 645
     },
+    "20": {
+      "image": "boards/20.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "21": {
+      "image": "boards/21.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "23": {
+      "image": "boards/23.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
     "t": {
       "image": "boards/t.webp",
       "width": 1800,
