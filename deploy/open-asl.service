@@ -1,5 +1,5 @@
 [Unit]
-Description=Open ASL (Firebase Emulators + Vite Dev Server)
+Description=Open ASL (Firebase Emulators + Vite Preview Server)
 After=network-online.target
 Wants=network-online.target
 
@@ -8,11 +8,11 @@ Type=simple
 # Replace with the Linux user that owns /opt/open-asl and runs the GitHub Actions runner
 User=grady
 WorkingDirectory=/opt/open-asl
-Environment=NODE_ENV=development
+Environment=NODE_ENV=production
 Environment=VITE_DEV_HOST=0.0.0.0
 # Ensure node, pnpm, and java are on PATH (adjust if using fnm/nvm)
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-ExecStart=/usr/bin/env pnpm dev
+ExecStart=/usr/bin/env pnpm serve
 # Snapshot live emulator data before stopping the cgroup (concurrently -k aborts --export-on-exit)
 ExecStop=-/usr/bin/env pnpm exec firebase emulators:export -f --project demo-asl-web /opt/open-asl/.emulator-data
 # Forward SIGINT so Firebase emulators cleanly export .emulator-data on stop/restart

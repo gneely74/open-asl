@@ -27,42 +27,46 @@ const MIME: Record<string, string> = {
   '.svg': 'image/svg+xml', '.json': 'application/json', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg',
   '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.flac': 'audio/flac', '.webm': 'audio/webm',
 };
-const localAssets = (): Plugin => ({
-  name: 'local-assets',
-  configureServer(server) {
-    server.middlewares.use((req, res, next) => {
-      const url = decodeURIComponent((req.url ?? '').split('?')[0] ?? '');
-      const file = normalize(join(LOCAL_ASSETS, url));
-      const inside = LOCAL_DIRS.some((d) => file.startsWith(join(LOCAL_ASSETS, d) + sep));
-      if (!inside || !existsSync(file) || !statSync(file).isFile()) return next();
-      res.setHeader('Content-Type', MIME[extname(file).toLowerCase()] ?? 'application/octet-stream');
-      createReadStream(file).pipe(res);
-    });
-  },
-});
+const localAssets = (): Plugin => {
+  const mw = (req: { url?: string }, res: { setHeader(k: string, v: string): void }, next: () => void) => {
+    const url = decodeURIComponent((req.url ?? '').split('?')[0] ?? '');
+    const file = normalize(join(LOCAL_ASSETS, url));
+    const inside = LOCAL_DIRS.some((d) => file.startsWith(join(LOCAL_ASSETS, d) + sep));
+    if (!inside || !existsSync(file) || !statSync(file).isFile()) return next();
+    res.setHeader('Content-Type', MIME[extname(file).toLowerCase()] ?? 'application/octet-stream');
+    createReadStream(file).pipe(res as unknown as NodeJS.WritableStream);
+  };
+  return {
+    name: 'local-assets',
+    configureServer(server) { server.middlewares.use(mw); },
+    configurePreviewServer(server) { server.middlewares.use(mw); },
+  };
+};
 
 // Static pages shipped in art/ (e.g. art/sheets/ge/index.html): Firebase Hosting serves a folder's
 // index.html for /sheets/ge and /sheets/ge/; the dev server would hand those to the app's router.
 const ART = fileURLToPath(new URL('./art', import.meta.url));
-const artPages = (): Plugin => ({
-  name: 'art-pages',
-  configureServer(server) {
-    server.middlewares.use((req, res, next) => {
-      const url = decodeURIComponent((req.url ?? '').split('?')[0] ?? '');
-      if (extname(url)) return next();
-      const file = normalize(join(ART, url, 'index.html'));
-      if (!file.startsWith(ART + sep) || !existsSync(file)) return next();
-      if (!url.endsWith('/')) {
-        // As Firebase does: the trailing slash keeps the page's relative links right.
-        res.statusCode = 301;
-        res.setHeader('Location', url + '/');
-        return res.end();
-      }
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      createReadStream(file).pipe(res);
-    });
-  },
-});
+const artPages = (): Plugin => {
+  const mw = (req: { url?: string }, res: { statusCode: number; setHeader(k: string, v: string): void; end(): void }, next: () => void) => {
+    const url = decodeURIComponent((req.url ?? '').split('?')[0] ?? '');
+    if (extname(url)) return next();
+    const file = normalize(join(ART, url, 'index.html'));
+    if (!file.startsWith(ART + sep) || !existsSync(file)) return next();
+    if (!url.endsWith('/')) {
+      // As Firebase does: the trailing slash keeps the page's relative links right.
+      res.statusCode = 301;
+      res.setHeader('Location', url + '/');
+      return res.end();
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    createReadStream(file).pipe(res as unknown as NodeJS.WritableStream);
+  };
+  return {
+    name: 'art-pages',
+    configureServer(server) { server.middlewares.use(mw); },
+    configurePreviewServer(server) { server.middlewares.use(mw); },
+  };
+};
 
 // Which computer opponent this build ships, if any: the commit, plus a hash of any uncommitted change
 // to its source. Recorded on the computer's moves.
@@ -92,6 +96,26 @@ function appVersion(): string {
 
 // Dev-server settings from apps/web/.env*.local (see .env.example).
 const DEV_ENV = loadEnv('development', fileURLToPath(new URL('.', import.meta.url)), 'VITE_DEV_');
+const DEV_HOST = process.env['VITE_DEV_HOST'] || DEV_ENV['VITE_DEV_HOST'] || '127.0.0.1';
+const ALLOWED_HOSTS = ['localhost', ...(DEV_ENV['VITE_DEV_ALLOWED_HOSTS'] ?? '').split(',').map((h) => h.trim()).filter(Boolean)];
+const EMULATOR_PROXY = {
+  // Auth emulator
+  '/identitytoolkit.googleapis.com': emulator(9099),
+  '/securetoken.googleapis.com': emulator(9099),
+  '/emulator/': emulator(9099),
+  // Firestore emulator (WebChannel + REST)
+  '/google.firestore.v1.Firestore': emulator(8080),
+  '/v1/projects': emulator(8080),
+  // Functions emulator, addressed as a custom domain
+  '/__fn': emulator(5001, (p) => p.replace(/^\/__fn/, '')),
+  // Storage emulator
+  '/v0/b': emulator(9199),
+  // Realtime Database emulator (websocket and long-polling transports; the client sends ?ns=).
+  // The Host header is kept: the emulator echoes it in its handshake and the SDK reconnects to
+  // whatever host it is told, so rewriting it would send later connections straight to 9000.
+  '/.ws': { ...emulator(9000), changeOrigin: false },
+  '/.lp': { ...emulator(9000), changeOrigin: false },
+};
 
 export default defineConfig({
   define: { __BOT_VERSION__: JSON.stringify(botVersion()), __APP_VERSION__: JSON.stringify(appVersion()) },
@@ -123,27 +147,17 @@ export default defineConfig({
   publicDir: 'art',
   server: {
     port: 5173,
-    host: DEV_ENV['VITE_DEV_HOST'] || '127.0.0.1',
+    host: DEV_HOST,
     // Extra host names the dev server answers to, e.g. behind a reverse proxy: VITE_DEV_ALLOWED_HOSTS=.example.net,dev.example.org
-    allowedHosts: ['localhost', ...(DEV_ENV['VITE_DEV_ALLOWED_HOSTS'] ?? '').split(',').map((h) => h.trim()).filter(Boolean)],
-    proxy: {
-      // Auth emulator
-      '/identitytoolkit.googleapis.com': emulator(9099),
-      '/securetoken.googleapis.com': emulator(9099),
-      '/emulator/': emulator(9099),
-      // Firestore emulator (WebChannel + REST)
-      '/google.firestore.v1.Firestore': emulator(8080),
-      '/v1/projects': emulator(8080),
-      // Functions emulator, addressed as a custom domain
-      '/__fn': emulator(5001, (p) => p.replace(/^\/__fn/, '')),
-      // Storage emulator
-      '/v0/b': emulator(9199),
-      // Realtime Database emulator (websocket and long-polling transports; the client sends ?ns=).
-      // The Host header is kept: the emulator echoes it in its handshake and the SDK reconnects to
-      // whatever host it is told, so rewriting it would send later connections straight to 9000.
-      '/.ws': { ...emulator(9000), changeOrigin: false },
-      '/.lp': { ...emulator(9000), changeOrigin: false },
-    },
+    allowedHosts: ALLOWED_HOSTS,
+    proxy: EMULATOR_PROXY,
+  },
+  preview: {
+    port: 5173,
+    strictPort: true,
+    host: DEV_HOST,
+    allowedHosts: ALLOWED_HOSTS,
+    proxy: EMULATOR_PROXY,
   },
   build: { target: 'es2022' },
   // Module workers (created with `type: 'module'`) may split: the bot's worker fetches one scenario's LOS table, not all.
