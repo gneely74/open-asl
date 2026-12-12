@@ -8,7 +8,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "pnpm --filter @asl/functions build && concurrently -k -n fn,emu,web -c magenta,yellow,cyan \"pnpm --filter @asl/functions watch\" \"pnpm emulators\" \"pnpm --filter @asl/web dev\"",
+    "dev": "node scripts/dev-or-serve.mjs",
+    "dev:local": "pnpm --filter @asl/functions build && concurrently -k -n fn,emu,web -c magenta,yellow,cyan \"pnpm --filter @asl/functions watch\" \"pnpm emulators\" \"pnpm --filter @asl/web dev\"",
     "serve": "concurrently -k -n emu,web -c yellow,cyan \"pnpm emulators\" \"pnpm --filter @asl/web exec vite preview --port 5173 --strictPort\"",
     "emulators": "node -e \"require('fs').mkdirSync('.emulator-data',{recursive:true})\" && firebase emulators:start -P demo-asl-web --only auth,functions,firestore,storage,database --import=.emulator-data --export-on-exit=.emulator-data",
     "emulators:fresh": "firebase emulators:start -P demo-asl-web --only auth,functions,firestore,storage,database",

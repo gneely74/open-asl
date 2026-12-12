@@ -15,6 +15,7 @@ tools/vasl-import/cache/
 functions/lib/
 # Local emulator state (pnpm dev exports here on exit)
 .emulator-data/
+.serve-prebuilt
 firebase-export-*/
 firebase-debug.log
 firestore-debug.log

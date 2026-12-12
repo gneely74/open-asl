@@ -41,6 +41,7 @@ fi
 pnpm install --frozen-lockfile
 pnpm --filter @asl/functions build
 pnpm --filter @asl/web build
+touch "$DEPLOY_DIR/.serve-prebuilt"
 
 # Snapshot live emulator state before restarting: systemd + concurrently -k sends
 # multiple signals during stop, which aborts Firebase's --export-on-exit handler.
