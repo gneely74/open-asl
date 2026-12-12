@@ -849,7 +849,7 @@ export const ASL_TESTBED_CHAPTERS_BC_SCENARIO: ScenarioDef = {
   product: 'demo',
   number: 'T20',
   title: 'T20 Full ASL Test Bed: Chapters A, B & C',
-  place: 'Sandbox, Board 20',
+  place: 'Training ground, Eastern Front',
   date: '10 July 1944',
   history:
     'Zero-setup Full ASL sandbox dropping straight into Turn 1 PFPh to test Chapter A (WP grenades, Assault Engineers), Chapter B (Rooftops, Sewers, Fortified Buildings), and Chapter C (105mm OBA with Radio, Pre-Registered Hex, and 60mm Mortar).',
