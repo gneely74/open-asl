@@ -97,7 +97,8 @@ function appVersion(): string {
 // Dev-server settings from apps/web/.env*.local (see .env.example).
 const DEV_ENV = loadEnv('development', fileURLToPath(new URL('.', import.meta.url)), 'VITE_DEV_');
 const DEV_HOST = process.env['VITE_DEV_HOST'] || DEV_ENV['VITE_DEV_HOST'] || '127.0.0.1';
-const ALLOWED_HOSTS = ['localhost', ...(DEV_ENV['VITE_DEV_ALLOWED_HOSTS'] ?? '').split(',').map((h) => h.trim()).filter(Boolean)];
+const ALLOWED_HOST_LIST = ['localhost', ...(DEV_ENV['VITE_DEV_ALLOWED_HOSTS'] ?? '').split(',').map((h) => h.trim()).filter(Boolean)];
+const ALLOWED_HOSTS: true | string[] = ALLOWED_HOST_LIST.some((h) => /^\d+\.\d+\.\d+\.\d+$/.test(h)) ? true : ALLOWED_HOST_LIST;
 const EMULATOR_PROXY = {
   // Auth emulator
   '/identitytoolkit.googleapis.com': emulator(9099),
