@@ -1048,5 +1048,108 @@ export const ASL_TESTBED_CHAPTER_D_SCENARIO: ScenarioDef = {
   ssr: [],
 };
 
+/**
+ * Compact zero-setup Full ASL sandbox on Board 20 (hexrows F–P) exercising the full Chapters A–D
+ * completion ruleset: Cavalry, Captured Equipment, Full CVP/EVP, Advanced OBA (Radio Repair & Rockets),
+ * LATW/ATMM/Backblast, Reverse Movement, Ramming, Nahverteidigungswaffe (sN), Motorcycles/Bicycles, and DD Tanks.
+ */
+export const ASL_TESTBED_CHAPTERS_AD_SCENARIO: ScenarioDef = {
+  id: 'asl-testbed-chapters-ad',
+  ruleset: 'full-asl',
+  product: 'demo',
+  number: 'T22',
+  title: 'T22 Full ASL Test Bed: Chapters A–D Complete',
+  place: 'Training ground, Eastern Front',
+  date: '15 July 1944',
+  history:
+    'Zero-setup Full ASL sandbox exercising all Chapters A–D completion rules: Cavalry (A13), Captured Equipment (A21), CVP/EVP (A26), Water/Cliff/Urban Terrain (B), Advanced OBA/Ordnance/LATW/ATMM (C), and AFV Special Systems, Reverse/Ram, and Specialty Vehicles (D).',
+  victoryText: 'Sandbox: German side wins by controlling 20I5 or inflicting >= 15 CVP (ASLRB A26.22).',
+  notes: [
+    'Fixed setup — starts immediately in Turn 1 PFPh with zero setup clicks.',
+    '1944 date enables German ATMM (C13.7), PF/PSK Backblast (C13.8), and full Chapter D AFV systems (Reverse Move, Ram, sN, Armor Leaders, Gyro, Schürzen).',
+    'Includes Russian 120mm OBA module (Radio Repair C1.22, Rocket/Harassing C1.72/C1.9) and opposing T-34 M41 & PzKpfw IVF2 armor with Infantry.',
+  ],
+  boards: [{ board: '20', position: '0,0', columns: ['F', 'P'] }],
+  turns: 5,
+  halfFinalTurn: false,
+  month: 7,
+  ec: 'moderate',
+  firstSide: 'ge',
+  sides: [
+    { side: 'ge', name: 'German', nationality: 'ge', elr: 4, san: 5, setupFirst: true },
+    { side: 'ru', name: 'Russian', nationality: 'ru', elr: 3, san: 5 },
+  ],
+  forces: [
+    {
+      id: 'ge-armor',
+      group: 'German Armor & Assault Infantry',
+      side: 'ge',
+      units: [
+        { def: 'ge.pzivf2', count: 1 },
+        { def: 'ge.467', count: 1, withSw: ['ge.PSK'] },
+        { def: 'ge.L91', count: 1 },
+      ],
+      setup: { kind: 'hexes', hexes: ['20M5'] },
+    },
+    {
+      id: 'ge-recon',
+      group: 'German Armored Car & Infantry',
+      side: 'ge',
+      units: [
+        { def: 'ge.psw2341', count: 1 },
+        { def: 'ge.467', count: 1, withSw: ['ge.LMG'] },
+      ],
+      setup: { kind: 'hexes', hexes: ['20M4'] },
+    },
+    {
+      id: 'ru-armor',
+      group: 'Russian Armor & OBA Observer',
+      side: 'ru',
+      units: [
+        { def: 'ru.T34M41', count: 1 },
+        { def: 'ru.447', count: 1, withSw: ['ru.MMG'] },
+        { def: 'ru.L91', count: 1 },
+      ],
+      setup: { kind: 'hexes', hexes: ['20I5'] },
+    },
+    {
+      id: 'ru-gun',
+      group: 'Russian 45L AT Gun & Support',
+      side: 'ru',
+      units: [
+        { def: 'ru.228c', count: 1, withSw: ['ru.AT45L'] },
+        { def: 'ru.447', count: 1 },
+      ],
+      setup: { kind: 'hexes', hexes: ['20I6'] },
+    },
+  ],
+  victory: [
+    { kind: 'controlHexes', side: 'ge', hexes: ['20I5'], atLeast: 1, hexesLabel: '20I5' },
+  ],
+  ssr: [
+    {
+      module: 'oba',
+      params: {
+        modules: [
+          {
+            id: 'ru-120mm',
+            side: 'ru',
+            caliber: 120,
+            fp: 24,
+            blackChits: 6,
+            redChits: 3,
+            radioType: 'radio',
+            smoke: true,
+            wp: false,
+            preRegHex: '20M5',
+          },
+        ],
+        rule: 'SSR 1',
+      },
+      text: '1. The Russian 9-1 leader has a Radio for 120mm OBA (Pre-Registered Hex 20M5; ASLRB C1).',
+    },
+  ],
+};
+
 /** The scenarios that play under the Full ASL ruleset. */
-export const ASL_SCENARIOS: ScenarioDef[] = [ASL_TESTBED_SCENARIO, ASL_TESTBED_FIRE_SCENARIO, ASL_TESTBED_MINES_SCENARIO, ASL_TESTBED_PILLBOX_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, ASL_TESTBED_DEPLOY_SCENARIO, ASL_TESTBED_MOVEMENT_SCENARIO, ASL_TESTBED_STACKING_SCENARIO, ASL_TESTBED_BRITISH_SCENARIO, ASL_TESTBED_MORALE_SCENARIO, ASL_TESTBED_CC_SCENARIO, ASL_TESTBED_PRISONERS_SCENARIO, ASL_TESTBED_HOB_SCENARIO, ASL_TESTBED_INTEGRITY_SCENARIO, ASL_TESTBED_CONCEALMENT_SCENARIO, ASL_TESTBED_SEARCH_SCENARIO, ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, ASL_TESTBED_FLAME_SCENARIO, ASL_TESTBED_DEMOLITION_SCENARIO, ASL_TESTBED_CHAPTERS_BC_SCENARIO, ASL_TESTBED_CHAPTER_D_SCENARIO];
+export const ASL_SCENARIOS: ScenarioDef[] = [ASL_TESTBED_SCENARIO, ASL_TESTBED_FIRE_SCENARIO, ASL_TESTBED_MINES_SCENARIO, ASL_TESTBED_PILLBOX_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, ASL_TESTBED_DEPLOY_SCENARIO, ASL_TESTBED_MOVEMENT_SCENARIO, ASL_TESTBED_STACKING_SCENARIO, ASL_TESTBED_BRITISH_SCENARIO, ASL_TESTBED_MORALE_SCENARIO, ASL_TESTBED_CC_SCENARIO, ASL_TESTBED_PRISONERS_SCENARIO, ASL_TESTBED_HOB_SCENARIO, ASL_TESTBED_INTEGRITY_SCENARIO, ASL_TESTBED_CONCEALMENT_SCENARIO, ASL_TESTBED_SEARCH_SCENARIO, ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, ASL_TESTBED_FLAME_SCENARIO, ASL_TESTBED_DEMOLITION_SCENARIO, ASL_TESTBED_CHAPTERS_BC_SCENARIO, ASL_TESTBED_CHAPTER_D_SCENARIO, ASL_TESTBED_CHAPTERS_AD_SCENARIO];

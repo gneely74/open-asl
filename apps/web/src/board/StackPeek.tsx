@@ -3,7 +3,7 @@ import { guardLine, prisonerLines } from '../game/prisoners';
 import { hobLines, woundMarker, woundedHeroFace } from '../game/heatOfBattle';
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { HexId, Piece, PieceId, QueryEnv } from '@asl/engine';
-import { HW_TAG, LIMBERED_TAG, crestCaOf, inArmoredAssault, inCrest, inPlatoon, inVbm, isAbandoned, isCz, czAt, locKey, prcOf, realConcealedAt, towedBy, bunkerTrenches, controlState, hexName, laborLoc, pillboxLoc, entrenchmentAt, entrenchmentName, haltedUnits, isEntrenched, lastMineAttacks, roadblockObstacles, sewerLoc, sewerState, stunLabel, wpAt } from '@asl/rules';
+import { CAPTURED_TAG, HW_TAG, LIMBERED_TAG, crestCaOf, cycleKindOf, inArmoredAssault, inCrest, inPlatoon, inVbm, isAbandoned, isClimbing, isCz, isDdScreenUp, isGalloping, isMounted, isSwimming, czAt, locKey, prcOf, realConcealedAt, towedBy, bunkerTrenches, controlState, hexName, laborLoc, pillboxLoc, entrenchmentAt, entrenchmentName, haltedUnits, isEntrenched, lastMineAttacks, roadblockObstacles, sewerLoc, sewerState, stunLabel, wpAt } from '@asl/rules';
 import { obaMarkersAt } from '../game/chaptersBcEntries';
 import { AMMO_NAME, smokeDispenserLabel, acquisitionsAt, ammoOut, defOf, fireAt, fireMarker, fireNumbers, fortCounters, fortKindName, gunIdent, isWeaponDef, locationsOf, moveState, parseLabor, rubbleAt, shownFireMarker, smokeDrm, smokeGrenades, stackOrder, swHeldBy, terrainOf, windOf, type Statics, type VehicleDef } from '@asl/rules';
 import { counterImage, cxMarker, markerImage } from '../game/assets';
@@ -160,6 +160,12 @@ function statusOf(env: QueryEnv, p: Piece): Status[] {
   if (prcRec) out.push({ label: `${prcRec.role === 'passenger' ? 'Passenger' : 'Rider'} aboard ${pieceLabel(env, env.state.pieces[prcRec.vehicle]!).replace(/^\S+ /, '')} (D6)` });
   if (inArmoredAssault(env, p.id)) out.push({ label: 'Armored Assault (+1 AFV TEM, no FFMO; D9.31)' });
   if (t[LIMBERED_TAG] === true) out.push({ label: 'Limbered (C10.1)' });
+  if (t[CAPTURED_TAG] === true) out.push({ label: 'Captured (A21)' });
+  if (isMounted(p)) out.push({ label: isGalloping(p) ? 'Cavalry · Gallop (14 MF; A13)' : 'Cavalry · Mounted (12 MF; A13)' });
+  if (isSwimming(p)) out.push({ label: 'Swimming (-2 DRM, no TEM; B21.4)' });
+  if (isClimbing(p)) out.push({ label: 'Climbing Cliff (Hazardous; B11.4)' });
+  const ck = cycleKindOf(p);
+  if (ck) out.push({ label: `${ck === 'motorcycle' ? 'Motorcycle' : 'Bicycle'} Mounted (D15)` });
   if (t['caLocked']) out.push({ label: 'turned (cannot move)' });
   if (t['hazardous']) out.push({ label: 'hazardous movement' });
   if (t['manhandled']) out.push({ label: 'manhandled' });
@@ -193,6 +199,7 @@ function statusOf(env: QueryEnv, p: Piece): Status[] {
     if (inVbm(env, p.id)) out.push({ label: 'VBM (Bypass, D2.3)' });
     if (isAbandoned(p)) out.push({ label: 'Abandoned (D5.4)' });
     if (inPlatoon(env, p.id)) out.push({ label: 'Platoon Move (D14)' });
+    if (isDdScreenUp(p)) out.push({ label: 'DD Screen Up (no MA; D16)' });
     const towed = towedBy(env, p.id);
     if (towed && env.state.pieces[towed]) out.push({ label: `Towing ${pieceLabel(env, env.state.pieces[towed]!).replace(/^\S+ /, '')} (C10)` });
   }

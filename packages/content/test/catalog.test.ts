@@ -38,7 +38,7 @@ describe('scenario catalogue', () => {
     expect(ids({ text: 'stalingrad' }).length).toBeGreaterThan(1);
     expect(free({ text: 'stalingrad', playableOnly: true })).toEqual(['sk-s18', 'sk-s35']);
     expect(ids({ text: 'german' })).toEqual(ALL_SCENARIOS.filter((s) => s.sides.some((x) => x.name === 'German')).map((s) => s.id));
-    expect(ids({ text: 'german', product: 'demo' })).toEqual(['demo-crossroads', 'demo-gun-line', 'demo-armor', 'asl-testbed', 'asl-testbed-fire', 'asl-testbed-mines', 'asl-testbed-pillbox', 'asl-testbed-vehicles', 'asl-testbed-deploy', 'asl-testbed-movement', 'asl-testbed-stacking', 'asl-testbed-british', 'asl-testbed-morale', 'asl-testbed-cc', 'asl-testbed-prisoners', 'asl-testbed-hob', 'asl-testbed-integrity', 'asl-testbed-concealment', 'asl-testbed-search', 'asl-testbed-concealment-vehicles', 'asl-testbed-flame', 'asl-testbed-demolition', 'asl-testbed-chapters-bc', 'asl-testbed-chapter-d']);
+    expect(ids({ text: 'german', product: 'demo' })).toEqual(['demo-crossroads', 'demo-gun-line', 'demo-armor', 'asl-testbed', 'asl-testbed-fire', 'asl-testbed-mines', 'asl-testbed-pillbox', 'asl-testbed-vehicles', 'asl-testbed-deploy', 'asl-testbed-movement', 'asl-testbed-stacking', 'asl-testbed-british', 'asl-testbed-morale', 'asl-testbed-cc', 'asl-testbed-prisoners', 'asl-testbed-hob', 'asl-testbed-integrity', 'asl-testbed-concealment', 'asl-testbed-search', 'asl-testbed-concealment-vehicles', 'asl-testbed-flame', 'asl-testbed-demolition', 'asl-testbed-chapters-bc', 'asl-testbed-chapter-d', 'asl-testbed-chapters-ad']);
     expect(ids({ text: 'nothing matches this' })).toEqual([]);
   });
 

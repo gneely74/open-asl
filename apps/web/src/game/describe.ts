@@ -2884,6 +2884,70 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
       case 'asl.platoon.ended':
         out.push({ seq: e.seq, kind: 'move', text: 'Platoon Movement ends (ASLRB D14.2)' });
         break;
+      // Full ASL Chapters A–D completion events
+      case 'asl.cavalry.mounted':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} mounts Cavalry horses (ASLRB A13.34)` });
+        break;
+      case 'asl.cavalry.dismounted':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} dismounts Cavalry horses (ASLRB A13.34)` });
+        break;
+      case 'asl.cavalry.gallop':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} declares Cavalry Gallop (14 MF; ASLRB A13.31)` });
+        break;
+      case 'asl.cavalry.horseCheck':
+        out.push({ seq: e.seq, kind: 'info', text: `  ${name(p['unit'] as string)} Cavalry horse check: ${p['outcome']} (ASLRB A13.5)` });
+        break;
+      case 'asl.equipment.captured':
+        out.push({ seq: e.seq, kind: 'info', text: `${name(p['unit'] as string)} captures ${name(p['target'] as string)} (ASLRB A21)` });
+        break;
+      case 'asl.water.swam':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} enters water swimming (ASLRB B21.4)` });
+        break;
+      case 'asl.water.drift':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} drifts downstream to ${hexLabel(p['to'] as string)} (ASLRB B21.12)` });
+        break;
+      case 'asl.cliff.climbed':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} cliff climb to ${hexLabel(p['to'] as string)}: ${p['outcome']} (ASLRB B11.4)` });
+        break;
+      case 'asl.terrain.shellholeCreated':
+        out.push({ seq: e.seq, kind: 'info', text: `  Shellholes created in ${hexLabel(p['hex'] as string)} (ASLRB B24.11)` });
+        break;
+      case 'asl.oba.radioRepaired':
+        out.push({ seq: e.seq, kind: 'info', text: `OBA Radio/Phone repair (${p['moduleId']}): dr ${p['dr']} → ${p['outcome']} (ASLRB C1.22)` });
+        break;
+      case 'asl.oba.rocketFired':
+        out.push({ seq: e.seq, kind: 'fire', text: `Rocket OBA (${p['moduleId']}) impacts ${hexLabel(p['impactHex'] as string)} (7-hex blast; ASLRB C1.9)` });
+        break;
+      case 'asl.ordnance.canister':
+        out.push({ seq: e.seq, kind: 'fire', text: `${name(p['gun'] as string)} fires Canister into ${hexLabel(p['targetHex'] as string)} (ASLRB C8.4)` });
+        break;
+      case 'asl.latw.atmm':
+        out.push({ seq: e.seq, kind: 'fire', text: `${name(p['unit'] as string)} ATMM check vs ${name(p['vehicle'] as string)}: dr ${p['dr']} → ${p['passed'] ? 'available (-3 CC DRM)' : 'none'} (ASLRB C13.7)` });
+        break;
+      case 'asl.latw.backblast':
+        out.push({ seq: e.seq, kind: 'info', text: `  Backblast in ${hexLabel(p['hex'] as string)} (${p['fp']} FP; ASLRB C13.8)` });
+        break;
+      case 'asl.vehicle.sN':
+        out.push({ seq: e.seq, kind: 'fire', text: `${name(p['vehicle'] as string)} fires Nahverteidigungswaffe (${p['mode']}): ${p['succeeded'] ? 'effect' : 'no effect'} (ASLRB D13.5)` });
+        break;
+      case 'asl.vehicle.reversed':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['vehicle'] as string)} reverses into ${hexLabel(p['to'] as string)} (${p['mpCost']} MP; ASLRB D2.23)` });
+        break;
+      case 'asl.vehicle.rammed':
+        out.push({ seq: e.seq, kind: 'fire', text: `${name(p['attacker'] as string)} rams ${name(p['target'] as string)} (ASLRB D7.3)` });
+        break;
+      case 'asl.vehicle.collateral':
+        out.push({ seq: e.seq, kind: 'fire', text: `  Collateral Attack vs ${name(p['unit'] as string)} (DRM ${p['drm']}; ASLRB D.8)` });
+        break;
+      case 'asl.cycle.mounted':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} mounts ${p['kind']} (ASLRB D15)` });
+        break;
+      case 'asl.cycle.dismounted':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} dismounts ${p['kind']} (ASLRB D15)` });
+        break;
+      case 'asl.amphibian.ddScreen':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['vehicle'] as string)} ${p['up'] ? 'raises' : 'drops'} DD flotation screen (ASLRB D16)` });
+        break;
     }
   }
   // A Sniper attack called for by a DR (ASLRB A14.1), or forfeited by a pinned Sniper (A14.31), is told after the line of the
