@@ -49,7 +49,7 @@ const LATW = ['amBAZ43', 'amBAZ44', 'amBAZ45', 'gePSK', 'brPIAT', 'gePF'];
 /** Boards whose committed art is the asl-players.net high-resolution redraw, not VASL's: the import leaves it alone. */
 const REDRAWN_BOARDS = new Set(['m', 'n', 'o', 't', 'u', 'v', 'w', 'x', 'y', 'z']);
 
-const VEHICLES = ['T-34 M43', 'T-34 M41', 'PzKw VIE', 'PzKw IVF2', 'PzKw IVH', 'PSW 234/1', 'StuH 42', 'StuG IIIG (L)', 'PzKw IIIN', 'Sherman III(a)@ru', 'PzKw VIE (L)', 'PzKw IVD', 'PzKw 35t', 'PzKw IIF', 'KV-2', 'BT-7 M37', 'IS-2', 'T-34/85', 'PzKw VG', 'PzKw VIB', 'PzKw IVJ', 'Mark VIB', 'JgdPz 38(t)', 'M4A2(L)@am', 'M4A3@am', 'M4A3E2@am', 'PzKw IIA', 'M5A1@am', 'PzKw IIIG', 'KV-1 M41', 'StuG IIIG', 'PSW 234/2', 'Cromwell IV', 'Sherman IIA(a)@br', 'Daimler AC', 'Type 97B CHI-HA', 'Type 89B CHI-RO', 'Type 95 HA-GO', 'M8 AC@am'];
+const VEHICLES = ['T-34 M43', 'T-34 M41', 'PzKw VIE', 'PzKw IVF2', 'PzKw IVH', 'PSW 234/1', 'StuH 42', 'StuG IIIG (L)', 'PzKw IIIN', 'Sherman III(a)@ru', 'PzKw VIE (L)', 'PzKw IVD', 'PzKw 35t', 'PzKw IIF', 'KV-2', 'BT-7 M37', 'IS-2', 'T-34/85', 'PzKw VG', 'PzKw VIB', 'PzKw IVJ', 'Mark VIB', 'JgdPz 38(t)', 'M4A2(L)@am', 'M4A3@am', 'M4A3E2@am', 'PzKw IIA', 'M5A1@am', 'PzKw IIIG', 'KV-1 M41', 'StuG IIIG', 'PSW 234/2', 'Cromwell IV', 'Sherman IIA(a)@br', 'Daimler AC', 'Type 97B CHI-HA', 'Type 89B CHI-RO', 'Type 95 HA-GO', 'M8 AC@am', 'StuG IIIB', 'T-70', 'SPW 251/1', 'Opel 6700', 'PSW 222 (L)', 'M4A1@am', 'Mark VIC', 'Daimler SC', 'PzKw IIIF', 'PzKw IIIL', 'Cromwell VI', 'Cromwell VII', 'Sherman IIC(a)@br'];
 const MARKERS = [
   'MS/pin', 'MS/dm', 'MS/cx', 'MS/FirePrep', 'MS/FireAdv', 'MS/First', 'MS/Final', 'MS/Melee', 'MS/CC', 'MS/Wound',
   'MS/RFP01', 'MS/RFP02', 'MS/RFP04', 'MS/RFP06', 'MS/RFP08', 'MS/RFP12', 'ML/Smk2', 'ML/Smk3', 'ML/WP1', 'ML/WP2',
@@ -158,7 +158,7 @@ const SVG_LAYERED_MARKERS: Record<string, string[]> = Object.fromEntries(
 );
 
 function args() {
-  const out: { vmod?: string; boards: Record<string, string>; skipArt: boolean; onlyMarkers: boolean } = { boards: {}, skipArt: false, onlyMarkers: false };
+  const out: { vmod?: string; boards: Record<string, string>; skipArt: boolean; onlyMarkers: boolean; onlyCounters: boolean } = { boards: {}, skipArt: false, onlyMarkers: false, onlyCounters: false };
   const a = process.argv.slice(2);
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--vmod') out.vmod = a[++i];
@@ -168,6 +168,8 @@ function args() {
     } else if (a[i] === '--skip-art') out.skipArt = true;
     // Markers only: the counters and boards of the committed manifest are kept as they are (the HD counter art is not re-rendered).
     else if (a[i] === '--only-markers') out.onlyMarkers = true;
+    // Counters only: merge new counters into counters.json and assets.json without overwriting existing HD art, markers, or boards.
+    else if (a[i] === '--only-counters') out.onlyCounters = true;
   }
   if (Object.keys(out.boards).length === 0) for (const b of ['y', 'z', 'x']) out.boards[b] = DEFAULTS.board(b);
   return out;
@@ -253,6 +255,10 @@ async function main() {
   const render = async (img: string, dir: string) => {
     const out = `counters/${img}.webp`;
     if (rendered.has(out) || opts.skipArt || opts.onlyMarkers) return out;
+    if (opts.onlyCounters && existsSync(join(artDir, out))) {
+      rendered.add(out);
+      return out;
+    }
     const svg = text(`images/${dir}/${img}.svg`);
     if (svg) write(join(artDir, out), await rasterizeCounter(svg, dir, src));
     else {
@@ -276,7 +282,7 @@ async function main() {
       const out = `counters/${img}.webp`;
       const svg = text(`images/${faces.dir}/${img}.svg`);
       if (!svg) throw new Error(`no art for ${img}`);
-      if (!opts.skipArt) write(join(artDir, out), await rasterizeCounter(svg, faces.dir, src));
+      if (!opts.skipArt && !opts.onlyCounters) write(join(artDir, out), await rasterizeCounter(svg, faces.dir, src));
       return out;
     };
     manifest.counters[id] = { front: await face(faces.front), back: await face(faces.back) };
@@ -286,11 +292,12 @@ async function main() {
       const out = `counters/${img}.webp`;
       const svg = text(`images/sh/${img}.svg`);
       if (!svg) throw new Error(`no art for ${img}`);
-      if (!opts.skipArt) write(join(artDir, out), await rasterizeCounter(svg, 'sh', src));
+      if (!opts.skipArt && !opts.onlyCounters) write(join(artDir, out), await rasterizeCounter(svg, 'sh', src));
       return out;
     };
     manifest.counters[id] = { front: await face(faces.front), back: await face(faces.back) };
   }
+  if (!opts.onlyCounters) {
   for (const m of [...MARKERS, ...PRISONER_MARKERS, ...HOB_MARKERS]) {
     // "dir/image" or "dir/image=key" when the client's name must differ from VASL's.
     const [path, key] = m.split('=') as [string, string | undefined];
@@ -362,9 +369,22 @@ async function main() {
       }
     } else console.log('  warn: no ML/Cave.gif for the Cave counter');
   }
+  }
 
   // ------------------------------------------------------------ boards
   const boardsOut: Record<string, unknown> = {};
+  if (opts.onlyCounters) {
+    const prevAssets = JSON.parse(readFileSync(join(genDir, 'assets.json'), 'utf8')) as typeof manifest;
+    const prevCounters = JSON.parse(readFileSync(join(genDir, 'counters.json'), 'utf8')) as typeof result.counters;
+    const mergedCounters = { ...result.counters, ...prevCounters };
+    manifest.counters = { ...manifest.counters, ...prevAssets.counters };
+    manifest.markers = prevAssets.markers;
+    manifest.boards = prevAssets.boards;
+    write(join(genDir, 'counters.json'), JSON.stringify(mergedCounters, null, 1) + '\n');
+    write(join(genDir, 'assets.json'), JSON.stringify(manifest, null, 2) + '\n');
+    console.log(`merged ${Object.keys(mergedCounters).length - Object.keys(prevCounters).length} new counters into ${genDir}/counters.json and assets.json`);
+    return;
+  }
   if (opts.onlyMarkers) {
     const prev = JSON.parse(readFileSync(join(genDir, 'assets.json'), 'utf8')) as typeof manifest;
     manifest.counters = { ...prev.counters, ...Object.fromEntries([...Object.keys(PRISONER_COUNTERS), ...Object.keys(HERO_COUNTERS)].map((id) => [id, manifest.counters[id]!])) };

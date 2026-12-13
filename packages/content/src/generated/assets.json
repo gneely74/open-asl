@@ -337,6 +337,10 @@
       "front": "counters/amLMG.webp",
       "back": "counters/amLMGb.webp"
     },
+    "am.M4A1": {
+      "front": "counters/M4A1.webp",
+      "back": "counters/M4A1b.webp"
+    },
     "am.M4A2L": {
       "front": "counters/M4A2L.webp",
       "back": "counters/M4A2Lb.webp"
@@ -542,17 +546,37 @@
       "front": "counters/cromiv.webp",
       "back": "counters/cromivb.webp"
     },
+    "br.cromvi": {
+      "front": "counters/cromvi.webp",
+      "back": "counters/cromvib.webp"
+    },
+    "br.cromvii": {
+      "front": "counters/cromvii.webp",
+      "back": "counters/cromviib.webp"
+    },
     "br.daimac": {
       "front": "counters/daimac.webp",
       "back": "counters/daimacb.webp"
+    },
+    "br.daimsc": {
+      "front": "counters/daimsc.webp",
+      "back": "counters/daimscb.webp"
     },
     "br.mkvib": {
       "front": "counters/mkvib.webp",
       "back": "counters/mkvibb.webp"
     },
+    "br.mkvic": {
+      "front": "counters/mkvic.webp",
+      "back": "counters/mkvicb.webp"
+    },
     "br.sheriiaa": {
       "front": "counters/sheriiaa.webp",
       "back": "counters/sheriiaab.webp"
+    },
+    "br.sheriica": {
+      "front": "counters/sheriica.webp",
+      "back": "counters/sheriicab.webp"
     },
     "ge.127c": {
       "front": "counters/ge127C.webp",
@@ -855,6 +879,10 @@
       "front": "counters/jgpz38.webp",
       "back": "counters/jgpz38b.webp"
     },
+    "ge.psw222l": {
+      "front": "counters/psw222l.webp",
+      "back": "counters/psw222b.webp"
+    },
     "ge.psw2341": {
       "front": "counters/psw2341.webp",
       "back": "counters/psw2341b.webp"
@@ -875,9 +903,17 @@
       "front": "counters/pziif.webp",
       "back": "counters/pziifb.webp"
     },
+    "ge.pziiif": {
+      "front": "counters/pziiif.webp",
+      "back": "counters/pziiidb.webp"
+    },
     "ge.pziiig": {
       "front": "counters/pziiig.webp",
       "back": "counters/pziiigb.webp"
+    },
+    "ge.pziiil": {
+      "front": "counters/pziiil.webp",
+      "back": "counters/pziiijb.webp"
     },
     "ge.pziiin": {
       "front": "counters/pziiin.webp",
@@ -914,6 +950,14 @@
     "ge.pzviel": {
       "front": "counters/pzviel.webp",
       "back": "counters/pzvielb.webp"
+    },
+    "ge.spw2511": {
+      "front": "counters/spw2511.webp",
+      "back": "counters/spw2511b.webp"
+    },
+    "ge.stgiiib": {
+      "front": "counters/stgiiib.webp",
+      "back": "counters/stgiiibb.webp"
     },
     "ge.stgiiig": {
       "front": "counters/stgiiig.webp",
@@ -1284,6 +1328,10 @@
       "front": "counters/ruAT45L.webp",
       "back": "counters/ruAT45Lb.webp"
     },
+    "ru.AT45LL": {
+      "front": "counters/ruAT45LL.webp",
+      "back": "counters/ruAT45LLb.webp"
+    },
     "ru.AT57LL": {
       "front": "counters/ruAT57LL.webp",
       "back": "counters/ruAT57LLb.webp"
@@ -1392,13 +1440,9 @@
       "front": "counters/T34M43.webp",
       "back": "counters/T34M43b.webp"
     },
-    "x.unarmed": {
-      "front": "counters/Pris106SE.webp",
-      "back": "counters/Pris106S.webp"
-    },
-    "x.unarmedh": {
-      "front": "counters/Pris106HE.webp",
-      "back": "counters/Pris106H.webp"
+    "ru.T70": {
+      "front": "counters/T70.webp",
+      "back": "counters/T70b.webp"
     },
     "ge.hero": {
       "front": "counters/geHero.webp",
@@ -1423,6 +1467,14 @@
     "al.hero": {
       "front": "counters/alHero.webp",
       "back": "counters/alHerob.webp"
+    },
+    "x.unarmed": {
+      "front": "counters/Pris106SE.webp",
+      "back": "counters/Pris106S.webp"
+    },
+    "x.unarmedh": {
+      "front": "counters/Pris106HE.webp",
+      "back": "counters/Pris106H.webp"
     }
   },
   "markers": {

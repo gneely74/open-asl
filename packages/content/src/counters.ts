@@ -339,9 +339,10 @@ export const SK3_COUNTER_IDS: string[] = [
   'ge.338h',
   'ru.628',
   'ru.328h',
-  // Anti-Tank Rifles (SK4 4.4.4): Russian (S25), German (S27).
+  // Anti-Tank Rifles (SK4 4.4.4): Russian (S25), German (S27), British (A22).
   'ru.ATR',
   'ge.ATR',
+  'br.ATR',
   ...Object.values(COUNTERS)
     .filter((d) => d.kind === 'vehicle')
     .map((d) => d.id)
