@@ -2781,6 +2781,109 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
         out.push({ seq: e.seq, kind: 'info', text: `  ▣ Hidden ${name(who)} revealed in ${hexLabel(p['hex'] as string)}: ${why[p['reason'] as string] ?? p['reason']}` });
         break;
       }
+      // Full ASL Chapter D (Vehicles) events
+      case 'asl.vbm.set':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['vehicle'] as string)} enters ${hexLabel(p['hex'] as string)} in VBM (ASLRB D2.3)` });
+        break;
+      case 'asl.motionAttempt.result':
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `${name(p['vehicle'] as string)} Motion Attempt: dr ${p['dr']} vs ≤ ${p['needed']} → ${p['succeeded'] ? 'enters Motion' : 'fails'} (ASLRB D2.401)`,
+        });
+        break;
+      case 'asl.esb.result':
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `${name(p['vehicle'] as string)} ESB (+${p['extraMp']} MP): DR ${drText(p['dr'] as [number, number])} vs ≤ ${p['needed']} → ${p['succeeded'] ? `+${p['extraMp']} MP granted` : 'Immobilized!'} (ASLRB D2.5)`,
+        });
+        break;
+      case 'asl.bog.removal':
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `${name(p['vehicle'] as string)} Bog Removal: DR ${drText(p['dr'] as [number, number])} → ${p['outcome'] ?? (p['freed'] ? 'freed' : 'remains bogged')} (ASLRB D8.3)`,
+        });
+        break;
+      case 'asl.ovr.attack':
+        out.push({
+          seq: e.seq,
+          kind: 'fire',
+          text: `${name(p['vehicle'] as string)} Overruns ${hexLabel(p['hex'] as string)} (${p['fp']} FP, DRM ${p['drm']}): DR ${drText(p['dr'] as [number, number])} (ASLRB D7.1)`,
+        });
+        break;
+      case 'asl.reactionFire.cc':
+        out.push({
+          seq: e.seq,
+          kind: 'fire',
+          text: `CC Reaction Fire vs ${name(p['vehicle'] as string)}: ${p['outcome']} (ASLRB D7.21)`,
+        });
+        break;
+      case 'asl.reactionFire.nonCc':
+        out.push({
+          seq: e.seq,
+          kind: 'fire',
+          text: `${name(p['unit'] as string)} Non-CC Reaction Fire vs ${name(p['vehicle'] as string)}: ${p['outcome']} (ASLRB D7.22)`,
+        });
+        break;
+      case 'asl.gunDuel.resolved':
+        out.push({
+          seq: e.seq,
+          kind: 'fire',
+          text: `Gun Duel (${name(p['attacker'] as string)} DRM ${p['attackerDrm']} vs ${name(p['defender'] as string)} DRM ${p['defenderDrm']}): ${p['winner']} fires first (ASLRB C2.2401, D3.3)`,
+        });
+        break;
+      case 'asl.crewSurvival.roll':
+        out.push({
+          seq: e.seq,
+          kind: 'info',
+          text: `  ${name(p['vehicle'] as string)} Crew Survival: DR ${drText(p['dr'] as [number, number])} vs ≤ ${p['csNumber']} → ${p['survived'] ? 'crew survives!' : 'crew lost'} (ASLRB D5.6)`,
+        });
+        break;
+      case 'asl.vehicle.abandoned':
+        out.push({ seq: e.seq, kind: 'info', text: `${name(p['vehicle'] as string)} voluntarily abandoned by its crew (ASLRB D5.4)` });
+        break;
+      case 'asl.vehicle.recrewed':
+        out.push({ seq: e.seq, kind: 'info', text: `${name(p['crew'] as string)} re-crews ${name(p['vehicle'] as string)} (ASLRB D5.42)` });
+        break;
+      case 'asl.vehicle.scuttled':
+        out.push({ seq: e.seq, kind: 'info', text: `${name(p['vehicle'] as string)} scuttled by its crew (ASLRB D5.43)` });
+        break;
+      case 'asl.armoredAssault.started':
+        out.push({ seq: e.seq, kind: 'move', text: `Armored Assault declared with ${name(p['vehicle'] as string)} (ASLRB D9.31)` });
+        break;
+      case 'asl.armoredAssault.ended':
+        out.push({ seq: e.seq, kind: 'move', text: 'Armored Assault ends (ASLRB D9.31)' });
+        break;
+      case 'asl.prc.loaded':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} boards ${name(p['vehicle'] as string)} as ${p['role']} (ASLRB D6)` });
+        break;
+      case 'asl.prc.unloaded':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} unloads from ${name(p['vehicle'] as string)} (ASLRB D6.5)` });
+        break;
+      case 'asl.prc.bailedOut':
+        out.push({
+          seq: e.seq,
+          kind: 'move',
+          text: `${name(p['unit'] as string)} Bails Out of ${name(p['vehicle'] as string)} (NMC DR ${drText(p['mcDr'] as [number, number])} → ${p['broken'] ? 'broken' : 'passes'}; ASLRB D6.24)`,
+        });
+        break;
+      case 'asl.prc.towed':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['vehicle'] as string)} hooks up ${name(p['gun'] as string)} for towing (ASLRB C10.1)` });
+        break;
+      case 'asl.prc.unhooked':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['gun'] as string)} unhooked from ${name(p['vehicle'] as string)} (ASLRB C10.1)` });
+        break;
+      case 'asl.platoon.declared':
+        out.push({ seq: e.seq, kind: 'move', text: `Platoon Movement declared for ${(p['vehicles'] as string[]).map(name).join(', ')} (ASLRB D14.1)` });
+        break;
+      case 'asl.platoon.impulse':
+        out.push({ seq: e.seq, kind: 'move', text: `Platoon Movement impulse (${p['mpSpent']} MP spent; ASLRB D14.2)` });
+        break;
+      case 'asl.platoon.ended':
+        out.push({ seq: e.seq, kind: 'move', text: 'Platoon Movement ends (ASLRB D14.2)' });
+        break;
     }
   }
   // A Sniper attack called for by a DR (ASLRB A14.1), or forfeited by a pinned Sniper (A14.31), is told after the line of the

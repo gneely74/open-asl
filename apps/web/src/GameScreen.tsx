@@ -207,6 +207,7 @@ import { hwCandidates, hwDeclareIllegal, hwState, hwStepIllegal, hwWindowsPendin
 import { SEWER_LOST_DECISION, manholeUsable, sewerDestinations, sewerEmergeIllegal, sewerEnterIllegal, sewerState, sewersParams } from '@asl/rules';
 import { isRoofLoc } from '@asl/rules';
 import { crestEntries, obaHudModules, obaWheelEntries, tunnelEntries, wpGrenadeEntries, type GroupedWheelOption, type SimpleWheelOption } from './game/chaptersBcEntries';
+import { firstFireChapterDEntries, hexVehicleChapterDEntries, movingVehicleChapterDEntries } from './game/chapterDEntries';
 import { counterTerrainIllegal, defaultFortPlacement, fortArea, fortCounters, fortKindName, fortPlaceIllegal, fortPools, fortSetupIllegal, fortificationView, fortificationsParams, hipIllegal, isPillboxLoc, roadblockExtension, type FortPlacement } from '@asl/rules';
 import { CZ_OVR_DECISION, MANDATORY_TPBF, OFFBOARD_SETUP_DECISION, OVR_EVADE, OVR_PLACE, entryCz, isPlacementHex, obCz } from '@asl/rules';
 import { SNIPER_CHOICE_DECISION, SNIPER_PLACE_DECISION, SNIPER_REPOSITION_DECISION, currentSan, sniperPlaceIllegal } from '@asl/rules';
@@ -5558,12 +5559,27 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
         else if (ms.hex === hex)
           for (const to of offboardSteps.split(',').filter((o) => o && statics.map.offboardNeighbors(o).onboard.includes(hex)))
             items.push(action(`Exit the map · ${env.query('move.stepCost', { ms, to }, 1)} MP`, () => run({ type: 'move.step', to }, true), { icon: '⇥', hint: 'Leave the map off this edge (also: click the hex beyond it)' }));
+        if (fullAslRules) {
+          const checkFn = (a: Record<string, unknown>) => plain(session.check(a as never));
+          for (const e of movingVehicleChapterDEntries(env, ms, hex, checkFn)) {
+            if ('items' in e) items.push(group(e.label, e.items.map((x) => action(x.label, () => run(x.action as never, true), { icon: x.icon, disabled: x.disabled, hint: x.hint })), { icon: e.icon, hint: e.hint }));
+            else items.push(action(e.label, () => run(e.action as never, true), { icon: e.icon, disabled: e.disabled, hint: e.hint }));
+          }
+        }
         const endErr = plain(session.check({ type: 'vmove.end' }));
         items.push(action(ms.vehicle.stopped ? 'End move (stopped)' : 'End move (in Motion)', () => run({ type: 'vmove.end' }), { icon: '■', disabled: !!endErr, hint: endErr ?? (ms.vehicle.stopped ? 'MP left are spent here as Delay' : 'A vehicle that does not stop stays in Motion') }));
         // Taken up without starting and nothing done yet: it may be put back and act later this phase.
         if (session.check({ type: 'move.cancel' }) === null)
           items.push(action('Cancel move', () => run({ type: 'move.cancel' }), { icon: '↶', hint: 'Nothing spent yet: the vehicle may still act later this phase' }));
       } else if (!ms) {
+        // Full ASL Chapter D (Vehicles): Bog Removal, Abandon/Re-crew/Scuttle, Armored Assault, PRC & Towing, Platoon Movement.
+        if (fullAslRules && owner) {
+          const checkFn = (a: Record<string, unknown>) => plain(session.check(a as never));
+          for (const e of hexVehicleChapterDEntries(env, hex, owner, phase, ms, checkFn)) {
+            if ('items' in e) items.push(group(e.label, e.items.map((x) => action(x.label, () => run(x.action as never, true), { icon: x.icon, disabled: x.disabled, hint: x.hint })), { icon: e.icon, hint: e.hint }));
+            else items.push(action(e.label, () => run(e.action as never, true), { icon: e.icon, disabled: e.disabled, hint: e.hint }));
+          }
+        }
         // A Japanese leader may lead a Banzai Charge (SK4 8.1.8.6): the panel takes the target and the units.
         if (!banzaiState(env) && !banzaiDraft) {
           const leaders = own.filter((id) => {
@@ -6377,6 +6393,14 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
             items.push(action(vehicleEntry(v, pile, `smoke dispenser (${dDisp.kind}${dDisp.n})`), () => run({ type: 'defSmoke', vehicle: v.id }), { icon: '☁', disabled: !!sErr, hint: sErr ?? 'Dispersed Smoke in its own hex on a DR ≤ its number (+1 BU); not a weapon, it may still fire' }));
           }
         }
+      // Full ASL Chapter D Defensive First Fire: Motion Attempt (D2.401), Gun Duel (C2.2401), CC & Non-CC Reaction Fire (D7.21–D7.22).
+      if (decision.kind === 'firstFire' && fullAslRules && owner) {
+        const checkFn = (a: Record<string, unknown>) => plain(session.check(a as never));
+        for (const e of firstFireChapterDEntries(env, hex, owner, ms, checkFn)) {
+          if ('items' in e) items.push(group(e.label, e.items.map((x) => action(x.label, () => run(x.action as never, true), { icon: x.icon, disabled: x.disabled, hint: x.hint })), { icon: e.icon, hint: e.hint }));
+          else items.push(action(e.label, () => run(e.action as never, true), { icon: e.icon, disabled: e.disabled, hint: e.hint }));
+        }
+      }
       // The end-of-phase turn without MP (SK4 3.3.2): hull and turret each pick a hexspine on the map; the vehicle then fires
       // no more this phase, and a PFPh turn keeps it from moving (ASLRB C3.22).
       if (!declared && decision.kind === 'phase' && (phase === 'PFPh' || phase === 'DFPh' || phase === 'AFPh'))

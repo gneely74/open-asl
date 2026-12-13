@@ -953,5 +953,100 @@ export const ASL_TESTBED_CHAPTERS_BC_SCENARIO: ScenarioDef = {
   ],
 };
 
+/**
+ * Compact zero-setup Full ASL sandbox on Board 20 (hexrows F–P) exercising Chapter D (Vehicles)
+ * immediately on Turn 1: two T-34 M41s (Platoon Movement, VBM, Overrun, ESB, Riders, Armored Assault),
+ * a 45L AT Gun + crew (Gun Towing), and defending PzKpfw IVF2, PSW 234/1, and German Infantry
+ * (DEFENDER Motion Attempt, Gun Duels, CC / Non-CC Reaction Fire, Abandon / Re-crew / Scuttle).
+ */
+export const ASL_TESTBED_CHAPTER_D_SCENARIO: ScenarioDef = {
+  id: 'asl-testbed-chapter-d',
+  ruleset: 'full-asl',
+  product: 'demo',
+  number: 'T21',
+  title: 'T21 Full ASL Test Bed: Chapter D (Vehicles)',
+  place: 'Training ground, Eastern Front',
+  date: '12 July 1943',
+  history:
+    'Zero-setup Full ASL Chapter D vehicle sandbox dropping straight into Turn 1 to test VBM, Motion Attempts, ESB/Bog, Overrun, Reaction Fire, Gun Duels, Crew Survival/Abandonment, Armored Assault, PRC/Towing, and Platoon Movement.',
+  victoryText: 'Sandbox: Russian side wins by controlling building 20M4 at game end.',
+  notes: [
+    'Fixed setup — starts immediately in Turn 1 PFPh with zero setup clicks.',
+    'Russian T-34 M41s in 20I5 & 20I6 can test Platoon Movement (D14), VBM (D2.3), ESB (D2.5), Overrun (D7.1), Riders (D6.2), and Armored Assault (D9.31).',
+    'Russian 45L AT Gun + crew in 20H5 can test Towing/Unhooking (C10.1); German PzKpfw IVF2 (20M5), PSW 234/1 (20M4), and Infantry (20K5) can test Motion Attempts (D2.401), Gun Duels (C2.2401), and CC/Non-CC Reaction Fire (D7.2).',
+  ],
+  boards: [{ board: '20', position: '0,0', columns: ['F', 'P'] }],
+  turns: 5,
+  halfFinalTurn: false,
+  month: 7,
+  ec: 'moderate',
+  firstSide: 'ru',
+  sides: [
+    { side: 'ru', name: 'Russian', nationality: 'ru', elr: 3, san: 5, setupFirst: true },
+    { side: 'ge', name: 'German', nationality: 'ge', elr: 4, san: 5 },
+  ],
+  forces: [
+    {
+      id: 'ru-tank-1',
+      group: 'Russian Armor & Armored Assault',
+      side: 'ru',
+      units: [
+        { def: 'ru.T34M41', count: 1 },
+        { def: 'ru.447', count: 1 },
+        { def: 'ru.L91', count: 1 },
+      ],
+      setup: { kind: 'hexes', hexes: ['20I5'] },
+    },
+    {
+      id: 'ru-tank-2',
+      group: 'Russian Platoon Mate',
+      side: 'ru',
+      units: [
+        { def: 'ru.T34M41', count: 1 },
+        { def: 'ru.447', count: 1 },
+      ],
+      setup: { kind: 'hexes', hexes: ['20I6'] },
+    },
+    {
+      id: 'ru-gun',
+      group: 'Russian 45L AT Gun (Towing)',
+      side: 'ru',
+      units: [{ def: 'ru.228c', count: 1, withSw: ['ru.AT45L'] }],
+      setup: { kind: 'hexes', hexes: ['20H5'] },
+    },
+    {
+      id: 'ge-screen',
+      group: 'German Forward Infantry (OVR / Reaction Fire)',
+      side: 'ge',
+      units: [
+        { def: 'ge.467', count: 1, withSw: ['ge.LMG'] },
+        { def: 'ge.L91', count: 1 },
+      ],
+      setup: { kind: 'hexes', hexes: ['20K5'] },
+    },
+    {
+      id: 'ge-pziv',
+      group: 'German PzKpfw IVF2 (Gun Duel / Motion)',
+      side: 'ge',
+      units: [{ def: 'ge.pzivf2', count: 1 }],
+      setup: { kind: 'hexes', hexes: ['20M5'] },
+    },
+    {
+      id: 'ge-ac',
+      group: 'German PSW 234/1 & Defense',
+      side: 'ge',
+      units: [
+        { def: 'ge.psw2341', count: 1 },
+        { def: 'ge.467', count: 1, withSw: ['ge.MMG'] },
+      ],
+      setup: { kind: 'hexes', hexes: ['20M4'] },
+    },
+  ],
+  victory: [
+    { kind: 'controlHexes', side: 'ru', hexes: ['20M4'], atLeast: 1, hexesLabel: '20M4' },
+  ],
+  ssr: [],
+};
+
 /** The scenarios that play under the Full ASL ruleset. */
-export const ASL_SCENARIOS: ScenarioDef[] = [ASL_TESTBED_SCENARIO, ASL_TESTBED_FIRE_SCENARIO, ASL_TESTBED_MINES_SCENARIO, ASL_TESTBED_PILLBOX_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, ASL_TESTBED_DEPLOY_SCENARIO, ASL_TESTBED_MOVEMENT_SCENARIO, ASL_TESTBED_STACKING_SCENARIO, ASL_TESTBED_BRITISH_SCENARIO, ASL_TESTBED_MORALE_SCENARIO, ASL_TESTBED_CC_SCENARIO, ASL_TESTBED_PRISONERS_SCENARIO, ASL_TESTBED_HOB_SCENARIO, ASL_TESTBED_INTEGRITY_SCENARIO, ASL_TESTBED_CONCEALMENT_SCENARIO, ASL_TESTBED_SEARCH_SCENARIO, ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, ASL_TESTBED_FLAME_SCENARIO, ASL_TESTBED_DEMOLITION_SCENARIO, ASL_TESTBED_CHAPTERS_BC_SCENARIO];
+export const ASL_SCENARIOS: ScenarioDef[] = [ASL_TESTBED_SCENARIO, ASL_TESTBED_FIRE_SCENARIO, ASL_TESTBED_MINES_SCENARIO, ASL_TESTBED_PILLBOX_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, ASL_TESTBED_DEPLOY_SCENARIO, ASL_TESTBED_MOVEMENT_SCENARIO, ASL_TESTBED_STACKING_SCENARIO, ASL_TESTBED_BRITISH_SCENARIO, ASL_TESTBED_MORALE_SCENARIO, ASL_TESTBED_CC_SCENARIO, ASL_TESTBED_PRISONERS_SCENARIO, ASL_TESTBED_HOB_SCENARIO, ASL_TESTBED_INTEGRITY_SCENARIO, ASL_TESTBED_CONCEALMENT_SCENARIO, ASL_TESTBED_SEARCH_SCENARIO, ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, ASL_TESTBED_FLAME_SCENARIO, ASL_TESTBED_DEMOLITION_SCENARIO, ASL_TESTBED_CHAPTERS_BC_SCENARIO, ASL_TESTBED_CHAPTER_D_SCENARIO];
