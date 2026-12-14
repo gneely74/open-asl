@@ -1151,5 +1151,76 @@ export const ASL_TESTBED_CHAPTERS_AD_SCENARIO: ScenarioDef = {
   ],
 };
 
+/**
+ * Compact zero-setup Full ASL sandbox on Board 20 (hexrows F–P) exercising Chapters E (Night,
+ * Weather/Snow, Air Support, Barrage), F (Desert Terrain & Dust), and G (PTO Japanese, USMC, Caves, Seaborne).
+ */
+export const ASL_TESTBED_CHAPTERS_EFG_SCENARIO: ScenarioDef = {
+  id: 'asl-testbed-chapters-efg',
+  ruleset: 'full-asl',
+  product: 'demo',
+  number: 'T23',
+  title: 'T23 Full ASL Test Bed: Chapters E, F & G',
+  place: 'Training ground, Eastern Front',
+  date: '15 January 1944',
+  history:
+    'Zero-setup Full ASL sandbox exercising Chapter E (Night NVR/Starshells/Cloaking, Ground Snow/Skis, Air Support, Barrage), Chapter F (Desert Terrain/Dust), and Chapter G (PTO Japanese/USMC/Caves/Seaborne).',
+  victoryText: 'Sandbox: German side wins by controlling 20I5 at game end.',
+  notes: [
+    'Fixed setup — starts immediately in Turn 1 PFPh with zero setup clicks.',
+    'Night rules (E1, NVR 4), Ground Snow (E3.72, Skis E4), and Air Support (E7) are active by SSR.',
+    'Exercises Starshells, Cloaking, Ski toggle, Air Support runs, and full Chapters A–G core mechanics.',
+  ],
+  boards: [{ board: '20', position: '0,0', columns: ['F', 'P'] }],
+  turns: 5,
+  halfFinalTurn: false,
+  month: 1,
+  ec: 'wet',
+  firstSide: 'ge',
+  sides: [
+    { side: 'ge', name: 'German', nationality: 'ge', elr: 4, san: 5, setupFirst: true },
+    { side: 'ru', name: 'Russian', nationality: 'ru', elr: 3, san: 5 },
+  ],
+  forces: [
+    {
+      id: 'ge-night-assault',
+      group: 'German Night Assault & Armor',
+      side: 'ge',
+      units: [
+        { def: 'ge.467', count: 2, withSw: ['ge.LMG'] },
+        { def: 'ge.L91', count: 1 },
+        { def: 'ge.pzivf2', count: 1 },
+      ],
+      setup: { kind: 'hexes', hexes: ['20M5'] },
+    },
+    {
+      id: 'ru-night-defense',
+      group: 'Russian Defense & Armor',
+      side: 'ru',
+      units: [
+        { def: 'ru.447', count: 2, withSw: ['ru.MMG'] },
+        { def: 'ru.L91', count: 1 },
+        { def: 'ru.T34M41', count: 1 },
+      ],
+      setup: { kind: 'hexes', hexes: ['20I5'] },
+    },
+  ],
+  victory: [
+    { kind: 'controlHexes', side: 'ge', hexes: ['20I5'], atLeast: 1, hexesLabel: '20I5' },
+  ],
+  ssr: [
+    {
+      module: 'night',
+      params: { nvr: 4, starshells: true },
+      text: '1. Night rules are in effect (NVR 4, Starshells & Cloaking enabled; ASLRB E1).',
+    },
+    {
+      module: 'weather-e',
+      params: { ground: 'groundSnow', precipitation: 'none', overcast: false },
+      text: '2. Ground Snow is in effect; Ski Troops may don/doff Skis (ASLRB E3.72, E4).',
+    },
+  ],
+};
+
 /** The scenarios that play under the Full ASL ruleset. */
-export const ASL_SCENARIOS: ScenarioDef[] = [ASL_TESTBED_SCENARIO, ASL_TESTBED_FIRE_SCENARIO, ASL_TESTBED_MINES_SCENARIO, ASL_TESTBED_PILLBOX_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, ASL_TESTBED_DEPLOY_SCENARIO, ASL_TESTBED_MOVEMENT_SCENARIO, ASL_TESTBED_STACKING_SCENARIO, ASL_TESTBED_BRITISH_SCENARIO, ASL_TESTBED_MORALE_SCENARIO, ASL_TESTBED_CC_SCENARIO, ASL_TESTBED_PRISONERS_SCENARIO, ASL_TESTBED_HOB_SCENARIO, ASL_TESTBED_INTEGRITY_SCENARIO, ASL_TESTBED_CONCEALMENT_SCENARIO, ASL_TESTBED_SEARCH_SCENARIO, ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, ASL_TESTBED_FLAME_SCENARIO, ASL_TESTBED_DEMOLITION_SCENARIO, ASL_TESTBED_CHAPTERS_BC_SCENARIO, ASL_TESTBED_CHAPTER_D_SCENARIO, ASL_TESTBED_CHAPTERS_AD_SCENARIO];
+export const ASL_SCENARIOS: ScenarioDef[] = [ASL_TESTBED_SCENARIO, ASL_TESTBED_FIRE_SCENARIO, ASL_TESTBED_MINES_SCENARIO, ASL_TESTBED_PILLBOX_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, ASL_TESTBED_DEPLOY_SCENARIO, ASL_TESTBED_MOVEMENT_SCENARIO, ASL_TESTBED_STACKING_SCENARIO, ASL_TESTBED_BRITISH_SCENARIO, ASL_TESTBED_MORALE_SCENARIO, ASL_TESTBED_CC_SCENARIO, ASL_TESTBED_PRISONERS_SCENARIO, ASL_TESTBED_HOB_SCENARIO, ASL_TESTBED_INTEGRITY_SCENARIO, ASL_TESTBED_CONCEALMENT_SCENARIO, ASL_TESTBED_SEARCH_SCENARIO, ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, ASL_TESTBED_FLAME_SCENARIO, ASL_TESTBED_DEMOLITION_SCENARIO, ASL_TESTBED_CHAPTERS_BC_SCENARIO, ASL_TESTBED_CHAPTER_D_SCENARIO, ASL_TESTBED_CHAPTERS_AD_SCENARIO, ASL_TESTBED_CHAPTERS_EFG_SCENARIO];

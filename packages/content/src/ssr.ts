@@ -14,6 +14,13 @@ import {
   rooftopsSsrModule,
   OBA_MODULE,
   obaSsrModule,
+  aslNightModule,
+  aslWeatherMiscEModule,
+  aslAirSupportModule,
+  aslDesertTerrainModule,
+  aslDesertClimateModule,
+  aslLogisticsBarrageModule,
+  aslSeaborneAssaultModule,
   NO_DOUBLE_TIME_MODULE,
   noDoubleTimeModule,
   CONSIDERED_CX_MODULE,
@@ -997,6 +1004,20 @@ export const SSR_MODULES: Record<string, RuleModule> = {
   [SEWERS_MODULE]: sewersSsrModule,
   [ROOFTOPS_MODULE]: rooftopsSsrModule,
   [OBA_MODULE]: obaSsrModule,
+  /** Full ASL Chapter E Night rules (ASLRB E1). */
+  night: aslNightModule,
+  /** Full ASL Chapter E Weather & Ski Troops (ASLRB E3–E4). */
+  'weather-e': aslWeatherMiscEModule,
+  /** Full ASL Chapter E Air Support (ASLRB E7). */
+  'air-support': aslAirSupportModule,
+  /** Full ASL Chapter E Barrage & Creeping Barrage (ASLRB E12). */
+  barrages: aslLogisticsBarrageModule,
+  /** Full ASL Chapter F Desert Terrain (ASLRB F1–F10, F12–F13). */
+  'desert-terrain': aslDesertTerrainModule,
+  /** Full ASL Chapter F Arid Climatic Conditions (ASLRB F11). */
+  desert: aslDesertClimateModule,
+  /** Full ASL Chapter G Landing Craft, Beaches & Seaborne Assaults (ASLRB G12–G14). */
+  seaborne: aslSeaborneAssaultModule,
   /** A victory condition stated in a special rule; `ScenarioDef.victory` does the work. */
   'victory-rule': victoryRuleModule,
 };

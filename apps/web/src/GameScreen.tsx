@@ -209,6 +209,7 @@ import { isRoofLoc } from '@asl/rules';
 import { crestEntries, obaHudModules, obaWheelEntries, tunnelEntries, wpGrenadeEntries, type GroupedWheelOption, type SimpleWheelOption } from './game/chaptersBcEntries';
 import { firstFireChapterDEntries, hexVehicleChapterDEntries, movingVehicleChapterDEntries } from './game/chapterDEntries';
 import { hexAdExtrasEntries, movingVehicleAdExtrasEntries } from './game/chaptersAdExtrasEntries';
+import { hexEfgEntries } from './game/chaptersEfgEntries';
 import { counterTerrainIllegal, defaultFortPlacement, fortArea, fortCounters, fortKindName, fortPlaceIllegal, fortPools, fortSetupIllegal, fortificationView, fortificationsParams, hipIllegal, isPillboxLoc, roadblockExtension, type FortPlacement } from '@asl/rules';
 import { CZ_OVR_DECISION, MANDATORY_TPBF, OFFBOARD_SETUP_DECISION, OVR_EVADE, OVR_PLACE, entryCz, isPlacementHex, obCz } from '@asl/rules';
 import { SNIPER_CHOICE_DECISION, SNIPER_PLACE_DECISION, SNIPER_REPOSITION_DECISION, currentSan, sniperPlaceIllegal } from '@asl/rules';
@@ -5573,10 +5574,10 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
         if (session.check({ type: 'move.cancel' }) === null)
           items.push(action('Cancel move', () => run({ type: 'move.cancel' }), { icon: '↶', hint: 'Nothing spent yet: the vehicle may still act later this phase' }));
       } else if (!ms) {
-        // Full ASL Chapter D (Vehicles) & Chapters A–D completion actions (Cavalry, Capture, Swim, Cliff, ATMM, Cycles).
+        // Full ASL Chapter D (Vehicles) & Chapters A–G completion actions.
         if (fullAslRules && owner) {
           const checkFn = (a: Record<string, unknown>) => plain(session.check(a as never));
-          for (const e of [...hexVehicleChapterDEntries(env, hex, owner, phase, ms, checkFn), ...hexAdExtrasEntries(env, hex, owner, phase, ms, checkFn)]) {
+          for (const e of [...hexVehicleChapterDEntries(env, hex, owner, phase, ms, checkFn), ...hexAdExtrasEntries(env, hex, owner, phase, ms, checkFn), ...hexEfgEntries(env, hex, owner, phase, ms, checkFn)]) {
             if ('items' in e) items.push(group(e.label, e.items.map((x) => action(x.label, () => run(x.action as never, true), { icon: x.icon, disabled: x.disabled, hint: x.hint })), { icon: e.icon, hint: e.hint }));
             else items.push(action(e.label, () => run(e.action as never, true), { icon: e.icon, disabled: e.disabled, hint: e.hint }));
           }

@@ -2948,6 +2948,82 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
       case 'asl.amphibian.ddScreen':
         out.push({ seq: e.seq, kind: 'move', text: `${name(p['vehicle'] as string)} ${p['up'] ? 'raises' : 'drops'} DD flotation screen (ASLRB D16)` });
         break;
+      // Full ASL Chapters E, F & G events
+      case 'asl.night.starshell':
+        out.push({ seq: e.seq, kind: 'info', text: `${name(p['unit'] as string)} Starshell over ${hexLabel(p['hex'] as string)}: ${p['succeeded'] ? 'Illuminates 3-hex radius' : 'fails'} (ASLRB E1.92)` });
+        break;
+      case 'asl.night.cloaked':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} enters Cloaking (ASLRB E1.41)` });
+        break;
+      case 'asl.night.decloaked':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} decloaks (ASLRB E1.42)` });
+        break;
+      case 'asl.night.strayed':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} strays in darkness toward ${hexLabel(p['to'] as string)} (ASLRB E1.53)` });
+        break;
+      case 'asl.interrogate.result':
+        out.push({ seq: e.seq, kind: 'info', text: `Interrogation by ${name(p['guard'] as string)}: ${p['outcome']} (ASLRB E2.2)` });
+        break;
+      case 'asl.ski.toggled':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} ${p['on'] ? 'puts on' : 'removes'} Skis (ASLRB E4)` });
+        break;
+      case 'asl.air.attacked':
+        out.push({ seq: e.seq, kind: 'fire', text: `Air Support (${p['aircraftId']}) ${p['attackKind']} run on ${hexLabel(p['targetHex'] as string)} (ASLRB E7.4)` });
+        break;
+      case 'asl.air.aaFired':
+        out.push({ seq: e.seq, kind: 'fire', text: `${name(p['firer'] as string)} Light AA Fire vs ${p['aircraftId']}: ${p['outcome']} (ASLRB E7.5)` });
+        break;
+      case 'asl.boat.loaded':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} boards boat ${name(p['boat'] as string)} (ASLRB E5)` });
+        break;
+      case 'asl.boat.unloaded':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} unloads from boat (ASLRB E5)` });
+        break;
+      case 'asl.boat.beached':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['boat'] as string)} ${p['beached'] ? 'beaches' : 'unbeaches'} (ASLRB E5)` });
+        break;
+      case 'asl.glider.landed':
+        out.push({ seq: e.seq, kind: 'move', text: `Glider ${name(p['glider'] as string)} lands in ${hexLabel(p['landingHex'] as string)}: ${p['outcome']} (ASLRB E8)` });
+        break;
+      case 'asl.paradrop.landed':
+        out.push({ seq: e.seq, kind: 'move', text: `Paratroop ${name(p['unit'] as string)} lands in ${hexLabel(p['landingHex'] as string)}: ${p['outcome']} (ASLRB E9)` });
+        break;
+      case 'asl.ammoVehicle.resupplied':
+        out.push({ seq: e.seq, kind: 'info', text: `${name(p['vehicle'] as string)} resupplies ${name(p['target'] as string)} (ASLRB E10.3)` });
+        break;
+      case 'asl.barrage.fired':
+        out.push({ seq: e.seq, kind: 'fire', text: `Barrage (${p['barrageId']}) fires along line (ASLRB E12.2)` });
+        break;
+      case 'asl.barrage.crept':
+        out.push({ seq: e.seq, kind: 'move', text: `Creeping Barrage (${p['barrageId']}) advances 1 hex (ASLRB E12.7)` });
+        break;
+      case 'asl.desert.dustPlume':
+        out.push({ seq: e.seq, kind: 'info', text: `  Vehicular Dust plume kicked up in ${hexLabel(p['hex'] as string)} (ASLRB F11.74)` });
+        break;
+      case 'asl.pto.thHeroCreated':
+        out.push({ seq: e.seq, kind: 'info', text: `Japanese Tank-Hunter Hero created from ${name(p['unit'] as string)} vs ${name(p['targetVehicle'] as string)} (ASLRB G1.42)` });
+        break;
+      case 'asl.pto.dareDeathDeclared':
+        out.push({ seq: e.seq, kind: 'info', text: `${name(p['unit'] as string)} declared Dare-Death Squad (Fanatic, Stealthy; ASLRB G18.6)` });
+        break;
+      case 'asl.pto.panjiAttack':
+        out.push({ seq: e.seq, kind: 'fire', text: `  Panji attack in ${hexLabel(p['hex'] as string)} (ASLRB G9.2)` });
+        break;
+      case 'asl.cave.complexMoved':
+        out.push({ seq: e.seq, kind: 'move', text: `${name(p['unit'] as string)} moves through Cave Complex to ${hexLabel(p['toCave'] as string)} (ASLRB G11.82)` });
+        break;
+      case 'asl.dozer.cleared':
+        out.push({ seq: e.seq, kind: 'info', text: `Bulldozer ${name(p['vehicle'] as string)} clearance of ${p['obstacle']} in ${hexLabel(p['targetHex'] as string)}: ${p['cleared'] ? 'cleared' : 'failed'} (ASLRB G15.4)` });
+        break;
+      case 'asl.lc.ramp':
+        out.push({ seq: e.seq, kind: 'move', text: `Landing Craft ${name(p['craft'] as string)} ${p['down'] ? 'drops' : 'raises'} ramp (ASLRB G12.4)` });
+        break;
+      case 'asl.lc.beached':
+        out.push({ seq: e.seq, kind: 'move', text: `Landing Craft ${name(p['craft'] as string)} ${p['beached'] ? 'beaches' : 'unbeaches'} (ASLRB G12.6)` });
+        break;
+      case 'asl.navalOba.fired':
+        out.push({ seq: e.seq, kind: 'fire', text: `Naval OBA (${p['moduleId']}) fires on ${hexLabel(p['targetHex'] as string)} (ASLRB G14.6)` });
+        break;
     }
   }
   // A Sniper attack called for by a DR (ASLRB A14.1), or forfeited by a pinned Sniper (A14.31), is told after the line of the
