@@ -263,6 +263,7 @@ import { comeOutEntries } from './game/hipEntries';
 import { concealEntryHint, cz58SetupEntries, type CzDraft } from './game/cz58Entries';
 import { moveBadgeText, movesAsEntries } from './game/cz58Move';
 import { ErrorBoundary } from './ui/ErrorBoundary';
+import { formatAuditReport, runLiveAuditSummary, type AuditSummary } from './game/liveAudit';
 import type { MapPoint, Session } from './game/session';
 import type { InkStroke } from './board/ink';
 import { SetupTray, type TrayGroup } from './panels/SetupTray';
@@ -825,6 +826,12 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
   /** ...and is lingering over its results: a computer opponent waits for them to clear. */
   const [ccLingering, setCcLingering] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [auditReport, setAuditReport] = useState<AuditSummary | null>(null);
+  const [auditCopied, setAuditCopied] = useState(false);
+  const runAudit = useCallback(() => {
+    setAuditCopied(false);
+    setAuditReport(runLiveAuditSummary(engine, state, session.log, scenario.id, session.actionCount, matchId));
+  }, [engine, state, session.log, scenario.id, session.actionCount, matchId]);
   useEffect(() => {
     if (error) playSfx('ui.deny');
   }, [error]);
@@ -7812,6 +7819,7 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
         <div className="side-head">
           <button className="ghost" onClick={onQuit}>← Lobby</button>
           <span className="spacer" />
+          <button className="ghost" onClick={runAudit} title="Check engine invariants, legal actions, and UI wheels on the current match state">Audit</button>
           {session.mySide === undefined && (
             <button disabled={!session.canUndo} onClick={() => { session.undo(); reset(); }}>Undo</button>
           )}
@@ -7823,6 +7831,37 @@ function GameScreenView({ scenario, session, matchId, viewKey, onQuit, onResolvi
           </button>
         </div>
         <VictoryPanel scenario={scenario} rolled={forceChartResult(env)} />
+        {auditReport && (
+          <section className="panel">
+            <div className="who">LIVE AUDIT · TURN {auditReport.turn} {auditReport.phase}</div>
+            <h2>{auditReport.anomalies.length === 0 ? '✓ 0 issues found' : `⚠ ${auditReport.anomalies.length} issue${auditReport.anomalies.length === 1 ? '' : 's'} found`}</h2>
+            <p className="hint">
+              Checked {auditReport.actionCount} actions, {auditReport.legalActionCount} legal actions, {auditReport.hexesChecked} occupied hexes.
+            </p>
+            {auditReport.anomalies.length > 0 && (
+              <ul className="result-decided">
+                {auditReport.anomalies.slice(0, 8).map((a, i) => (
+                  <li key={`${a.category}-${i}`}>
+                    <b>[{a.category}]</b> {a.detail}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+              <button
+                className="ghost small"
+                onClick={() => {
+                  const text = formatAuditReport(auditReport);
+                  void navigator.clipboard?.writeText(text).then(() => setAuditCopied(true));
+                }}
+              >
+                {auditCopied ? 'Copied' : 'Copy report'}
+              </button>
+              <button className="ghost small" onClick={runAudit}>Re-run</button>
+              <button className="ghost small" onClick={() => setAuditReport(null)}>Dismiss</button>
+            </div>
+          </section>
+        )}
 
         {result ? (
           <section className="panel result">

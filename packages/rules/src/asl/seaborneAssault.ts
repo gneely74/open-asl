@@ -9,7 +9,7 @@ import {
   type RuleModule,
   type SideId,
 } from '@asl/engine';
-import { isGroundLoc } from '../common/location';
+import { hexOfLoc, isGroundLoc } from '../common/location';
 import { byId, defOf, hexOf, isVehicleDef, statics } from '../common/pieces';
 import { PHASE_DECISION, askPhaseOwner } from '../common/turn';
 import { phaseOwner } from '../sk1/firePhases';
@@ -500,15 +500,16 @@ export function beachZoneAt(env: QueryEnv, hex: HexId): BeachZone | null {
 
 /** True if `hex` has a Sea Wall feature granting +2 TEM (ASLRB G13.48 / B9). */
 export function hasSeaWall(env: QueryEnv, hex: HexId): boolean {
-  const features = statics(env).map.hex(hex)?.features ?? [];
+  const features = statics(env).map.hex(hexOfLoc(hex))?.features ?? [];
   return features.some((f) => f === 'seawall' || f === 'sea-wall' || f.startsWith('seawall:'));
 }
 
 /** True if `hex` contains Tetrahedra beach obstacles (ASLRB G14.51). */
 export function hasTetrahedra(env: QueryEnv, hex: HexId): boolean {
-  const features = statics(env).map.hex(hex)?.features ?? [];
+  const h = hexOfLoc(hex);
+  const features = statics(env).map.hex(h)?.features ?? [];
   if (features.some((f) => f === 'tetrahedra' || f === 'tetrahedron')) return true;
-  return env.state.hexMarkers[hex]?.['tetrahedra'] === true;
+  return env.state.hexMarkers[h]?.['tetrahedra'] === true;
 }
 
 /** Pure terrain rules summary for a BeachZone (ASLRB G13.2–G13.4, G14.51). */
@@ -704,7 +705,7 @@ export const aslSeaborneAssaultModule: RuleModule = {
       query: 'hex.tem',
       ref: 'ASLRB G13.48',
       label: '+2 TEM (Sea Wall)',
-      when: ({ hex }, env) => hasSeaWall(env, hex),
+      when: ({ hex }, env) => isGroundLoc(hex) && hasSeaWall(env, hex),
       apply: (v) => v + 2,
     });
 

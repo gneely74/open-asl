@@ -1033,12 +1033,16 @@ export const ASL_TESTBED_CHAPTER_D_SCENARIO: ScenarioDef = {
     },
     {
       id: 'ge-ac',
-      group: 'German PSW 234/1 & Defense',
+      group: 'German PSW 234/1 Armored Car',
       side: 'ge',
-      units: [
-        { def: 'ge.psw2341', count: 1 },
-        { def: 'ge.467', count: 1, withSw: ['ge.MMG'] },
-      ],
+      units: [{ def: 'ge.psw2341', count: 1 }],
+      setup: { kind: 'hexes', hexes: ['20N4'] },
+    },
+    {
+      id: 'ge-defense',
+      group: 'German Building Defense',
+      side: 'ge',
+      units: [{ def: 'ge.467', count: 1, withSw: ['ge.MMG'] }],
       setup: { kind: 'hexes', hexes: ['20M4'] },
     },
   ],
@@ -1093,12 +1097,16 @@ export const ASL_TESTBED_CHAPTERS_AD_SCENARIO: ScenarioDef = {
     },
     {
       id: 'ge-recon',
-      group: 'German Armored Car & Infantry',
+      group: 'German Armored Car',
       side: 'ge',
-      units: [
-        { def: 'ge.psw2341', count: 1 },
-        { def: 'ge.467', count: 1, withSw: ['ge.LMG'] },
-      ],
+      units: [{ def: 'ge.psw2341', count: 1 }],
+      setup: { kind: 'hexes', hexes: ['20N4'] },
+    },
+    {
+      id: 'ge-recon-inf',
+      group: 'German Building Defense',
+      side: 'ge',
+      units: [{ def: 'ge.467', count: 1, withSw: ['ge.LMG'] }],
       setup: { kind: 'hexes', hexes: ['20M4'] },
     },
     {
