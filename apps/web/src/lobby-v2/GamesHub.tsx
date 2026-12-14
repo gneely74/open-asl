@@ -67,7 +67,7 @@ function StartPrompt({ challengeUid, atlasLink, unplayable }: { challengeUid?: s
   const target = usePublicProfile(challengeUid).profile;
   // The computer plays only the Starter Kit for now: the Full ASL lobby does not offer it.
   const fullAsl = useLobbyRuleset() === 'full-asl';
-  const opponents = !COMPUTER_AVAILABLE || fullAsl ? 'hotseat or against another player' : `hotseat, against ${COMPUTER_NAME}, or against another player`;
+  const opponents = !COMPUTER_AVAILABLE ? 'hotseat or against another player' : `hotseat, against ${COMPUTER_NAME}, or against another player`;
   return <section className="command-card start-prompt">
     <div>
       {target

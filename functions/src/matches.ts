@@ -95,15 +95,16 @@ export const createMatch = onCall(REPLAYS, async (req) => {
       return;
     }
     if (mode === 'computer') {
-      // The player picks their side; the computer takes the other, where it can play it. Like a
-      // hotseat game it is recorded by its owner's browser and never occupies the vs-human slot.
+      // The player picks their side; Antigravity takes the other. Like a hotseat game it is recorded
+      // by its owner's browser and never occupies the vs-human slot.
       const side = requireSideChoice(scenario, req.data?.side);
-      // The computer plays only the Starter Kit until Chapter A is done.
-      if (ruleset !== 'starter-kit') throw new HttpsError('failed-precondition', `${COMPUTER_NAME} cannot play Full ASL yet.`);
       const ai = side === RANDOM_SIDE ? undefined : otherSide(scenario, side);
-      if (!ai || !(COMPUTER_OPPONENTS[scenario.id] ?? []).includes(ai)) throw new HttpsError('failed-precondition', `${COMPUTER_NAME} cannot play that side of this scenario yet.`);
+      const listed = COMPUTER_OPPONENTS[scenario.id];
+      if (!ai || (listed && listed.length > 0 && !listed.includes(ai))) {
+        throw new HttpsError('failed-precondition', `${COMPUTER_NAME} cannot play that side of this scenario yet.`);
+      }
       const seats = { [side]: seat(uid, me.data), [ai]: { uid: COMPUTER_UID, displayName: COMPUTER_NAME } };
-      tx.set(ref, { ...base, mode, status: 'active', playerIds: [uid], seats, computer: { side: ai, bot: 'tactician' } });
+      tx.set(ref, { ...base, mode, status: 'active', playerIds: [uid], seats, computer: { side: ai, bot: 'antigravity' } });
       return;
     }
     if (!req.data?.openSeat) throw new HttpsError('invalid-argument', 'Online games are created with an open seat or through an invite.');

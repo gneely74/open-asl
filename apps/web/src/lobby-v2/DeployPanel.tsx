@@ -45,15 +45,15 @@ export function DeployPanel({ scenario, challengeUid, initialSide, vsComputer = 
   const target = usePublicProfile(challengeUid).profile;
 
   const rulesetId = scenarioRuleset(scenario);
-  // The computer plays only the Starter Kit until Chapter A is done: the Full ASL lobby does not offer it.
-  const offerComputer = COMPUTER_AVAILABLE && rulesetId === 'starter-kit';
+  // Antigravity plays both Starter Kit and Full ASL scenarios.
+  const offerComputer = COMPUTER_AVAILABLE;
   const sideName = (id: string) => scenario.sides.find((s) => s.side === id)?.name ?? id;
   const badge = (id: string) => <SideBadge scenario={scenario} side={id} />;
   const otherSide = (id: string) => scenario.sides.find((s) => s.side !== id)?.side ?? '';
   /** You play: each side with its emblem, or a random draw. */
   const sidePicker = <div><span className="option-label">You play</span><div className="seg">{scenario.sides.map((s) => <button key={s.side} className={side === s.side ? 'on' : ''} onClick={() => setSide(s.side)}>{badge(s.side)}</button>)}<button className={side === RANDOM_SIDE ? 'on' : ''} onClick={() => setSide(RANDOM_SIDE)}>Random</button></div></div>;
-  // The sides the computer opponent plays in this scenario (none: it is not offered here yet).
-  const computerSides = COMPUTER_OPPONENTS[scenario.id] ?? [];
+  // When COMPUTER_OPPONENTS has no explicit restriction, Antigravity can play either side of any scenario.
+  const computerSides = COMPUTER_OPPONENTS[scenario.id]?.length ? COMPUTER_OPPONENTS[scenario.id]! : scenario.sides.map((s) => s.side);
   // Against the computer the player may take any side it can play against; the first side the card lists by default.
   const humanChoices = scenario.sides.filter((s) => computerSides.includes(otherSide(s.side))).map((s) => s.side);
   const [computerSide, setComputerSide] = useState<string | null>(vsComputer ? (askedSide ?? null) : null);

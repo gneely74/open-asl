@@ -1,6 +1,6 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { execSync, execFileSync } from 'node:child_process';
+import { execSync, execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, statSync, cpSync, mkdirSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
@@ -118,12 +118,136 @@ const EMULATOR_PROXY = {
   '/.lp': { ...emulator(9000), changeOrigin: false },
 };
 
+/**
+ * Local Antigravity (`agy`) CLI bridge for the computer opponent:
+ *   GET  /__ai/health -> { ok, backend, bin, model }
+ *   POST /__ai/move   -> runs `agy --print --output-format json --json-schema ...` on the host
+ *                        using the host's signed-in Google One AI Ultra monthly plan (zero API credits).
+ */
+const antigravityAiBridge = (): Plugin => {
+  const AGY_BIN = process.env['AGY_BIN'] || 'agy';
+  const AGY_MODEL = process.env['AGY_MODEL'] || 'flash';
+  const MOVE_SCHEMA = JSON.stringify({
+    type: 'object',
+    properties: {
+      actionIndex: { type: 'integer' },
+      reasoning: { type: 'string' },
+    },
+    required: ['actionIndex', 'reasoning'],
+  });
+
+  const extractMove = (raw: string): { actionIndex: number; reasoning: string } | null => {
+    const tryParse = (s: string): unknown => {
+      try { return JSON.parse(s); } catch { return null; }
+    };
+    const obj = tryParse(raw.trim());
+    if (obj && typeof obj === 'object') {
+      const rec = obj as Record<string, unknown>;
+      if (typeof rec['actionIndex'] === 'number') {
+        return { actionIndex: rec['actionIndex'], reasoning: String(rec['reasoning'] ?? '') };
+      }
+      for (const k of ['result', 'response', 'text', 'output', 'content']) {
+        if (typeof rec[k] === 'string') {
+          const inner = extractMove(rec[k] as string);
+          if (inner) return inner;
+        }
+      }
+    }
+    const m = /\{[\s\S]*"actionIndex"\s*:\s*(\d+)[\s\S]*\}/.exec(raw);
+    if (m) {
+      const inner = tryParse(m[0]) as Record<string, unknown> | null;
+      if (inner && typeof inner['actionIndex'] === 'number') {
+        return { actionIndex: inner['actionIndex'], reasoning: String(inner['reasoning'] ?? '') };
+      }
+      return { actionIndex: Number(m[1]), reasoning: '' };
+    }
+    return null;
+  };
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const mw = (req: any, res: any, next: () => void) => {
+    const url = (req.url ?? '').split('?')[0] ?? '';
+    if (url === '/__ai/health' && req.method === 'GET') {
+      let available = false;
+      try { execFileSync(AGY_BIN, ['--version'], { stdio: 'ignore', timeout: 3000 }); available = true; } catch { /* not installed */ }
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ ok: available, backend: 'agy', bin: AGY_BIN, model: AGY_MODEL }));
+      return;
+    }
+    if (url !== '/__ai/move' || req.method !== 'POST') return next();
+
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => chunks.push(c));
+    req.on('end', () => {
+      const send = (code: number, body: Record<string, unknown>) => {
+        res.statusCode = code;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(body));
+      };
+      let payload: { prompt?: string; actionCount?: number; model?: string };
+      try { payload = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return send(400, { ok: false, error: 'Invalid JSON' }); }
+      if (!payload.prompt || typeof payload.actionCount !== 'number') return send(400, { ok: false, error: 'Missing prompt or actionCount' });
+
+      const t0 = Date.now();
+      const child = spawn(
+        AGY_BIN,
+        [
+          '--print',
+          '--output-format', 'json',
+          '--json-schema', MOVE_SCHEMA,
+          '--disable-slash-commands',
+          '--effort', 'low',
+          '--model', payload.model || AGY_MODEL,
+          payload.prompt,
+        ],
+        { stdio: ['ignore', 'pipe', 'pipe'] },
+      );
+
+      let stdout = '';
+      let stderr = '';
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        child.kill('SIGTERM');
+        send(200, { ok: false, error: 'Antigravity timed out' });
+      }, 25_000);
+
+      child.stdout.on('data', (d: Buffer) => { stdout += d.toString('utf8'); });
+      child.stderr.on('data', (d: Buffer) => { stderr += d.toString('utf8'); });
+      child.on('error', (err) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        send(200, { ok: false, error: err.message });
+      });
+      child.on('close', (code) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        const parsed = extractMove(stdout);
+        if (parsed && parsed.actionIndex >= 0 && parsed.actionIndex < payload.actionCount!) {
+          send(200, { ok: true, actionIndex: parsed.actionIndex, reasoning: parsed.reasoning, source: 'agy', ms: Date.now() - t0 });
+        } else {
+          send(200, { ok: false, error: `agy exit ${code}: ${(stderr || stdout).slice(0, 200)}` });
+        }
+      });
+    });
+  };
+
+  return {
+    name: 'antigravity-ai-bridge',
+    configureServer(server) { server.middlewares.use(mw); },
+    configurePreviewServer(server) { server.middlewares.use(mw); },
+  };
+};
+
 export default defineConfig({
   define: { __BOT_VERSION__: JSON.stringify(botVersion()), __APP_VERSION__: JSON.stringify(appVersion()) },
   resolve: {
     alias: scenariosLocalAliases(),
   },
-  plugins: [react(), localAssets(), artPages(), {
+  plugins: [react(), localAssets(), artPages(), antigravityAiBridge(), {
     name: 'recording-runtimes',
     configResolved(config) {
       if (config.command === 'build') execFileSync(process.execPath, [fileURLToPath(new URL('../../scripts/runtime/check.mjs', import.meta.url)), '--artifacts-only'], { cwd: fileURLToPath(new URL('../..', import.meta.url)), stdio: 'inherit' });
