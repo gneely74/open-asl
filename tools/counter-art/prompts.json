@@ -1881,6 +1881,235 @@
         "ja_svg_jaHMG50.webp"
       ],
       "prompt": "WWII Imperial Japanese Army Type 93 13.2mm heavy machine gun with long heavy finned barrel on a heavy tripod with wide splayed legs and large ammo box, mustard-olive mount and dark gunmetal steel. Strictly top-down 90-degree overhead orthographic military technical illustration, gun barrel pointing STRAIGHT UP vertically toward the top edge of the image, compact narrow vertical silhouette, subtle realistic shading, bold crisp black ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, no soldiers, centered with margin."
+    },
+    {
+      "id": "am_veh_m4a1_hull",
+      "nationality": "am",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "am_veh_svg_M4A1.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII US M4A1 Sherman tank HULL ONLY with NO TURRET (showing empty circular dark turret ring opening in center), hull pointing straight UP toward the top edge of the image, smooth rounded cast-armor hull contours, front driver/bow-gunner hatches, rear engine deck louvers, twin rubber-block tracks, US olive drab green tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_veh_cromvi_turret",
+      "nationality": "br",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_veh_svg_cromvi.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.56,
+        "pivot": [
+          512,
+          480
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII British Cromwell VI tank TURRET ONLY with its short stubby 95mm CS howitzer barrel pointing straight UP toward the top edge of the image, boxy vertical-sided riveted British turret with commander hatch and rear stowage bin, British khaki-olive drab tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_veh_mkvic_turret",
+      "nationality": "br",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_veh_svg_mkvic.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.52,
+        "pivot": [
+          512,
+          490
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII British Light Tank Mark VIC TURRET ONLY with its heavy 15mm Besa machine gun barrel pointing straight UP toward the top edge of the image, compact angled light tank turret with cylindrical cupola hatch, British khaki-tan olive tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_veh_sheriica_turret",
+      "nationality": "br",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_veh_svg_sheriica.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.6,
+        "pivot": [
+          511,
+          472
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII British Sherman Firefly (Sherman VC/IIC) tank TURRET ONLY with its very long 17-pounder anti-tank gun barrel and cylindrical muzzle brake pointing straight UP toward the top edge of the image, rounded cast Sherman turret with distinctive rectangular armored radio bustle box welded to the rear, British olive-drab green tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_veh_daimsc",
+      "nationality": "br",
+      "category": "vehicle",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_veh_svg_daimsc.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII British Daimler Dingo 4x4 Armored Scout Car pointing straight UP toward the top edge of the image, compact faceted open-topped armored hull, four rubber tires at corners, open crew compartment showing driver seat and small Bren gun, British khaki-olive drab tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "br_veh_daimsc_wreck",
+      "nationality": "br",
+      "category": "tank_wreck",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "br_veh_daimscb.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a destroyed burned-out WWII British Daimler Dingo 4x4 Armored Scout Car WRECK pointing straight UP toward the top edge of the image, charred dark soot-blackened hull, blown open crew compartment, scorched twisted wheels, dark charcoal and burnt brown tones with bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_veh_psw222l_hull",
+      "nationality": "ge",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_veh_svg_psw222l.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII German SdKfz 222 (PSW 222) 4x4 Armored Car HULL ONLY with NO TURRET (showing empty circular dark turret ring opening in center), hull pointing straight UP toward the top edge of the image, sharp faceted diamond-shaped armored hull, four rubber tires with fenders, rear louvered engine deck, German panzer feldgrau dark blue-grey tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_veh_psw222l_turret",
+      "nationality": "ge",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_veh_svg_psw222l.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.46,
+        "pivot": [
+          512,
+          520
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII German SdKfz 222 (PSW 222) Armored Car TURRET ONLY with its 20mm KwK 30 autocannon barrel pointing straight UP toward the top edge of the image, distinctive hexagonal open-topped turret covered by split anti-grenade wire mesh screen frames, German panzer feldgrau dark blue-grey tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_veh_psw222_wreck",
+      "nationality": "ge",
+      "category": "tank_wreck",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_veh_psw222b.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a destroyed burned-out WWII German SdKfz 222 4x4 Armored Car WRECK pointing straight UP toward the top edge of the image, charred dark soot-blackened faceted hull, blown open mesh turret, scorched twisted wheels, dark charcoal and burnt brown tones with bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_veh_pziiif_turret",
+      "nationality": "ge",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_veh_svg_pziiif.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.44,
+        "pivot": [
+          504,
+          465
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII German PzKpfw III Ausf. F tank TURRET ONLY with its short 37mm KwK 36 L/45 gun barrel pointing straight UP toward the top edge of the image, angular faceted German turret with cylindrical commander cupola on rear, German panzer feldgrau dark blue-grey tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_veh_pziiil_turret",
+      "nationality": "ge",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_veh_svg_pziiil.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.46,
+        "pivot": [
+          504,
+          465
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII German PzKpfw III Ausf. L tank TURRET ONLY with its long 50mm KwK 39 L/60 gun barrel pointing straight UP toward the top edge of the image, angular German turret with spaced armored mantlet plate, cylindrical commander cupola and rear stowage bin, German panzer feldgrau dark blue-grey tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_veh_stgiiib",
+      "nationality": "ge",
+      "category": "vehicle",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_veh_svg_stgiiib.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII German StuG III Ausf. B Assault Gun (turretless fixed low-profile casemate) pointing straight UP toward the top edge of the image, short stubby 75mm StuK 37 L/24 gun barrel protruding from right-center casemate front, rectangular superstructure with roof hatches, rear engine deck and twin tracks, German panzer feldgrau dark blue-grey tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_veh_spw2511",
+      "nationality": "ge",
+      "category": "vehicle",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_veh_svg_spw2511.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII German SdKfz 251/1 Hanomag armored halftrack pointing straight UP toward the top edge of the image, sloped armored engine hood with two front steering tires, long twin caterpillar tracks at rear, open-topped faceted crew/passenger compartment with bench seats and front shield-mounted MG34, German panzer feldgrau dark blue-grey tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ge_veh_spw2511_wreck",
+      "nationality": "ge",
+      "category": "tank_wreck",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ge_veh_spw2511b.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a destroyed burned-out WWII German SdKfz 251/1 armored halftrack WRECK pointing straight UP toward the top edge of the image, charred dark soot-blackened open-topped hull, burnt interior, scorched twisted tracks and front wheels, dark charcoal and burnt brown tones with bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_gun_at45ll",
+      "nationality": "ru",
+      "category": "gun_deployed",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_gun_svg_ruAT45LL.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic view of a WWII Soviet 45mm M1942 (45LL) long-barrel anti-tank gun deployed in firing position, extra-long thin gun barrel pointing straight UP toward the top edge of the image, compact angled gun shield, two rubber-tired spoked wheels in middle, long split tubular trails fanning out in a V shape DOWN toward the bottom edge, Soviet Russian 4BO olive-green military paint with subtle shading and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_t70_hull",
+      "nationality": "ru",
+      "category": "tank_hull",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_T70.hull.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet T-70 light tank HULL ONLY with NO TURRET (showing empty circular dark turret ring opening slightly left of center), hull pointing straight UP toward the top edge of the image, compact sloped front glacis, offset right-side engine deck louvers, narrow twin tracks, Soviet Russian 4BO olive-green tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_t70_turret",
+      "nationality": "ru",
+      "category": "tank_turret",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_svg_T70.turret.webp"
+      ],
+      "turretMeta": {
+        "scale": 0.48,
+        "pivot": [
+          465,
+          480
+        ]
+      },
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a WWII Soviet T-70 light tank TURRET ONLY with its 45mm gun barrel pointing straight UP toward the top edge of the image, very small compact one-man hexagonal welded turret with single top roof hatch, Soviet Russian 4BO olive-green tones with subtle weathering and bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
+    },
+    {
+      "id": "ru_veh_t70_wreck",
+      "nationality": "ru",
+      "category": "tank_wreck",
+      "aspectRatio": "1:1",
+      "outputs": [
+        "ru_veh_T70b.webp"
+      ],
+      "prompt": "Strictly top-down 90-degree overhead orthographic technical illustration of a destroyed burned-out WWII Soviet T-70 light tank WRECK pointing straight UP toward the top edge of the image, charred dark soot-blackened small hull, blown open hatch, scorched twisted narrow tracks and askew small turret, dark charcoal and burnt brown tones with bold ink outlines, isolated on a pure solid flat white background (#FFFFFF), no text, no numbers, no ground shadow, no border, centered with margin."
     }
   ]
 }

@@ -9,6 +9,20 @@ import { SK1_TABLES } from './tables';
 
 export { SSR_MODULES };
 
+const CONTENT_TERRAIN = {
+  ...SK4_TERRAIN,
+  /** Full ASL Crag (ASLRB B17): inherent +1 Hindrance, +1 TEM, 2 MF, Concealment Terrain. */
+  crag: { id: 'crag', name: 'Crag', mf: 2, tem: 1, los: 'hindrance' as const, openGround: false, inherent: true, concealment: true as const },
+  /** Full ASL Graveyard (ASLRB B18): inherent +1 Hindrance, +1 TEM, 1.5 MF, Concealment Terrain. */
+  graveyard: { id: 'graveyard', name: 'Graveyard', mf: 1.5, tem: 1, los: 'hindrance' as const, openGround: false, inherent: true, concealment: true as const },
+  /** Full ASL Gully (ASLRB B19): Depression, 2 MF, Concealment Terrain. */
+  gully: { id: 'gully', name: 'Gully', mf: 2, tem: 0, los: 'none' as const, openGround: false, concealment: true as const },
+  /** Full ASL Marsh (ASLRB B16): 4 MF, +1 Hindrance, Concealment Terrain. */
+  marsh: { id: 'marsh', name: 'Marsh', mf: 4, tem: 0, los: 'hindrance' as const, openGround: false, concealment: true as const },
+  /** Full ASL Stream (ASLRB B20): Shallow Depression, 2 MF. */
+  stream: { id: 'stream', name: 'Stream', mf: 2, tem: 0, los: 'none' as const, openGround: true },
+};
+
 /**
  * Whether a scenario needs the Starter Kit #2 rules (Guns, crews, Light Mortars, hills): an SK2 card,
  * or any force with a Gun, crew or Light Mortar, or a board with hills, or with any counter the SK1 set
@@ -179,7 +193,7 @@ export function staticsFor(scenario: ScenarioDef, opts: { los?: 'pixel' | 'grid'
       ...(scenario.ssr.some((s) => s.module === PTO_TERRAIN_MODULE) ? { pto: { ...(scenario.ssr.find((s) => s.module === PTO_TERRAIN_MODULE)!.params as PtoMapOptions | undefined) } } : {}),
     }),
     counters: withSpecialAmmo(needsSk4(scenario) ? sk4Counters() : scenarioRuleset(scenario) === 'full-asl' ? fullAslCounters() : needsSk3(scenario) ? sk3Counters() : needsSk2(scenario) ? sk2Counters() : sk1Counters(), scenario),
-    terrain: SK4_TERRAIN,
+    terrain: CONTENT_TERRAIN,
     tables: SK1_TABLES,
     scenario,
   };

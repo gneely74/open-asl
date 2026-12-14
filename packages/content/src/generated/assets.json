@@ -1646,6 +1646,108 @@
       "width": 1800,
       "height": 645
     },
+    "2": {
+      "image": "boards/2.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "3": {
+      "image": "boards/3.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "4": {
+      "image": "boards/4.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "5": {
+      "image": "boards/5.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "6": {
+      "image": "boards/6.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "7": {
+      "image": "boards/7.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "8": {
+      "image": "boards/8.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "9": {
+      "image": "boards/9.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "10": {
+      "image": "boards/10.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "11": {
+      "image": "boards/11.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "12": {
+      "image": "boards/12.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "13": {
+      "image": "boards/13.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "14": {
+      "image": "boards/14.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "15": {
+      "image": "boards/15.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "16": {
+      "image": "boards/16.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "17": {
+      "image": "boards/17.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "18": {
+      "image": "boards/18.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "19": {
+      "image": "boards/19.webp",
+      "width": 1800,
+      "height": 645
+    },
     "20": {
       "image": "boards/20.webp",
       "width": 1800,
@@ -1657,8 +1759,216 @@
       "width": 1800,
       "height": 645
     },
+    "22": {
+      "image": "boards/22.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
     "23": {
       "image": "boards/23.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "24": {
+      "image": "boards/24.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "25": {
+      "image": "boards/25.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "26": {
+      "image": "boards/26.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "27": {
+      "image": "boards/27.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "28": {
+      "image": "boards/28.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "29": {
+      "image": "boards/29.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "30": {
+      "image": "boards/30.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "31": {
+      "image": "boards/31.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "32": {
+      "image": "boards/32.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "33": {
+      "image": "boards/33.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "34": {
+      "image": "boards/34.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "35": {
+      "image": "boards/35.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "36": {
+      "image": "boards/36.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "37": {
+      "image": "boards/37.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "38": {
+      "image": "boards/38.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "39": {
+      "image": "boards/39.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "40": {
+      "image": "boards/40.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "41": {
+      "image": "boards/41.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "42": {
+      "image": "boards/42.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "43": {
+      "image": "boards/43.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "44": {
+      "image": "boards/44.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "45": {
+      "image": "boards/45.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "46": {
+      "image": "boards/46.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "47": {
+      "image": "boards/47.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "48": {
+      "image": "boards/48.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "49": {
+      "image": "boards/49.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "50": {
+      "image": "boards/50.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "51": {
+      "image": "boards/51.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "52": {
+      "image": "boards/52.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "53": {
+      "image": "boards/53.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "54": {
+      "image": "boards/54.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "63": {
+      "image": "boards/63.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "66": {
+      "image": "boards/66.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "72": {
+      "image": "boards/72.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "75": {
+      "image": "boards/75.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "86": {
+      "image": "boards/86.webp",
       "width": 1800,
       "height": 645,
       "hasHills": true
@@ -1718,6 +2028,92 @@
       "width": 1800,
       "height": 645,
       "hasHills": true
+    },
+    "a": {
+      "image": "boards/a.webp",
+      "width": 2363,
+      "height": 971
+    },
+    "b": {
+      "image": "boards/b.webp",
+      "width": 2363,
+      "height": 971
+    },
+    "c": {
+      "image": "boards/c.webp",
+      "width": 2363,
+      "height": 971
+    },
+    "d": {
+      "image": "boards/d.webp",
+      "width": 2363,
+      "height": 971,
+      "hasHills": true
+    },
+    "e": {
+      "image": "boards/e.webp",
+      "width": 2363,
+      "height": 971,
+      "hasHills": true
+    },
+    "f": {
+      "image": "boards/f.webp",
+      "width": 2363,
+      "height": 971,
+      "hasHills": true
+    },
+    "g": {
+      "image": "boards/g.webp",
+      "width": 2363,
+      "height": 971,
+      "hasHills": true
+    },
+    "h": {
+      "image": "boards/h.webp",
+      "width": 2363,
+      "height": 971
+    },
+    "i": {
+      "image": "boards/i.webp",
+      "width": 2363,
+      "height": 971
+    },
+    "j": {
+      "image": "boards/j.webp",
+      "width": 2363,
+      "height": 971
+    },
+    "k": {
+      "image": "boards/k.webp",
+      "width": 2363,
+      "height": 971
+    },
+    "l": {
+      "image": "boards/l.webp",
+      "width": 2363,
+      "height": 971,
+      "hasHills": true
+    },
+    "p": {
+      "image": "boards/p.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "q": {
+      "image": "boards/q.webp",
+      "width": 1800,
+      "height": 645,
+      "hasHills": true
+    },
+    "r": {
+      "image": "boards/r.webp",
+      "width": 1800,
+      "height": 645
+    },
+    "s": {
+      "image": "boards/s.webp",
+      "width": 1800,
+      "height": 645
     }
   }
 }
