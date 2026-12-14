@@ -3,7 +3,7 @@ import { get, onDisconnect, onValue, ref, remove, serverTimestamp, set } from 'f
 import { useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { realtime } from '../firebase';
-import { HEARTBEAT_MS, IDLE_MS, PURGE_MS, areaOf, type PresenceConnection } from './presenceRules';
+import { ACTIVITY_CHANNEL, ACTIVITY_SHOUT_MS, HEARTBEAT_MS, IDLE_MS, PURGE_MS, areaOf, type PresenceConnection } from './presenceRules';
 
 const INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
 const TICK_MS = 15_000;
@@ -69,8 +69,21 @@ function Presence({ uid }: { uid: string }) {
       }
     }).catch((e: unknown) => console.warn('presence: could not clear old connections', e));
 
+    // A tab open on a match (or any page outside the Lobby) keeps this browser's Lobby tabs from timing out
+    // (`LobbyIdleGuard`), input or none: waiting a long while for the opponent's move is still playing.
+    const shout = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(ACTIVITY_CHANNEL);
+    let lastShout = 0;
+    const announce = () => {
+      const now = Date.now();
+      if (shout && areaNow.current !== 'lobby' && now - lastShout >= ACTIVITY_SHOUT_MS) {
+        lastShout = now;
+        shout.postMessage('active');
+      }
+    };
+    announce();
     const onInput = () => {
       lastInput = Date.now();
+      announce();
       if (!active) {
         active = true;
         lastBeat = lastInput;
@@ -79,6 +92,7 @@ function Presence({ uid }: { uid: string }) {
     };
     const onVisibility = () => { if (document.visibilityState === 'visible') onInput(); };
     const tick = () => {
+      announce();
       const now = Date.now();
       if (active && now - lastInput >= IDLE_MS) {
         active = false;
@@ -98,6 +112,7 @@ function Presence({ uid }: { uid: string }) {
       window.clearInterval(timer);
       for (const type of INPUT_EVENTS) window.removeEventListener(type, onInput);
       document.removeEventListener('visibilitychange', onVisibility);
+      shout?.close();
       void disconnect.cancel().catch(() => {});
       void remove(connection).catch(() => {});
     };

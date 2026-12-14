@@ -183,6 +183,38 @@ describe('Acquired Target counters (SK4 6.10, 6.11)', () => {
     expect(t.state.pieces['g88']!.tags['acqHex']).toBeUndefined();
   });
 
+  it('a squad holding two light mortars: each keeps its own acquisition, and both are lost when the squad fires its inherent FP, breaks or moves (SK4 6.10, 6.11; SK1 4.0)', () => {
+    const mk = () =>
+      makeEngine({
+        scenario: GE_VS_BR,
+        extra,
+        dice: [3, 3, 3, 3, 3, 3, 3, 3],
+        startPhase: 'PFPh',
+        pieces: [
+          { id: 'q1', def: 'ge.467', side: 'ge', hex: 'yK5' },
+          { id: 'm1', def: 'ge.MTR', side: 'ge', heldBy: 'q1', tags: { acq: 'ATT', acqHex: 'yN5', acqUnits: '', acqLevel: 1 } },
+          { id: 'm2', def: 'ge.MTR', side: 'ge', heldBy: 'q1', tags: { acq: 'ATT', acqHex: 'yN4', acqUnits: '', acqLevel: 1 } },
+          { id: 'b1', def: 'br.457', side: 'br', hex: 'yN5' },
+          { id: 'b2', def: 'br.457', side: 'br', hex: 'yN4' },
+          { id: 'b3', def: 'br.457', side: 'br', hex: 'yL5' },
+        ],
+      });
+    const both = (s: GameState) => [s.pieces['m1']!.tags['acqHex'], s.pieces['m2']!.tags['acqHex']];
+    // One Mortar firing at its own acquired hex leaves the other's acquisition alone: two weapons, two counters.
+    const a = mk();
+    let t = act(a.engine, a.state, { type: 'fire.ordnance', shot: { weapon: 'm2', target: 'yN4', targetType: 'ATT' } });
+    expect(both(t.state)).toEqual(['yN5', 'yN4']);
+    // The squad's own FP: both Mortars lose theirs.
+    t = act(a.engine, t.state, { type: 'fire', decl: { units: ['q1'], sw: [], target: 'yL5' } });
+    expect(both(t.state)).toEqual([undefined, undefined]);
+    const b = mk();
+    t = act(b.engine, b.state, { type: 'test.tag', id: 'q1', tags: { broken: true } });
+    expect(both(t.state)).toEqual([undefined, undefined]);
+    const c = mk();
+    t = act(c.engine, c.state, { type: 'test.teleport', id: 'q1', hex: 'yK4' });
+    expect(both(t.state)).toEqual([undefined, undefined]);
+  });
+
   it('tells a side\'s Guns apart by letter, in id order, each side from A', () => {
     const { engine, state } = makeEngine({
       scenario: GE_VS_BR,

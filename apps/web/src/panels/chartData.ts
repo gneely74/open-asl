@@ -101,6 +101,8 @@ export const SPECIAL_DR: Bullet[] = [
   { lead: 'Set DC', text: 'full ASL: Set with all MF as Hazardous Movement and a dr ≤ US# (leader drm); detonated from a subsequent Player Turn by its unit 2–6 hexes away in LOS on a NTC: 36+ column (16 vs concealed) at -3, no TEM; DR + 1 per enemy unit there ≥ X# malfunctions; a Final KIA rubbles the building Location; 12 Residual FP in DFF. Removed by Clearance; never Recovered.', ref: 'ASLRB A23.7–A23.72, B24.75' },
   { lead: 'DC Position', text: 'full ASL vs an AFV: ≤ 5 its Aerial AF, 6–8 its AF (TK 16, +1 rear), 9–11 a new DR vs its Vulnerable crew, ≥ 12 Area Fire vs the other unarmored units. DRM +2 Thrown, +2 Non-Stopped/Motion/concealed, +1 hull front, +1 CE, +1 CX, +1 Thrown in the AFPh, -1 hull rear, -2 Immobile, -2 OT, -1/-2 from higher (Case B).', ref: 'ASLRB A23.5, C7.346' },
   { lead: 'FT', text: 'full ASL: no Long Range attack through an obstructed LOS; none at a target more than two levels higher or lower, half FP at exactly two; one FT or DC per unit per Player Turn.', ref: 'ASLRB A22.3, A22.32' },
+  { lead: 'WP NMC', text: 'full ASL: every unit in the WP Location, friend or foe, takes a NMC (not a non-CE Closed-Topped AFV; ordnance WP fired as First Fire at a moving stack: the moving units only), leadership and CE as for any MC, its TEM subtracted; a WP grenade\'s NMC with a coloured 6, or ordnance WP on a Critical Hit or Air Burst, adds the TEM instead. A unit it breaks takes DM; "?" is lost in a Good Order enemy LOS.', ref: 'ASLRB A24.31, A10.62, A12.14' },
+  { lead: 'WP Fire', text: 'full ASL, EC Dry or Very Dry: at the end of his MPh the placer makes a Flame DR for each of his WP Locations in Burnable Terrain: no EC DRM, -1 unless EC are Very Dry, -2 in a building.', ref: 'ASLRB A24.32' },
   { lead: 'Repair', text: 'dr ≤ repair #; dr 6 destroys it.', ref: 'SK1 3.1' },
   { lead: 'Inexperienced', text: 'or captured: SW B#/X# lowered (−1 / −2), captured ROF −1.', ref: 'SK1 5.4–5.5' },
 ];
@@ -227,6 +229,9 @@ export const MOVEMENT: Bullet[] = [
   { lead: 'Road', text: '+1 MF if every hexside crossed this phase is a road.', ref: 'SK1 1.1.1' },
   { lead: 'Assault Move', text: 'one hex only, not all MF: no FFNAM.', ref: 'SK1 3.3' },
   { lead: 'Smoke', text: '+1 MF to enter. Grenades: 1 MF own hex, 2 adjacent; dr ≤ exponent.', ref: 'SK1 3.3' },
+  { lead: 'Grenades', text: 'full ASL: into a Location: 1 MF its own, 2 MF any other; up a stairwell or one Crest Line only on a subsequent dr 1–3 (else its own Location); never two levels up, never from an upper level into another hex; not into the three upwind hexes in a Mild Breeze; in Heavy Winds only inside a building.', ref: 'ASLRB A24.1, A24.6' },
+  { lead: 'WP grenades', text: 'full ASL: U.S. squads, British from 1944; announced before the dr, exponent one less (0: none); a ½" +1 WP counter four levels high; one SMOKE attempt of either kind per unit per MPh.', ref: 'ASLRB A24.3, A25.34, A25.46' },
+  { lead: 'Drift', text: 'full ASL, Mild Breeze: each original ⅝" SMOKE counter or Blaze drifts as many gray counters downwind as its DRM (gray WP +1 for WP), at the first RPh and each AFPh; gone with its source or a wind change, the furthest off as its source disperses.', ref: 'ASLRB A24.61' },
   { lead: 'Stacking', text: '3 squads (or equivalent) plus 4 SMC per side per hex.', ref: 'SK1 3.3' },
   { lead: 'Advance', text: 'one hex in the APh, into enemy hexes too; becomes CX if it takes all MF.', ref: 'SK1 3.7' },
 ];

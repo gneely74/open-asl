@@ -2,7 +2,7 @@ import type { Action, Ctx, HexId, Piece, PieceId, QueryEnv, RuleModule, SideId }
 import { locOf } from '../common/location';
 import { byId, defOf, hexOf, isVehicleDef, otherSide, personnelAt, statics, swHeldBy, unitsAt, vehiclesAt } from '../common/pieces';
 import { CCP, ccStateOf, ccUnits, promotionBase, type CcAttack, type ResolveCcAttackFn } from '../sk1/closeCombat';
-import { fpfCheck } from '../sk1/fire';
+import { fpfCheck, fpfLeaderLends } from '../sk1/fire';
 import { FIRST_FIRE, finishDefensiveFire, moveState, shotsLeft } from '../sk1/movement';
 import { P as MP, type CasualtyFn, type RandomSelectFn } from '../sk1/morale';
 import { RP, type FieldPromotionFn } from '../sk1/rally';
@@ -198,6 +198,19 @@ export function reactionFireIllegal(env: QueryEnv, unit: PieceId, side: SideId):
   return null;
 }
 
+/**
+ * Why `unit` and `partner` may not make one combined CC Reaction Fire attack, or null. Reaction Fire uses "the normal CC
+ * vs AFV rule" (SK4 3.3.4), under which a SMC may combine with one other unit: +1 CCV and its leadership DRM (SK4 3.8;
+ * ASLRB D7.21, A11.5, A11.51). Each must be able to Reaction Fire on its own.
+ */
+export function reactionPairIllegal(env: QueryEnv, unit: PieceId, partner: PieceId, side: SideId): string | null {
+  if (unit === partner) return 'A unit cannot combine with itself';
+  const why = reactionFireIllegal(env, unit, side) ?? reactionFireIllegal(env, partner, side);
+  if (why) return why;
+  if (!mmc(env, pieceOf(env, unit)) || !smc(env, pieceOf(env, partner))) return 'Two units may attack a vehicle together only as an MMC with a SMC (SK4 3.8)';
+  return null;
+}
+
 export const vehicleCcModule: RuleModule = {
   id: 'sk3.cc',
   ref: 'SK4 3.3.4, 3.8, 3.2.2.1',
@@ -328,38 +341,53 @@ export const vehicleCcModule: RuleModule = {
     });
 
     // ---------------------------------------------------------------- CC Reaction Fire (SK4 3.3.4)
-    r.action<Action & { type: 'reactionFire'; unit: PieceId }>({
+    r.action<Action & { type: 'reactionFire'; unit: PieceId; with?: PieceId }>({
       type: 'reactionFire',
       decisionKinds: [FIRST_FIRE],
       legal(env) {
         const ms = moveState(env);
         if (!ms?.vehicle || !ms.hex) return [];
         const side = otherSide(env.state, env.state.attacker);
-        return personnelAt(env, ms.hex, side)
+        const able = personnelAt(env, ms.hex, side)
           .filter((p) => !reactionFireIllegal(env, p.id, side))
-          .sort(byId)
-          .map((p) => ({ type: 'reactionFire' as const, unit: p.id }));
+          .sort(byId);
+        // Alone, and each MMC with each SMC (SK4 3.8: at most two units, one of them a SMC).
+        const pairs = able.flatMap((m) => (mmc(env, m) ? able.filter((l) => smc(env, l)).map((l) => ({ type: 'reactionFire' as const, unit: m.id, with: l.id })) : []));
+        return [...able.map((p) => ({ type: 'reactionFire' as const, unit: p.id })), ...pairs];
       },
-      validate: (env, a) => reactionFireIllegal(env, a.unit, a.side),
+      validate: (env, a) => (a.with !== undefined ? reactionPairIllegal(env, a.unit, a.with, a.side) : reactionFireIllegal(env, a.unit, a.side)),
       resolve(ctx, a) {
         const ms = moveState(ctx)!;
         const vehicleId = ms.units[0]!;
-        const p = pieceOf(ctx, a.unit);
-        // An MMC first passes its PAATC (once per AFV per Player Turn); a failure pins it and ends the attempt.
-        if (mmc(ctx, p) && !paatc(ctx, a.unit, vehicleId, 'reactionFire')) {
+        const ids = a.with !== undefined ? [a.unit, a.with] : [a.unit];
+        // An MMC first passes its PAATC (once per AFV per Player Turn); a failure pins it and ends the attempt, its SMC
+        // partner's included (ASLRB D7.21: it "can neither make that CC Reaction Fire attack").
+        if (mmc(ctx, pieceOf(ctx, a.unit)) && !paatc(ctx, a.unit, vehicleId, 'reactionFire')) {
           finishDefensiveFire(ctx, []);
           return;
         }
-        const marker = fireMarker(p);
-        const mode = marker === 'final' ? 'fpf' : marker === 'first' ? 'subsequentFirst' : 'first';
-        const alreadyFired = !!marker || !!p.tags[T.firedSw] || swHeldBy(ctx.state, a.unit).some((w) => fireMarker(w));
-        const { dr } = resolveVsVehicle(ctx, a.side, [a.unit], vehicleId, { reaction: true, alreadyFired });
-        if (ctx.state.pieces[a.unit]?.loc.kind === 'hex') {
-          setTags(ctx, a.unit, { [T.fire]: mode === 'first' ? 'first' : 'final' });
-          // Final Protective Fire: the original DR is a NMC on the firer (SK1 3.3.3).
-          if (mode === 'fpf') fpfCheck(ctx, a.unit, dr);
+        // Each unit is judged by its own fire marker (SK1 3.3.1): unmarked First Fire, First Fire SFF, Final Fire FPF.
+        const markers = new Map(ids.map((id) => [id, fireMarker(pieceOf(ctx, id))]));
+        const fired = (id: PieceId) => !!markers.get(id) || !!pieceOf(ctx, id).tags[T.firedSw] || swHeldBy(ctx.state, id).some((w) => fireMarker(w));
+        const { dr } = resolveVsVehicle(ctx, a.side, ids, vehicleId, { reaction: true, alreadyFired: ids.some(fired) });
+        for (const id of ids) if (ctx.state.pieces[id]?.loc.kind === 'hex') setTags(ctx, id, { [T.fire]: markers.get(id) ? 'final' : 'first' });
+        // Final Protective Fire: the original DR is a NMC on the units using FPF, including any directing leader (SK1 3.3.1).
+        // A combining SMC lends his leadership to the attack, so he checks too, first; his DRM applies to the MMC's NMC
+        // only if he passes it unharmed, never to his own (ASLRB A8.31 EX).
+        const fpfUsers = ids.filter((id) => markers.get(id) === 'final');
+        if (fpfUsers.length) {
+          const leader = a.with;
+          let drm = 0;
+          if (leader !== undefined) {
+            const before = ctx.state.pieces[leader];
+            if (before && before.loc.kind === 'hex') {
+              const outcome = fpfCheck(ctx, leader, dr);
+              if (fpfLeaderLends(ctx, leader, before, outcome)) drm = smc(ctx, pieceOf(ctx, leader))?.leadership ?? 0;
+            }
+          }
+          if (fpfUsers.includes(a.unit) && ctx.state.pieces[a.unit]?.loc.kind === 'hex') fpfCheck(ctx, a.unit, dr, drm);
         }
-        finishDefensiveFire(ctx, [a.unit]);
+        finishDefensiveFire(ctx, ids);
       },
     });
 
@@ -402,6 +430,23 @@ export const vehicleCcModule: RuleModule = {
           if (confiningEnemies(env, loc, enemy).length) return `${id}: an enemy unit is in its hex, it may only fire at that hex`;
         }
         return null;
+      },
+    });
+    // The same for ordnance: a Gun, Light Mortar or LATW fired by a unit sharing its Location with an enemy unit (an AFV
+    // that drove in, say) attacks only that Location (SK4 3.2.2.1 "A unit may not fire outside its hex when an enemy unit
+    // is in its hex"; ASLRB A7.212). A vehicle's MA is judged by `ordnance.maIllegal`.
+    r.contribute({
+      id: 'sk3.ordnance.own-hex-only',
+      query: 'ordnance.illegal',
+      ref: 'SK4 3.2.2.1; ASLRB A7.212',
+      apply(v, { shot, side }, env) {
+        if (v) return v;
+        const g = env.state.pieces[shot.weapon];
+        const firer = g?.loc.kind === 'held' ? env.state.pieces[g.loc.by] : g;
+        const loc = firer && locOf(env.state, firer);
+        const enemy = otherSide(env.state, side);
+        if (!loc || !enemy || loc === shot.target) return null;
+        return confiningEnemies(env, loc, enemy).length ? 'An enemy unit is in its hex: it may only fire at that hex' : null;
       },
     });
 

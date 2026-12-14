@@ -214,6 +214,9 @@ export function shotOptions(env: QueryEnv, gunId: PieceId, mode: FireMode): Shot
     }
     return out;
   }
+  // Who takes the WP NMC: the units hit (SK4); in full ASL every unit in the Location, friendly ones too, but a non-CE CT AFV
+  // (ASLRB A24.31 "All units (including friendly ones) except a non-CE, CT AFV in a Location with a WP counter").
+  const wpWho = statics(env).scenario.ruleset === 'full-asl' ? 'every unit in the Location, friendly ones too, takes a NMC (not a buttoned-up CT AFV)' : 'units hit take a NMC';
   for (const type of ['ITT', 'ATT'] as const) {
     // An ATR fires as ordnance at vehicles only; at Infantry it is a 1 FP SW on the IFT (SK4 4.4.4).
     if (d.type === 'ATR') continue;
@@ -231,7 +234,7 @@ export function shotOptions(env: QueryEnv, gunId: PieceId, mode: FireMode): Shot
       const dep = st.depletion !== undefined ? ` (depl. ${st.depletion})` : '';
       const col = smoke ? null : ammoColumn(env, d, ammo, type, false);
       const effect = smoke
-        ? `places ${ammo === 'WP' ? 'WP (+2, Dispersed +1); units hit take a NMC' : 'Smoke (+3 in the PFPh, Dispersed +2 in the DFPh)'}`
+        ? `places ${ammo === 'WP' ? `WP (+2, Dispersed +1); ${wpWho}` : 'Smoke (+3 in the PFPh, Dispersed +2 in the DFPh)'}`
         : `a hit attacks on the ${col ?? '—'} column${type === 'ATT' && d.type !== 'MTR' ? '; no ROF' : ''}`;
       const depNote = st.depletion !== undefined ? `; Depletion Number ${st.depletion}: the Gun has it on an original TH DR below ${st.depletion}, this shot only on ${st.depletion}, never above (and then has not fired)` : '';
       out.push({

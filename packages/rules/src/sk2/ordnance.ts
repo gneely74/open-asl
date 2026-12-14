@@ -64,7 +64,7 @@ import { isWoodsRoad, smoke58Counters, smoke58Markers, splitHindrance, targetHex
 import { AMMO_NAME, AMMO_OUT, ammoColumn, ammoKinds, ammoOut, ammoStatus, defaultAmmo, isSmokeAmmo, leavesResidual, specialAmmoOf } from './ammo';
 import { caChangeDrm, inCoveredArc, mountLabel, nearestSpine, spineChange } from './arc';
 import { emplacementThDrm, revealGun } from './guns';
-import { T2, caTurnedIllegal, coveredArc, isHidden, isMgOrdnance, ACQ_CLEAR, acqCandidates, acquisitionOf, ordnanceHeldBy, ordnanceOf, shotWeaponOf } from './status';
+import { T2, caTurnedIllegal, coveredArc, isHidden, isMgOrdnance, ACQ_CLEAR, acqCandidates, acquisitionOf, allOrdnanceHeldBy, ordnanceOf, shotWeaponOf } from './status';
 import { drNeeded, noteOriginalDr } from '../common/dice';
 
 /*
@@ -188,6 +188,12 @@ declare module '@asl/engine' {
     'ordnance.heatTarget': { ctx: { target: LocId; side: SideId }; value: boolean };
     /** Why an ordnance shot is illegal, or null. */
     'ordnance.illegal': { ctx: { shot: OrdnanceShot; mode: FireMode; side: SideId; moving?: PieceId[] }; value: string | null };
+    /**
+     * Whether the ⅝" counter a Smoke or WP hit places is placed inside a building (full ASL, ASLRB A24.6 EXC: from the same
+     * Location or an ADJACENT Location of the same building across a hexside of that building), so the weather leaves it.
+     * Never in the Starter Kit.
+     */
+    'ordnance.smokeInside': { ctx: { sc: ShotCtx }; value: boolean };
     /** To Hit DRM of a shot (chart cases 1–25 as they apply). */
     'ordnance.thDrm': { ctx: ShotCtx; value: number };
     /**
@@ -276,7 +282,13 @@ export const OP = {
    * The Starter Kit returns it unchanged; full ASL settles a concealed AFV's secret Hindrance there (ASLRB D9.4).
    */
   secretDecided: 'sk2.ordnance.secretDecided',
+  /**
+   * (ctx, sc, hit, targets) => void: the NMC of a WP hit, after its ⅝" counter is placed. The Starter Kit's: the units hit,
+   * one DRM from the target hex's TEM (SK4 6.2). Full ASL replaces it (every unit in the WP Location, ASLRB A24.31).
+   */
+  wpEffect: 'sk2.ordnance.wpEffect',
 } as const;
+export type WpEffectFn = (ctx: Ctx, sc: ShotCtx, hit: HitInfo, targets: PieceId[]) => void;
 export type OrdnanceSecretDecidedFn = (ctx: Ctx, sc: ShotCtx, full: QueryResult<number>, outcome: (drm: number) => string) => QueryResult<number>;
 export type OrdnancePauseFn = (ctx: Ctx, action: Action, decision: Decision) => boolean;
 export type OrdnanceResumeFn = (ctx: Ctx, action: Action, decision: Decision) => void;
@@ -821,8 +833,9 @@ function placeOrdnanceResidual(ctx: Ctx, target: HexId, column: number, outsideP
 function placeOrdnanceSmoke(ctx: Ctx, sc: ShotCtx, hex: HexId, ammo: AmmoKind, side: SideId) {
   const kind = ammo === 'WP' ? 'wp' : 'smoke';
   const dispersed = ctx.query('ordnance.smokeDispersed', sc, false);
+  const inside = ctx.query('ordnance.smokeInside', { sc }, false);
   const m = ctx.state.hexMarkers[hex];
-  for (const e of smoke58Markers(hex, m, [...smoke58Counters(m), { kind, dispersed, side }])) ctx.emit('hex.marker', e);
+  for (const e of smoke58Markers(hex, m, [...smoke58Counters(m), { kind, dispersed, side, ...(inside ? { inside: true as const } : {}) }])) ctx.emit('hex.marker', e);
   ctx.emit('sk2.smoke.placed', { hex, kind, dispersed, side });
 }
 
@@ -830,7 +843,7 @@ function placeOrdnanceSmoke(ctx: Ctx, sc: ShotCtx, hex: HexId, ammo: AmmoKind, s
  * Units hit by WP take a NMC with the TEM subtracted from the DR; a Mortar's Air Burst in woods adds
  * +1 instead; a WP Critical Hit adds the positive TEM (SK4 6.2).
  */
-function wpEffect(ctx: Ctx, sc: ShotCtx, targets: PieceId[], ch: boolean) {
+function wpEffect(ctx: Ctx, sc: ShotCtx, { ch }: HitInfo, targets: PieceId[]) {
   const units = targets.filter((u) => ctx.state.pieces[u]?.loc.kind === 'hex');
   if (units.length === 0) return;
   const tem = ctx.query('hex.tem', { hex: sc.target }, 0);
@@ -858,9 +871,11 @@ function fireOrdnance(ctx: Ctx, shot: OrdnanceShot, mode: FireMode, opts: { movi
     // still outside the CA, so there is no shot.
     if (coveredArc(pieceOf(ctx, g.id)) !== shot.ca) return nothing;
   }
-  // A hidden Gun's shot gives it away (SK4 6.4): before the To Hit DR, unless the ruleset keeps it hidden or waits for the
-  // Depletion Number (full ASL, A12.34 EXC, C8.9).
-  const hipShot = isHidden(g) ? ctx.query('ordnance.hipShot', { gun: g.id, special: shot.targetType !== 'IFE' && !!specialAmmoOf(sc.def, sc.ammo) }, 'reveal') : null;
+  // A hidden Gun's shot gives it away (SK4 6.4 "A Gun that fires ... loses HIP"): before the To Hit DR, unless the ruleset
+  // keeps it hidden (full ASL, A12.34 EXC). A Special Ammo attempt waits for the Depletion Number: above it "the Weapon never
+  // had that Special Ammo and has not fired" (SK4 6.2; ASLRB C8.9), so it keeps HIP.
+  const special = shot.targetType !== 'IFE' && !!specialAmmoOf(sc.def, sc.ammo);
+  const hipShot = isHidden(g) ? ctx.query('ordnance.hipShot', { gun: g.id, special }, special ? 'afterAmmo' : 'reveal') : null;
   if (hipShot === 'reveal') revealGun(ctx, g.id, 'fire');
 
   // IFE: on the IFT like a MG, through the ordinary fire procedure.
@@ -1102,7 +1117,7 @@ function resolveHitBase(ctx: Ctx, sc: ShotCtx, h: HitInfo, targets: PieceId[], r
   if (!hit || shot.targetType === 'VTT') return [];
   if (isSmokeAmmo(ammo)) {
     placeOrdnanceSmoke(ctx, sc, hexOfLoc(shot.target), ammo, side);
-    if (ammo === 'WP') wpEffect(ctx, sc, targets, ch);
+    if (ammo === 'WP') ctx.proc<WpEffectFn>(OP.wpEffect)(ctx, sc, h, targets);
     return [];
   }
   // Air Bursts (SK4 1.1.1): Mortar fire into woods (PTO: jungle, 8.2.1) takes -1 instead of the TEM.
@@ -1330,6 +1345,7 @@ export const ordnanceModule: RuleModule = {
       else next?.(ctx, a, d);
     });
     r.procedure<ResolveHitFn>(OP.resolveHit, () => (ctx, sc, hit, targets, results) => resolveHitBase(ctx, sc, hit, targets, results));
+    r.procedure<WpEffectFn>(OP.wpEffect, () => wpEffect);
 
     // ---------------------------------------------------------------- legality
     r.contribute({
@@ -1620,8 +1636,9 @@ export const ordnanceModule: RuleModule = {
           const p = ctx.state.pieces[id];
           if (!p) continue;
           if (ordnanceOf(ctx, p) && p.tags[T2.acq] !== undefined) setTags(ctx, id, ACQ_CLEAR);
-          const held = ordnanceHeldBy(ctx, id);
-          if (held && held.tags[T2.acq] !== undefined && !ev.payload.attack.parts.includes(held.id)) setTags(ctx, held.id, ACQ_CLEAR);
+          // Each weapon the firer holds that is not in the attack: its manning unit fired its inherent FP (SK4 6.10).
+          for (const held of allOrdnanceHeldBy(ctx, id))
+            if (held.tags[T2.acq] !== undefined && !ev.payload.attack.parts.includes(held.id)) setTags(ctx, held.id, ACQ_CLEAR);
         }
       },
     });
@@ -1631,8 +1648,7 @@ export const ordnanceModule: RuleModule = {
       event: 'piece.tagged',
       handler(ctx, ev) {
         if (ev.payload.tags[T.broken] !== true) return;
-        const held = ordnanceHeldBy(ctx, ev.payload.id);
-        if (held && held.tags[T2.acq] !== undefined) setTags(ctx, held.id, ACQ_CLEAR);
+        for (const held of allOrdnanceHeldBy(ctx, ev.payload.id)) if (held.tags[T2.acq] !== undefined) setTags(ctx, held.id, ACQ_CLEAR);
       },
     });
     r.on<{ id: PieceId; reason: string }>({
@@ -1663,8 +1679,7 @@ export const ordnanceModule: RuleModule = {
         if (ordnanceOf(ctx, p)) {
           if (p.tags[T2.acq] !== undefined) setTags(ctx, p.id, { ...ACQ_CLEAR, [T2.emplaced]: null });
         } else {
-          const held = ordnanceHeldBy(ctx, p.id);
-          if (held && held.tags[T2.acq] !== undefined) setTags(ctx, held.id, ACQ_CLEAR);
+          for (const held of allOrdnanceHeldBy(ctx, p.id)) if (held.tags[T2.acq] !== undefined) setTags(ctx, held.id, ACQ_CLEAR);
         }
         const to = ev.payload.loc.kind === 'hex' ? ev.payload.loc.hex! : null;
         for (const g of gunsWithAcquisition(ctx)) {

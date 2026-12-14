@@ -31,8 +31,14 @@ const KNOWN = 'asl.control.known';
 const NONE: ControlState = { hexes: {}, buildings: {} };
 type Known = Record<SideId, ControlState>;
 
-/** Whether a unit takes part in declared Control: one both sides see, not hidden, not beneath a "?" (A26.15). */
+/**
+ * Whether a unit takes part in declared Control: one both sides see, not hidden, not beneath a "?" (A26.15). None does
+ * while the sides set up: a unit is placed before its OB "?" or its non-OB "?" goes on (A12.12), so Control declared then
+ * would name the hex of every real concealed stack and none of a Dummy stack's. Declared Control is first taken once
+ * setup is over (`sk1.scenario.begin` below), from the units seen then.
+ */
 function declaredUnit(env: QueryEnv, p: Piece): boolean {
+  if (env.state.phase === 'setup') return false;
   if (p.tags[T2.hip] === true || p.tags[T4.concealed] === true) return false;
   const enemy = otherSide(env.state, p.side);
   return !enemy || isVisibleTo(env, p, enemy);
@@ -217,6 +223,11 @@ export const aslControlViewModule: RuleModule = {
         return { ...ev, payload: { state: p.state, known: viewer !== null && p.known[viewer] ? { [viewer]: p.known[viewer] } : {} } };
       },
       quietWhenUnchanged: () => true,
+    });
+    // Setup over, its "?" and hidden units in place: Control is declared for the units both sides see (A26.15, A12.12).
+    r.procedure<(c: Ctx) => void>('sk1.scenario.begin', (next) => (ctx) => {
+      next?.(ctx);
+      if (ctx.state.phase !== 'setup') updateDeclared(ctx);
     });
     r.procedure<ControlUpdatedFn>(CONTROL_UPDATED, (next) => (ctx) => {
       next?.(ctx);

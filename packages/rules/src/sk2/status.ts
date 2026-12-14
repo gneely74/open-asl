@@ -229,6 +229,8 @@ export const isMgOrdnance = (def: GunDef): boolean => def.type === 'MG' && !def.
 
 /** The ordnance weapon (Gun or Light Mortar) a unit possesses, if any. */
 export const ordnanceHeldBy = (env: QueryEnv, unit: PieceId): Piece | undefined => swHeldBy(env.state, unit).find((w) => ordnanceOf(env, w));
+/** Every Ordnance weapon a unit holds: a squad may possess two SW (SK1 4.0), two light mortars among them. */
+export const allOrdnanceHeldBy = (env: QueryEnv, unit: PieceId): Piece[] => swHeldBy(env.state, unit).filter((w) => ordnanceOf(env, w));
 
 /** Tag changes that take a Gun's acquisition away. */
 export const ACQ_CLEAR = { [T2.acq]: null, [T2.acqHex]: null, [T2.acqUnits]: null, [T2.acqLevel]: null } as const;

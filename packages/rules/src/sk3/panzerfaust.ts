@@ -9,6 +9,7 @@ import { FIRST_FIRE, finishDefensiveFire, firstFireLocations, firstFireTargets, 
 import { T, gun, isCx, isGoodOrder, isPinned, mmc, pieceOf, setTags, smc } from '../sk1/status';
 import { OP, enemyVehicleAt, swDirectorIllegal, type OrdnanceFireFn, type OrdnancePauseFn, type OrdnanceResumeFn, type OrdnanceShot } from '../sk2/ordnance';
 import { vehicle } from './status';
+import { confiningEnemies } from './vehicleCc';
 
 /*
  * Panzerfausts (SK4 4.4.2; ASLSK chart p.3). From October 1943, in a scenario with an enemy AFV (or by
@@ -215,6 +216,10 @@ export function pfIllegal(env: QueryEnv, side: SideId, pf: PfShot, mode: FireMod
   const range = map.distance(from, toHex);
   const max = pfMaxRange(env);
   if (range > max) return `A Panzerfaust reaches ${max} hex${max > 1 ? 'es' : ''} at this date`;
+  // With an enemy unit in its Location the firer attacks only that Location (SK4 3.2.2.1; ASLRB A7.212).
+  const at = locOf(env.state, p);
+  const enemySide = otherSide(env.state, side);
+  if (at && enemySide && at !== pf.target && confiningEnemies(env, at, enemySide).length) return 'An enemy unit is in its hex: it may only fire at that hex';
   if (moving && mode === 'first' && !moving.some((u) => locOf(env.state, pieceOf(env, u)) === pf.target)) return 'Defensive First Fire must target the moving stack';
   // A leader in the hex may modify the PF's To Hit DR like any ordnance SW's (ASL A7.531); never its PF check.
   if (pf.director !== undefined) {

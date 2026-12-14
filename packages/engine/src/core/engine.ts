@@ -384,7 +384,10 @@ export class Engine {
       void _seq;
       if (k < events.length - 1 && ev.type === 'dice.rolled') {
         const roll = ev.payload as BuiltinPayloads['dice.rolled'];
-        const shown = roll.secret && roll.secret !== viewer ? null : viewRoll(roll, hidden);
+        let shown = roll.secret && roll.secret !== viewer ? null : viewRoll(roll, hidden);
+        // A roll's own redactor (what its label tells of a piece shown as "?"), as `redactTransition` applies it.
+        const redactor = this.ruleset.redactors.find((r) => r.events?.includes('dice.rolled'));
+        if (shown && redactor?.redactEvent) shown = (redactor.redactEvent({ type: ev.type, payload: shown }, viewer, this.env(fulls[k + 1]!))?.payload as typeof shown | undefined) ?? null;
         if (shown && !mentionsAny(shown, hidden)) out.push({ ...rest, payload: shown, seq: ev.seq });
       } else if (k === events.length - 1) {
         const patch = diffStates(first, last);

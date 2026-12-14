@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { signOut } from '../auth/AuthProvider';
 import { Modal } from '../ui/Modal';
+import { ACTIVITY_CHANNEL } from './presenceRules';
 
 const IDLE_LIMIT_MS = 30 * 60_000;
 const WARNING_MS = 28 * 60_000;
 
-/** Releases idle Lobby seats while leaving active match pages entirely alone. */
+/**
+ * Releases idle Lobby seats while leaving active match pages entirely alone. Signing out ends the session in every tab of
+ * the browser, so another tab of the app open on a match keeps it armed (`Presence` says so on `ACTIVITY_CHANNEL`): a Lobby
+ * tab left open beside a match never signs the player out of it.
+ */
 export function LobbyIdleGuard() {
   const [warning, setWarning] = useState(false);
   const warningRef = useRef(false);
@@ -29,7 +34,7 @@ export function LobbyIdleGuard() {
   }, [clearTimers]);
 
   useEffect(() => {
-    const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('asl-lobby-activity');
+    const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(ACTIVITY_CHANNEL);
     const activity = () => {
       if (warningRef.current) return;
       arm();
@@ -50,7 +55,7 @@ export function LobbyIdleGuard() {
   const keep = () => {
     arm();
     if (typeof BroadcastChannel !== 'undefined') {
-      const channel = new BroadcastChannel('asl-lobby-activity');
+      const channel = new BroadcastChannel(ACTIVITY_CHANNEL);
       channel.postMessage('active');
       channel.close();
     }

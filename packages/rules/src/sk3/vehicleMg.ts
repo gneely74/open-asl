@@ -230,6 +230,9 @@ export function vehicleMgIllegal(env: QueryEnv, decl: FireDeclaration, mode: Fir
   if (!crewCanAct(v)) return v.tags[T3.shock] ? 'A Shocked crew cannot fire' : `A ${stunWord(v, 'Stunned')} crew cannot fire this Player Turn`;
   const recalled = mode === 'prep' ? recallPrepRefusal(env, v) : null;
   if (recalled) return recalled;
+  // "A Motion vehicle may not fire in the PFPh; it must wait until the Movement Phase" (SK4 3.2.5, 3.3.2): its MGs no more
+  // than its MA (`maIllegal`).
+  if (mode === 'prep' && inMotion(v)) return 'A vehicle in Motion may not Prep Fire: it must move first';
   // Turned without MP at the end of this phase (SK4 3.3.2): it fires no more in it.
   const turned = caTurnedIllegal(env, v);
   if (turned) return turned;

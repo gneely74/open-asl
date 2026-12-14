@@ -2134,7 +2134,20 @@ export function leaveResidual(
     // leaves the Residual FP alone (SK1 3.3.1, ASLRB A8.26).
     const outside = outsideDrm(drmRes, ctx.query('fire.residualOutside', { attack }, ['sk1.drm.hindrance', 'sk1.drm.cx', 'sk1.drm.leadership']));
     const bonus = ctx.query('fire.residualBonus', { target: attack.target, attack }, 0);
-    const columnFor = (keeping: PieceId[]) => iftColumn(ctx, attackFp(ctx, attack, [...dropped, ...keeping, ...atrs]), shift);
+    // "Half ... of the highest IFT FP column used for that attack" (SK4 3.3.5; ASLRB A8.2). Where every target was attacked
+    // only as Area Fire (concealed, SK4 8.3.2; a MG beyond 16 hexes, SK1 4.1), the halved column is the highest used: a
+    // 16 FP attack on a concealed squad resolves on the 8 column and leaves 4 Residual FP, not 8.
+    // Full ASL: the "?" counters among the targets are attacked as Area Fire with them (`fire.areaShown`; ASLRB A12.13).
+    const areaFound = ctx.query('fire.areaTargets', { attack }, [] as PieceId[]);
+    const area = new Set([...areaFound, ...ctx.query('fire.areaShown', { attack, targets: areaFound }, areaFound)]);
+    const long = new Set(mgLongTargets(ctx, attack));
+    const fullUsed = !attack.targets.length || attack.targets.some((u) => !area.has(u) && !long.has(u));
+    const columnFor = (keeping: PieceId[]) => {
+      const col = (a: FireAttackCtx) => iftColumn(ctx, attackFp(ctx, a, [...dropped, ...keeping, ...atrs]), shift);
+      if (fullUsed) return col(attack);
+      const used = [...(area.size ? [col({ ...attack, vsConcealed: true })] : []), ...(long.size ? [col({ ...attack, vsMgLong: true })] : [])].filter((c): c is number => c !== null);
+      return used.length ? Math.max(...used) : null;
+    };
     const left = (keeping: PieceId[]) => {
       const col = columnFor(keeping);
       return col === null ? 0 : residualFpLeft(ctx, col, outside, bonus);

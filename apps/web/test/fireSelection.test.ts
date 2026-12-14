@@ -256,9 +256,28 @@ describe('fire selection (what a click on an own stack picks up)', () => {
       decisions: [{ id: 'd1', kind: 'phase', owner: 'am', deadlineClass: 'turn' }],
     };
     expect(selection(engine, state, 'am', 'yP5').sort()).toEqual(['crew', 'ldr', 'mmg']);
-    // Alone in its hex, the tank is picked up with its MGs (its MA's IFE and MGs fire together, SK4 7.8).
+    // Alone in its hex, the tank's MGs are picked up. Its 75mm MA has no IFE (SK4 6.8): it is no firer on the IFT and fires
+    // only as ordnance, so the tank itself stays out (picked up, it read "<tank> is not possessed" at every target).
     const alone = { ...state, pieces: Object.fromEntries(Object.entries(state.pieces).filter(([id]) => !['crew', 'mmg', 'ldr'].includes(id))) };
-    expect(selection(engine, alone, 'am', 'yP5').sort()).toEqual(['tank', 'tank.bmg', 'tank.cmg']);
+    const picked = selection(engine, alone, 'am', 'yP5').sort();
+    expect(picked).toEqual(['tank.bmg', 'tank.cmg']);
+    const env = engine.env(alone);
+    // What may stop them is the MGs' own (an arc to turn to, SK4 7.8), never the tank's possession.
+    expect(env.query('fire.illegal', { decl: { units: [], sw: picked, target: 'yN5' }, mode: 'prep', side: 'am' }, null) ?? '').not.toMatch(/possessed/);
+    expect(env.query('fire.illegal', { decl: { units: [], sw: ['tank', ...picked], target: 'yN5' }, mode: 'prep', side: 'am' }, null)).toMatch(/tank is not possessed/);
+    // A vehicle whose MA has an IFE (the PSW 234/1's 20L, SK4 6.8) is picked up with its MG: IFE and MG fire together (SK4 7.8).
+    const psw = {
+      ...alone,
+      pieces: Object.fromEntries([
+        ...Object.entries(alone.pieces).filter(([id]) => !id.startsWith('tank')),
+        P('psw', 'ge.psw2341', 'am', { kind: 'hex', hex: 'yP5' }, { vca: 0, ca: 0 }),
+        P('psw.cmg', 'ge.psw2341.cmg', 'am', { kind: 'held', by: 'psw' }),
+      ]),
+    };
+    expect(selection(engine, psw, 'am', 'yP5').sort()).toEqual(['psw', 'psw.cmg']);
+    // Its MA malfunctioned: only the MG.
+    const malf = { ...psw, pieces: { ...psw.pieces, psw: { ...psw.pieces['psw']!, tags: { ...psw.pieces['psw']!.tags, malf: true } } } };
+    expect(selection(engine, malf, 'am', 'yP5')).toEqual(['psw.cmg']);
   });
 });
 

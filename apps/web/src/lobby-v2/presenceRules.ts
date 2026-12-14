@@ -17,6 +17,14 @@ export const PURGE_MS = 15 * 60_000;
 /** How often the reader re-applies the staleness cut without a new snapshot. */
 export const RECHECK_MS = 30_000;
 
+/**
+ * The browser's tabs of the app tell each other the member is at the keyboard, so an idle Lobby tab does not sign out
+ * someone playing in another tab: signing out ends the session in every tab, a match under way included.
+ */
+export const ACTIVITY_CHANNEL = 'asl-lobby-activity';
+/** A tab outside the Lobby says so at most this often. */
+export const ACTIVITY_SHOUT_MS = 30_000;
+
 /** Where a member's tab is: the lobby pages, a match, or a page outside the app (a profile, a report). */
 export type PresenceArea = 'lobby' | 'match' | 'away';
 

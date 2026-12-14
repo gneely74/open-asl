@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Action, Engine, GameState, RuleModule } from '@asl/engine';
 import { acrossSide, aslCoreModules, beltHexes, beltsIllegal, clearanceTasks, fortCounters, fortificationView, moveState, piecesModule, redactState, sideToward, statics, trailBreaksAt, turnModule, type FortPlacement, type HexTerrainSpec } from '../../src';
 import { planRout } from '../../src/sk1/rout';
-import { AERIAL_AF, aerialAf, lastMineAttacks, mineExitExempt, tbVehicleIllegal } from '../../src/asl/mines';
+import { AERIAL_AF, aerialAf, lastMineAttacks, mineExitExempt, removeMinesIllegal, tbVehicleIllegal } from '../../src/asl/mines';
 import { boobyTrapsModule } from '../../src/asl/boobyTraps';
 import { P as MP, type CheckUnitFn } from '../../src/sk1/morale';
 import { fortifiedModule } from '../../src/sk1/fortified';
@@ -726,6 +726,15 @@ describe('Vehicles (B28.42, B28.43, B28.5–B28.52, B28.61)', () => {
     const { s: next } = playTo(engine, s, (x) => x.attacker === 'ge' && x.turn === 2 && x.phase === 'MPh' && engine.currentDecision(x)?.kind === 'phase');
     expect(next.pieces['pz']!.tags['immob']).toBe(true);
     expect(legal(engine, next, 'vmove.start').filter((a) => a['vehicle'] === 'pz')).toEqual([]);
+  });
+
+  it('a stack moving above the ground level of a hex without A-T mines is told there are none there, so no removal is offered; at ground level with mines, above it refused (B28.53)', () => {
+    const { engine, state } = game([ru('r', 'uM5'), ...far], { first: 'ru' });
+    let s = place(engine, state, 'ge', [{ kind: 'mines', hex: 'uM4', hidden: false, mines: { at: 2 } }]);
+    s = act(engine, s, { type: 'move.start', units: ['r'] }).state;
+    const up = (x: GameState, hex: string): GameState => ({ ...x, ext: { ...x.ext, 'sk1.move': { ...(x.ext['sk1.move'] as object), hex, level: 1 } } });
+    expect(removeMinesIllegal(engine.env(up(s, 'uM5')))).toBe('No A-T mines in full view in uM5 (ASLRB B28.53)');
+    expect(removeMinesIllegal(engine.env(up(s, 'uM4')))).toMatch(/ground level.*B28\.53/);
   });
 
   it('Infantry spending one more MF removes open A-T mines at the end of the MPh; pinned during that MF it does not; pinned afterwards it still does (B28.53)', () => {

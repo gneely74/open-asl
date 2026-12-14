@@ -807,10 +807,12 @@ const removerIllegal = (env: QueryEnv, u: PieceId): string | null => {
 export function removeMinesIllegal(env: QueryEnv, units?: PieceId[]): string | null {
   if (env.state.phase !== 'MPh') return 'Open A-T mines are removed in the MPh (ASLRB B28.53)';
   const ms = moveState(env);
-  if (!ms || !ms.hex || ms.off || ms.level || ms.sub) return 'No stack is moving on the map';
+  if (!ms || !ms.hex || ms.off) return 'No stack is moving on the map';
   if (ms.vehicle) return 'Only Infantry remove A-T mines (ASLRB B28.53)';
   if (ms.halted) return 'The stack has ended its movement';
   if (!openAtMines(minefieldAt(env, ms.hex))) return `No A-T mines in full view in ${ms.hex} (ASLRB B28.53)`;
+  // Asked after the mines: a hex without them says so at every level, so the wheel offers nothing there.
+  if (ms.level || ms.sub) return 'Only a stack at the ground level of the hex removes its A-T mines (ASLRB B28.53)';
   const who = units ?? ms.units;
   if (!who.length) return 'Name the units spending the MF';
   for (const u of who) {

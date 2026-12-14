@@ -209,6 +209,87 @@ describe('CC Reaction Fire and same-hex fire (SK4 3.3.4, 3.2.2.1)', () => {
     expect(r2.state.pieces['sq']!.tags['fire']).toBe('final');
   });
 
+  describe('a SMC combining with the MMC (SK4 3.3.4 "use the normal CC vs AFV rule", 3.8; ASLRB D7.21, A11.5, A11.51)', () => {
+    // A German 4-6-7 and a 9-1 in yM7; the T-34 starts in yM8 (1 MP) and enters yM7 (1 MP).
+    const pair = (dice: number[], tags: Record<string, string | number | boolean> = {}) =>
+      makeEngine({
+        pieces: [t34('yM8'), { id: 'sq', def: 'ge.467', side: 'ge', hex: 'yM7', tags }, { id: 'ldr', def: 'ge.L91', side: 'ge', hex: 'yM7', tags }],
+        scenario: RU_VS_GE,
+        extra,
+        startPhase: 'MPh',
+        dice,
+      });
+    const enter = (engine: Engine, state: GameState) => {
+      let s = act(engine, state, { type: 'vmove.start', vehicle: 't34' }).state;
+      s = passDff(engine, s);
+      return act(engine, s, { type: 'move.step', to: 'yM7' }).state;
+    };
+
+    it('the 9-1 joins the squad\'s attack: CCV 6, -1 leadership; a 5 with +2 Non-Stopped Immobilizes; both are marked First Fire', () => {
+      // PAATC 3+3 -1 = 5 passes; CC 2+3 = 5, +2 -1 = 6 = CCV 6: Immobilized (alone the squad would need < 5 - 2).
+      const { engine, state } = pair([3, 3, 2, 3]);
+      const s = enter(engine, state);
+      const offered = engine.legalActions(s, 'ge').filter((a) => a.type === 'reactionFire');
+      expect(offered).toContainEqual(expect.objectContaining({ unit: 'sq', with: 'ldr' }));
+      expect(offered).toContainEqual(expect.objectContaining({ unit: 'sq' }));
+      expect(offered).toContainEqual(expect.objectContaining({ unit: 'ldr' }));
+      const r = act(engine, s, { type: 'reactionFire', unit: 'sq', with: 'ldr' });
+      expect(ev(r, 'sk3.paatc')).toHaveLength(1);
+      expect(ev(r, 'sk3.cc.vsVehicle')[0]).toMatchObject({ attackers: ['sq', 'ldr'], ccv: 6, drm: 1, result: 'immobilized', reaction: true });
+      expect(r.state.pieces['sq']!.tags['fire']).toBe('first');
+      expect(r.state.pieces['ldr']!.tags['fire']).toBe('first');
+    });
+
+    it('only an MMC with a SMC combine, the MMC named first; a failed PAATC stops the combined attack', () => {
+      const { engine, state } = makeEngine({
+        pieces: [t34('yM8'), sq('sq', 'yM7', 'ge'), sq('sq2', 'yM7', 'ge'), { id: 'ldr', def: 'ge.L91', side: 'ge', hex: 'yM7' }],
+        scenario: RU_VS_GE,
+        extra,
+        startPhase: 'MPh',
+        dice: [5, 5],
+      });
+      const s = enter(engine, state);
+      expect(validate(engine, s, { type: 'reactionFire', unit: 'sq', with: 'sq2' })).toMatch(/MMC with a SMC/);
+      expect(validate(engine, s, { type: 'reactionFire', unit: 'ldr', with: 'sq' })).toMatch(/MMC with a SMC/);
+      expect(validate(engine, s, { type: 'reactionFire', unit: 'sq', with: 'ldr' })).toBeNull();
+      // PAATC 5+5 -1 = 9 > 7: the squad is pinned, no attack is made and the leader stays unmarked for an attack of his own.
+      const r = act(engine, s, { type: 'reactionFire', unit: 'sq', with: 'ldr' });
+      expect(r.state.pieces['sq']!.tags['pinned']).toBe(true);
+      expect(ev(r, 'sk3.cc.vsVehicle')).toHaveLength(0);
+      expect(r.state.pieces['ldr']!.tags['fire']).toBeUndefined();
+    });
+
+    it('as FPF both take the NMC on the original DR, the leader first; his DRM applies to the squad\'s only (ASLRB A8.31 EX)', () => {
+      // Both marked Final Fire: CCV 6 -1 (already fired); PAATC 3+3; CC 4+4 = 8 (+1) none. NMC 8: the 9-1 passes (8 ≤ 9),
+      // the 4-6-7 8 -1 = 7 = morale 7: pinned (without the leader's DRM it would break).
+      const { engine, state } = pair([3, 3, 4, 4], { fire: 'final' });
+      const r = act(engine, enter(engine, state), { type: 'reactionFire', unit: 'sq', with: 'ldr' });
+      expect(ev(r, 'sk3.cc.vsVehicle')[0]).toMatchObject({ ccv: 5, result: 'none' });
+      const checks = ev(r, 'sk1.check').filter((c) => c['reason'] === 'FPF');
+      expect(checks.map((c) => [c['unit'], c['dr'], c['drm'], c['outcome']])).toEqual([
+        ['ldr', 8, 0, 'passed'],
+        ['sq', 8, -1, 'pinned'],
+      ]);
+    });
+
+    it('across the turn: the fire markers come off, and in the next Player Turn the squad and the leader fire at the T-34', () => {
+      // CC 4+4 +1 = 9: no effect, so the T-34 (in Motion, holding nobody in Melee) is still there to be shot at.
+      const { engine, state } = pair([3, 3, 4, 4, ...Array(200).fill(3)]);
+      let s = act(engine, enter(engine, state), { type: 'reactionFire', unit: 'sq', with: 'ldr' }).state;
+      for (let i = 0; i < 200 && !(s.attacker === 'ge' && s.phase === 'PFPh'); i++) {
+        const d = engine.currentDecision(s)!;
+        const options = engine.legalActions(s, d.owner);
+        s = engine.submit(s, options.find((x) => x.type === 'endPhase') ?? options.find((x) => x.type === 'defPass') ?? options.find((x) => x.type === 'vmove.end') ?? options.find((x) => x.type === 'move.end') ?? options[0]!).state;
+      }
+      expect([s.attacker, s.phase]).toEqual(['ge', 'PFPh']);
+      for (const id of ['sq', 'ldr']) expect(s.pieces[id]!.tags['fire']).toBeUndefined();
+      expect(s.pieces['t34']!.tags[T3.wreck]).toBeUndefined();
+      expect(s.pieces['t34']!.loc).toMatchObject({ kind: 'hex', hex: 'yM7' });
+      for (const id of ['sq', 'ldr']) expect(s.pieces[id]!.tags['pinned']).toBeUndefined();
+      expect(engine.env(s).query('fire.illegal', { decl: { units: ['sq'], sw: [], target: 'yM7', directors: ['ldr'] }, mode: 'prep', side: 'ge' }, null)).toBeNull();
+    });
+  });
+
   it('fire into the firer\'s own hex at an enemy vehicle is tripled (TPBF); with an enemy unit in its hex a unit fires at that hex only', () => {
     // The T-34 sits CE in the German squad's hex in the German PFPh: 4 FP x3 = 12 column, +2 CE on the crew.
     const { engine, state } = makeEngine({ pieces: [t34('yM7', { ce: true }), { id: 'sq', def: 'ge.467', side: 'ge', hex: 'yM7' }, sq('ru', 'yM5')], scenario: { ...RU_VS_GE, firstSide: 'ge' }, extra, startPhase: 'PFPh', dice: [3, 3] });

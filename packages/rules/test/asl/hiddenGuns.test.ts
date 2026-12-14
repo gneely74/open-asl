@@ -219,6 +219,27 @@ describe('A12.34 EXC: a hidden Gun\'s shot', () => {
     expect(isHid(t.state, 'g')).toBe(false);
     expect(types(t, 'sk2.hip.revealed').map((p) => p['reason'])).toEqual(['fire']);
   });
+
+  it('the Starter Kit too: a Special Ammo DR above the Depletion Number has not fired (SK4 6.2), so the Gun keeps HIP, unseen', () => {
+    // 5 + 6 = 11 > Smoke's 7: no Smoke, not fired; the British seat sees nothing of it.
+    const { engine, state } = bed([...gunAt('zK5'), target], { modules: SK, dice: [5, 6, ...Array(20).fill(6)] });
+    const t = shoot(engine, state, { targetType: 'ATT', ammo: 'SMOKE' });
+    expect(types(t, 'sk2.ordnance.ammo')[0]).toMatchObject({ result: 'never' });
+    expect([isHid(t.state, 'c1'), isHid(t.state, 'g')]).toEqual([true, true]);
+    expect(types(t, 'sk2.hip.revealed')).toEqual([]);
+    expect(JSON.stringify(seatStream(engine, state, t.events as LoggedEvent[], 'br'))).not.toMatch(/"(g|c1)"/);
+    // Still unfired: the same Gun shoots HE at once, and that shot reveals it.
+    const again = shoot(engine, t.state, { ammo: 'HE' });
+    expect(isHid(again.state, 'g')).toBe(false);
+    expect(types(again, 'sk2.hip.revealed').map((p) => p['reason'])).toEqual(['fire']);
+  });
+
+  it('the Starter Kit: a Special Ammo DR at or under the Depletion Number fired, and reveals the Gun', () => {
+    const { engine, state } = bed([...gunAt('zK5'), target], { modules: SK, dice: [3, 2, ...Array(20).fill(6)] });
+    const t = shoot(engine, state, { targetType: 'ATT', ammo: 'SMOKE' });
+    expect(isHid(t.state, 'g')).toBe(false);
+    expect(types(t, 'sk2.hip.revealed').map((p) => p['reason'])).toEqual(['fire']);
+  });
 });
 
 describe('A12.34 across turns: a hidden Gun fires out of every Good Order LOS, keeps HIP, and fires again next turn', () => {
