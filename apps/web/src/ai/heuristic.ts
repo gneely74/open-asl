@@ -116,6 +116,27 @@ export function describeAction(env: QueryEnv, a: Omit<Action, 'side' | 'decision
       return { label: 'End rout' };
     case 'cc.begin':
       return { label: `Begin Close Combat in ${a['hex'] ? hLabel(String(a['hex'])) : '?'}`, hex: h(a['hex']) };
+    case 'cc.chooseHex':
+      return { label: `Select Close Combat hex ${a['hex'] ? hLabel(String(a['hex'])) : '?'}`, hex: h(a['hex']) };
+    case 'cc.arranged':
+      return { label: 'Confirm Close Combat arrangement' };
+    case 'cc.announce': {
+      const mode = String(a['as'] ?? '');
+      const who = uName(a['unit']);
+      if (mode === 'withdraw') return { label: `Announce ${who} withdraws from Close Combat` };
+      if (mode === 'solo') return { label: `Set ${who} to Attacks Alone (A11.14)` };
+      return { label: `Return ${who} to normal Close Combat (stand)` };
+    }
+    case 'cc.announced':
+      return { label: 'Done announcing Withdrawals (proceed to Close Combat attacks)' };
+    case 'cc.declare': {
+      const attacks = (a['attacks'] as unknown[] | undefined) ?? [];
+      return { label: attacks.length > 0 ? `Declare ${attacks.length} Close Combat attack${attacks.length === 1 ? '' : 's'}` : 'Declare no Close Combat attacks' };
+    }
+    case 'cc.withdraw':
+      return { label: `Withdraw ${uName(a['unit'])} → ${a['to'] ? hLabel(String(a['to'])) : '?'}`, hex: h(a['to']) };
+    case 'cc.stay':
+      return { label: 'Stay in Close Combat (no withdrawal)' };
     case 'setup.place':
       return { label: 'Place forces on map' };
     default: {
@@ -208,6 +229,30 @@ export function rankLegalActions(engine: Engine, state: GameState, decision: Dec
       case 'rout.end':
         score = 25;
         break;
+      case 'cc.arranged':
+        score = 90;
+        break;
+      case 'cc.declare': {
+        const attacks = (a['attacks'] as unknown[] | undefined) ?? [];
+        score = attacks.length > 0 ? 85 : 20;
+        break;
+      }
+      case 'cc.announced':
+        score = 80;
+        break;
+      case 'cc.chooseHex':
+      case 'cc.begin':
+        score = 75;
+        break;
+      case 'cc.withdraw':
+        score = 60;
+        break;
+      case 'cc.stay':
+        score = 55;
+        break;
+      case 'cc.announce':
+        score = a['as'] === 'withdraw' ? 28 : 12;
+        break;
       case 'defPass':
         score = 40;
         break;
@@ -230,6 +275,9 @@ export function rankLegalActions(engine: Engine, state: GameState, decision: Dec
 export function isTrivialDecision(decision: Decision, ranked: ScoredAction[]): boolean {
   if (ranked.length <= 1) return true;
   if (decision.kind === 'setup' || decision.kind === 'sniperPlace' || decision.kind === 'czWindow') return true;
+  if (ranked.every((r) => r.action.type === 'cc.announced' || r.action.type === 'cc.announce')) {
+    return true;
+  }
   const phase = decision.kind === 'phase';
   if (phase && ranked.every((r) => r.action.type === 'rally.leader' || r.action.type === 'rally.self' || r.action.type === 'rally.repair' || r.action.type === 'phase.end')) {
     return true;

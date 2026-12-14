@@ -60,6 +60,7 @@ export function useComputerOpponent(
   const [pings, setPings] = useState<Ping[]>([]);
   const pingId = useRef(1);
   const inFlight = useRef<string | null>(null);
+  const loopGuard = useRef<{ scope: string; counts: Record<string, number> }>({ scope: '', counts: {} });
 
   const decision = session.engine.currentDecision(session.state);
   const speed = opts.speed ?? 'normal';
@@ -92,11 +93,21 @@ export function useComputerOpponent(
           return;
         }
 
-        let chosen: ScoredAction = ranked[0]!;
+        const scope = `${session.state.turn}:${session.state.phase}:${decision.kind}:${decision.owner}`;
+        if (loopGuard.current.scope !== scope) {
+          loopGuard.current = { scope, counts: {} };
+        }
+        // Prevent reversible toggle loops (e.g. cc.announce toggling a unit in/out repeatedly):
+        // if an action type has already been repeated >= 2 times in the same decision scope,
+        // prefer any non-repeated closing/advancing action.
+        const filtered = ranked.filter((r) => (loopGuard.current.counts[String(r.action.type)] ?? 0) < 2);
+        const pool = filtered.length > 0 ? filtered : ranked;
+
+        let chosen: ScoredAction = pool[0]!;
         let reason = chosen.label;
 
-        if (!isTrivialDecision(decision, ranked)) {
-          const candidates = ranked.slice(0, 24);
+        if (!isTrivialDecision(decision, pool)) {
+          const candidates = pool.slice(0, 24);
           const env = session.engine.env(session.state);
           const prompt = buildTacticalPrompt(env, session.state, decision, candidates);
           if (!cancelled) setCaption('thinking via Antigravity…');
@@ -107,6 +118,8 @@ export function useComputerOpponent(
             reason = reply.reasoning?.trim() || chosen.label;
           }
         }
+        const chosenType = String(chosen.action.type);
+        loopGuard.current.counts[chosenType] = (loopGuard.current.counts[chosenType] ?? 0) + 1;
 
         const elapsed = performance.now() - t0;
         const wait = Math.max(0, PACE_MS[speed] - elapsed);

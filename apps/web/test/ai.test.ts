@@ -49,4 +49,39 @@ describe('Antigravity Hybrid AI opponent', () => {
     expect(prompt).not.toContain('en1');
     expect(prompt).toContain('actionIndex');
   });
+
+  it('confirms Close Combat withdrawal announcements instead of oscillating cc.announce toggles', () => {
+    const { engine, state } = makeEngine({
+      modules: ASL,
+      startPhase: 'CCPh',
+      scenario: {
+        firstSide: 'ru',
+        sides: [
+          { side: 'ru', name: 'Russian', nationality: 'ru', elr: 3 },
+          { side: 'ge', name: 'German', nationality: 'ge', elr: 4 },
+        ],
+      },
+      pieces: [
+        { id: 'ru1', def: 'ru.447', side: 'ru', hex: 'yM5' },
+        { id: 'ruL', def: 'ru.L91', side: 'ru', hex: 'yM5' },
+        { id: 'ge1', def: 'ge.467', side: 'ge', hex: 'yM5' },
+        { id: 'geL', def: 'ge.L91', side: 'ge', hex: 'yM5' },
+      ],
+    });
+
+    // Advance into CCPh withdrawal announcement decision
+    let cur = state;
+    for (let i = 0; i < 6; i++) {
+      const d = engine.currentDecision(cur);
+      if (!d) break;
+      const ranked = rankLegalActions(engine, cur, d);
+      if (ranked.some((r) => r.action.type === 'cc.announced')) {
+        expect(ranked[0]!.action.type).toBe('cc.announced');
+        expect(isTrivialDecision(d, ranked)).toBe(true);
+        return;
+      }
+      cur = engine.submit(cur, { ...ranked[0]!.action, side: d.owner, decisionId: d.id } as never).state;
+    }
+    throw new Error('Expected to reach cc.announced decision in CCPh');
+  });
 });
