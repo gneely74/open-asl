@@ -192,16 +192,16 @@ export function staticsFor(scenario: ScenarioDef, opts: { los?: 'pixel' | 'grid'
       // PTO Terrain is in effect (SK4 8.2): the map is transformed before any redraw.
       ...(scenario.ssr.some((s) => s.module === PTO_TERRAIN_MODULE) ? { pto: { ...(scenario.ssr.find((s) => s.module === PTO_TERRAIN_MODULE)!.params as PtoMapOptions | undefined) } } : {}),
     }),
-    counters: withSpecialAmmo(needsSk4(scenario) ? sk4Counters() : scenarioRuleset(scenario) === 'full-asl' ? fullAslCounters() : needsSk3(scenario) ? sk3Counters() : needsSk2(scenario) ? sk2Counters() : sk1Counters(), scenario),
+    counters: withSpecialAmmo(scenarioRuleset(scenario) === 'full-asl' ? fullAslCounters() : needsSk4(scenario) ? sk4Counters() : needsSk3(scenario) ? sk3Counters() : needsSk2(scenario) ? sk2Counters() : sk1Counters(), scenario),
     terrain: CONTENT_TERRAIN,
     tables: SK1_TABLES,
     scenario,
   };
 }
 
-/** The full ASL counter set: the SK1–SK3 counters with the full ASL additions (`aslExtraCounters`). */
+/** The full ASL counter set: the SK1–SK4 counters (including Japanese/USMC) with the full ASL additions (`aslExtraCounters`). */
 function fullAslCounters(): Record<string, CounterDef> {
-  const base = sk3Counters();
+  const base = sk4Counters();
   return { ...base, ...aslExtraCounters(base) };
 }
 
