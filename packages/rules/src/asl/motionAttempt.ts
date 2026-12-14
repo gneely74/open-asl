@@ -5,6 +5,7 @@ import { fireMarker, pieceOf, setTags } from '../sk1/status';
 import { SPINES } from '../sk2/arc';
 import { T2 } from '../sk2/status';
 import { T3, inMotion, isBogged, isShocked, isStunned, isWreck, tcaOf, vcaOf, vehicle } from '../sk3/status';
+import { prcOf } from './prc';
 
 /*
  * DEFENDER Motion Attempts during the enemy MPh (ASLRB D2.401).
@@ -206,6 +207,37 @@ export const aslMotionAttemptModule: RuleModule = {
       handler(ctx, ev) {
         if (ev.payload.phase !== 'MPh') return;
         if (ctx.state.ext[MOTION_ATTEMPT_EXT]) ctx.emit('asl.motionAttempt.reset', {});
+      },
+    });
+
+    // ASLRB D2.4: "A vehicle (and its PRC) which starts its Player Turn in Motion may not Prep Fire
+    // and must expend at least one MP (even if just to stop) during its MPh."
+    // SK3 vehicleFire already blocks MA Prep Fire; this closes the gap for vehicular MGs and PRC.
+    r.contribute({
+      id: 'asl.motion.noPrepFire',
+      query: 'fire.illegal',
+      ref: 'ASLRB D2.4',
+      apply(v, { decl, mode }, env) {
+        if (v || mode !== 'prep') return v;
+        for (const swId of decl.sw) {
+          const sw = env.state.pieces[swId];
+          if (sw?.loc.kind === 'held') {
+            const holder = env.state.pieces[sw.loc.by];
+            if (holder && vehicle(env, holder) && inMotion(holder)) {
+              return 'A vehicle in Motion may not Prep Fire its MGs (ASLRB D2.4)';
+            }
+          }
+        }
+        for (const uId of decl.units) {
+          const prc = prcOf(env, uId);
+          if (prc) {
+            const carrier = env.state.pieces[prc.vehicle];
+            if (carrier && inMotion(carrier)) {
+              return 'PRC aboard a vehicle in Motion may not Prep Fire (ASLRB D2.4)';
+            }
+          }
+        }
+        return null;
       },
     });
   },

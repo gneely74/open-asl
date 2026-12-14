@@ -215,4 +215,31 @@ describe('ASLRB D2.401: DEFENDER Motion Attempts during enemy MPh', () => {
     expect(passRes.state.pieces['t34']!.tags[T3.motion]).toBe(true);
     expect(passRes.state.pieces['t34']!.tags[T3.vca]).toBe(2);
   });
+
+  it('blocks an IN MOTION vehicle from Prep Firing its vehicular MGs in the PFPh (ASLRB D2.4)', () => {
+    const { engine, state } = makeEngine({
+      modules: ASL,
+      startPhase: 'PFPh',
+      scenario: {
+        firstSide: 'ge',
+        sides: [
+          { side: 'ge', name: 'German', nationality: 'ge', elr: 4 },
+          { side: 'ru', name: 'Russian', nationality: 'ru', elr: 3 },
+        ],
+      },
+      pieces: [
+        { id: 'pz4', def: 'ge.pzivf2', side: 'ge', hex: 'yM5', tags: { vca: 3, ca: 3, [T3.motion]: true } },
+        { id: 'r1', def: 'ru.447', side: 'ru', hex: 'yM7' },
+      ],
+    });
+    const env = engine.env(state);
+    const mgs = Object.values(state.pieces).filter((p) => p.loc.kind === 'held' && p.loc.by === 'pz4');
+    expect(mgs.length).toBeGreaterThan(0);
+    const err = env.query(
+      'fire.illegal',
+      { decl: { units: [], sw: [mgs[0]!.id], target: 'yM7' }, mode: 'prep', side: 'ge' },
+      null,
+    );
+    expect(err).toMatch(/Motion.*Prep Fire.*D2\.4/i);
+  });
 });
