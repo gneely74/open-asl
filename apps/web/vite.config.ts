@@ -125,7 +125,8 @@ const EMULATOR_PROXY = {
  *                        using the host's signed-in Google One AI Ultra monthly plan (zero API credits).
  */
 const antigravityAiBridge = (): Plugin => {
-  const AGY_BIN = process.env['AGY_BIN'] || 'agy';
+  const localAgy = join(process.env['HOME'] || '', '.local/bin/agy');
+  const AGY_BIN = process.env['AGY_BIN'] || (existsSync(localAgy) ? localAgy : 'agy');
   const AGY_MODEL = process.env['AGY_MODEL'] || 'flash';
   const MOVE_SCHEMA = JSON.stringify({
     type: 'object',
