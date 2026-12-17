@@ -157,6 +157,12 @@ import {
   aslAmmoShortageModule,
   aslFanaticModule,
   aslStealthModule,
+  EARLY_WAR_DOCTRINE_MODULE,
+  ELITE_FORMATION_MODULE,
+  LATE_WAR_SS_MODULE,
+  GURKHA_MODULE,
+  ANZAC_MODULE,
+  aslNationalityModule,
 } from '@asl/rules';
 
 /**
@@ -449,6 +455,8 @@ export interface SetUpBrokenParams {
   hexes: string[];
   /** Full ASL: Disrupted too (ASLRB A19.12). */
   disrupted?: true;
+  /** Only units of these counter types (as they stand when play begins); every MMC and SMC there when absent. */
+  defs?: string[];
 }
 
 /** SSR "Units set up in ... begin play broken" (a test bed's start for rout practice): broken and DM as play begins. */
@@ -468,7 +476,7 @@ const setUpBrokenModule: RuleModule = {
           if (s.module !== 'set-up-broken') continue;
           const q = s.params as unknown as SetUpBrokenParams;
           for (const p of Object.values(ctx.state.pieces).sort((a, b) => (a.id < b.id ? -1 : 1)))
-            if (p.side === q.side && p.loc.kind === 'hex' && q.hexes.includes(p.loc.hex) && (mmc(ctx, p) || smc(ctx, p))) setTags(ctx, p.id, { broken: true, dm: true, ...(q.disrupted ? { disrupted: true } : {}) });
+            if (p.side === q.side && p.loc.kind === 'hex' && q.hexes.includes(p.loc.hex) && (mmc(ctx, p) || smc(ctx, p)) && (!q.defs || q.defs.includes(p.defId))) setTags(ctx, p.id, { broken: true, dm: true, ...(q.disrupted ? { disrupted: true } : {}) });
         }
       },
     });
@@ -870,6 +878,16 @@ export const SSR_MODULES: Record<string, RuleModule> = {
   [NO_CONCEALMENT_MODULE]: aslNoConcealmentModule,
   /** Full ASL: units of a side (by counter type) are Lax (ASLRB A11.18); params `StealthParams`. */
   [LAX_MODULE]: aslStealthModule,
+  /** Full ASL: the German OB is "Late War SS" (ASLRB A25.111): the scenario's SS counters take its progression (`lateWarSsCounters`); params `NationalitySsrParams`. */
+  [LATE_WAR_SS_MODULE]: aslNationalityModule,
+  /** Full ASL: Russian Early War Doctrine (ASLRB A25.212): -1 CC vs 4-2-6/2-2-6, AFV move before Infantry; params `NationalitySsrParams`. */
+  [EARLY_WAR_DOCTRINE_MODULE]: aslNationalityModule,
+  /** Full ASL: a side's weapons/AFV of a SS or Guards formation, Depletion Numbers +1 (ASLRB A25.11, A25.2); params `EliteFormationParams`. */
+  [ELITE_FORMATION_MODULE]: aslNationalityModule,
+  /** Full ASL: a side's units (by counter type) are Gurkhas (ASLRB A25.43): Hand-to-Hand at their option, Commandos, Stealthy, no RtPh surrender or Disruption; params `TroopSsrParams`. */
+  [GURKHA_MODULE]: aslNationalityModule,
+  /** Full ASL: a side's units (by counter type) are ANZAC (ASLRB A25.44): Stealthy unless Green; params `TroopSsrParams`. */
+  [ANZAC_MODULE]: aslNationalityModule,
   /** SK2: a mixed side's leaders pay a DRM to rally or direct another nationality; params `CrossNationalityLeadershipParams`. */
   'cross-nationality-leadership': crossNationalityLeadershipModule,
   /** SK2: Guns may not use HIP; params `NoHipParams`. */

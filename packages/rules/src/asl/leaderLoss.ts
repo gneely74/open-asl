@@ -15,7 +15,9 @@ import { inMelee, pieceOf, smc } from '../sk1/status';
  * - The LLTC of a leader broken and Replaced uses his Morale and DRM after the Replacement: the Replacement comes first.
  * - A LLMC is not an IFT MC: passing it by exactly its Morale does not pin (A7.8 "an IFT MC that is passed by rolling the
  *   highest DR possible").
- * Not in play: Riders, Passengers, Climbers, Allied Troops' leadership (A10.7), a Commissar's Morale in the check (A25.22).
+ * A Commissar is exempt from the checks and causes them to every unit of his Location, whatever its Morale (A25.221:
+ * `asl/commissar.ts`, through `leaderLoss.exempt` and `leaderLoss.anyMorale`).
+ * Not in play: Riders, Passengers, Climbers, Allied Troops' leadership (A10.7).
  */
 export const aslLeaderLossModule: RuleModule = {
   id: 'asl.leaderLoss',

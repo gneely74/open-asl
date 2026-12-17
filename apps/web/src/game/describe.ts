@@ -1,5 +1,6 @@
-import type { GameState, LoggedEvent, QueryEnv, SideId } from '@asl/engine';
+import type { GameState, LoggedEvent, Piece, PieceId, QueryEnv, SideId } from '@asl/engine';
 import { isCz, buildingHexes, OPP_EVENT, FORTIFIED_DRM, fortifiedState, STRAY_HIT_EVENT, type StrayHitEvent, SKY_NAME, chartLabel, entrenchmentAt, minefieldAt, rubbleAt, fortifiedKnownTo, defOf, hexOfLoc, levelOfLoc, entryAfterFireParams, entryGroupsParams, secretLengthParams, fortifiedParams, fortKindName, hexOf, shownCounter, type FortRecord, scatterParams, isVisibleTo, isWeaponDef, statics, weatherLabel, type CounterDef, type IftResult, type VariableReinforcementsEvent, type EntryOrderDrEvent, type EntryLossesEvent, entryOrderDrParams, entryOrderLabel, type ForceChartEvent, type ScatterState, type ScatterLanding, type EntryGroupsState, type Weather, NATION, PHASE_NAME, defLabel, hexName, hexNamer, humanize, nameIds, nationName, pieceLabel, sideNameOf, entryStretchParams, type LeaderReliefEvent, type OnceDrEvent, type OnceDrNmcEvent, type OnceDrRallyEvent, type LeaderPtcEvent, type RoutStep, sideNationalities } from '@asl/rules';
+import type { SeenPiece } from './lastSeen';
 import { oppDesignatedText } from './opportunityFire';
 import { sprayText } from './sprayingFire';
 import { strayHitText } from './overstacking';
@@ -30,6 +31,7 @@ const ROF_LOSS: Record<string, string> = {
   fpf: 'Final Protective Fire never retains ROF',
   afph: 'no Rate of Fire in the Advancing Fire Phase',
   final: 'it or its manning unit is marked Final Fire by Subsequent First Fire or FPF, so it may not fire again (SK4 1.2.4.1)',
+  firstFired: 'it was marked First Fire, so its Final Fire is one more shot, without ROF (ASLRB A8.41)',
 };
 
 /** Why a SW did not keep its ROF, as the log and the dice toast say it (`sk1.fire.rof`'s `why`). */
@@ -153,14 +155,48 @@ const drText = (dr: readonly number[]) => `${dr[1]}+${dr[0]}=${dr[0]! + dr[1]!}`
 const HEXSIDE_NAME = ['south-east', 'south', 'south-west', 'north-west', 'north', 'north-east'];
 const noteLabels = (xs: unknown) => ((xs as { label?: string }[] | undefined) ?? []).map((x) => x.label).filter((l): l is string => !!l);
 
+
+/**
+ * A morale check's or rally's outcome in words. A SMC is never Casualty Reduced: the casualty-reduction result wounds him
+ * (SK1 3.2: Casualty Reduction "wounds a SMC"). A second wound shows nothing new on the board, its only penalty being
+ * +1 on any later wound severity dr (SK1 3.2), so the log says "wounded" rather than "reduced".
+ */
+export function checkOutcomeText(env: QueryEnv, unit: string, outcome: string): string {
+  if (outcome === 'stepReduced') return 'Step Reduced';
+  const pc = env.state.pieces[unit];
+  if (outcome === 'reduced' && pc && defOf(env, pc).kind === 'leader') return 'wounded';
+  return outcome;
+}
+/**
+ * What changed an attack's FP, for its toast: over a Fire Group's parts (`fpParts`) each modifier once with the number of
+ * units it applied to, a "+n" one summed ("+3 Assault Fire (3 units)", SK1 3.5; ASLRB A7.36); else the event's own list.
+ */
+export function fpSummary(p: Record<string, unknown>): string[] {
+  const parts = p['fpParts'] as { explain?: unknown }[] | undefined;
+  if (!parts?.length) return noteLabels(p['fpExplain']);
+  const count = new Map<string, number>();
+  for (const part of parts) for (const l of new Set(noteLabels(part.explain))) count.set(l, (count.get(l) ?? 0) + 1);
+  return [...count].map(([l, n]) => {
+    if (n === 1) return l;
+    const m = /^([+-])(\d+) (.+)$/.exec(l);
+    return m ? `${m[1]}${Number(m[2]) * n} ${m[3]} (${n} units)` : `${l} (${n} units)`;
+  });
+}
+
 /**
  * Turn engine events into human-readable log lines. `viewer` (a side, or null for a spectator)
  * never reads of a piece still hidden from them (SK2 HIP): such lines are left out.
+ * `seen` (the seat's last-seen book, `LastSeenBook.pieces`) names an enemy unit the current view no longer shows as the
+ * seat last saw it: a line tells what was seen when it happened, so a unit seen then (in the seat's own Location, A12.16,
+ * A11.19) and out of sight now (routed beneath the top counter of a stack it may not inspect, concealed) keeps its name
+ * in the lines before, as the units still in sight do. The book holds only what the seat's own views showed it.
  */
-export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: SideId | null = null): LogLine[] {
+export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: SideId | null = null, seen?: Readonly<Record<PieceId, SeenPiece>>): LogLine[] {
   // Hexes as players name them: with their board letter on a map of several boards.
   const hexLabel = hexNamer(env);
   const sniperLoc = (loc: string) => `${hexLabel(hexOfLoc(loc))}${levelOfLoc(loc) ? ` level ${levelOfLoc(loc)}` : ''}`;
+  // A CC Location as players name it (its hex with the board letter, and its level).
+  const ccLoc = sniperLoc;
   const sniperSide = (side: unknown) => statics(env).scenario.sides.find((x) => x.side === side)?.name ?? String(side);
   /** A Sniper target by its public token (ASLRB A14.2, A14.23): a unit, a "?" stack or one of its units by number, the enemy Sniper (named by its side). */
   const sniperTarget = (t: string, attacker?: unknown): string =>
@@ -261,7 +297,8 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
   };
   const counters = (env.statics as { counters: Record<string, CounterDef> }).counters;
   const asDef = (id: string, defId: string | undefined) => {
-    const pc = env.state.pieces[id];
+    const last = env.state.pieces[id] ? undefined : seen?.[id];
+    const pc: Piece | undefined = env.state.pieces[id] ?? (last ? { id, defId: last.defId, side: last.side, loc: { kind: 'eliminated' }, tags: {} } : undefined);
     return pieceLabel(env, pc && defId ? { ...pc, defId } : pc);
   };
   let at = 0;
@@ -575,18 +612,21 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
         const notes = (p['explain'] as { id?: string; label?: string }[] | undefined) ?? [];
         const reversed = leaderLoss ? notes.find((n) => n.id === 'mc.mod')?.label?.match(/^\+\d+/)?.[0] : undefined;
         const modifier = reversed ? ` ${reversed} reversed leadership` : '';
+        // What raised the Morale it rolled against (full ASL: a Commissar's +1, ASLRB A25.221).
+        const raised = ((p['targetExplain'] as { label?: string }[] | undefined) ?? []).map((n) => n.label).filter(Boolean);
+        const vsText = `${p['target']}${raised.length ? ` (${raised.join(', ')})` : ''}`;
         out.push({
           seq: e.seq,
           kind: 'check',
           // An FPF NMC rolls nothing: it is the attack's Original DR, on the units that fired (SK1 3.3.1).
-          text: `  ${p['reason'] === 'FPF' ? 'FPF NMC on firer' : leaderLoss ? p['reason'] : p['kind']} ${name(p['unit'] as string)}: ${p['reason'] === 'FPF' ? 'Original DR' : 'DR'} ${dr2(p['dr'], p['unit'] as string)}${modifier} → ${p['final']} vs ${p['target']} — ${p['outcome'] === 'stepReduced' ? 'Step Reduced' : p['outcome']}`,
+          text: `  ${p['reason'] === 'FPF' ? 'FPF NMC on firer' : leaderLoss ? p['reason'] : p['kind']} ${name(p['unit'] as string)}: ${p['reason'] === 'FPF' ? 'Original DR' : 'DR'} ${dr2(p['dr'], p['unit'] as string)}${modifier} → ${p['final']} vs ${vsText} — ${checkOutcomeText(env, p['unit'] as string, String(p['outcome']))}`,
           detail: [p['reason'] as string, ...((p['explain'] as { label?: string }[] | undefined) ?? []).map((n) => n.label).filter(Boolean)].join(', '),
           rows: [
             {
               k: p['reason'] === 'FPF' ? 'FPF NMC' : String(p['kind']),
-              v: `${name(p['unit'] as string)}${p['reason'] && p['reason'] !== 'FPF' ? ` (${p['reason']})` : ''}: ${p['reason'] === 'FPF' ? 'Original DR' : 'DR'} ${dr2(p['dr'], p['unit'] as string)}${modifier} → ${p['final']} vs ${p['target']}`,
+              v: `${name(p['unit'] as string)}${p['reason'] && p['reason'] !== 'FPF' ? ` (${p['reason']})` : ''}: ${p['reason'] === 'FPF' ? 'Original DR' : 'DR'} ${dr2(p['dr'], p['unit'] as string)}${modifier} → ${p['final']} vs ${vsText}`,
               mods: noteLabels(p['explain']),
-              out: p['outcome'] === 'stepReduced' ? 'Step Reduced' : String(p['outcome']),
+              out: checkOutcomeText(env, p['unit'] as string, String(p['outcome'])),
             },
           ],
         });
@@ -639,7 +679,9 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
           out.push({ seq: e.seq, kind: 'info', text: `  ? A "?" removed${pc.loc.kind === 'hex' ? '' : ''} (${czWhy[p['reason'] as string] ?? p['reason']})` });
           break;
         }
-        out.push({ seq: e.seq, kind: 'info', text: `  ✖ ${pc ? pieceLabel(env, pc) : p['id']} eliminated (${p['reason']})` });
+        // One pair of parentheses: a reason that cites its rule joins the citation ("(failed to rally under a Commissar, ASLRB A25.222)").
+        const cites = /^(.*) \(([^()]*)\)$/.exec(String(p['reason']));
+        out.push({ seq: e.seq, kind: 'info', text: `  ✖ ${pc ? pieceLabel(env, pc) : p['id']} eliminated (${cites ? `${cites[1]}, ${cites[2]}` : p['reason']})` });
         break;
       }
       case 'piece.tagged': {
@@ -684,10 +726,21 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
         const to = counters[p['defId'] as string];
         // Full ASL Battle Hardening (ASLRB A15.3): an exchange up, not a loss; its own line (`asl.hob.hardened`) says so.
         if (p['reason'] === 'bh') break;
+        // Full ASL: an 8-0 or 8-1 made a Commissar at setup (ASLRB A25.22): an exchange, not a loss.
+        if (p['reason'] === 'commissar-sub') {
+          out.push({ seq: e.seq, kind: 'info', text: `  ★ ${asDef(p['id'] as string, p['from'] as string | undefined)} is made a ${to ? defLabel(to) : p['defId']} (A25.22)` });
+          break;
+        }
+        // A Casualty Reduction says what caused it when a Commissar did (ASLRB A25.222): its `sk1.casualtyReduced` follows.
+        const crWhy = p['reason'] === 'cr' ? (events.slice(i + 1, i + 3).find((f) => f.type === 'sk1.casualtyReduced' && (f.payload as { unit?: string }).unit === p['id'])?.payload as { reason?: string } | undefined)?.reason : undefined;
+        if (crWhy && /Commissar/.test(crWhy)) {
+          out.push({ seq: e.seq, kind: 'info', text: `  ↓ Failed to rally under the Commissar, Casualty Reduction (A25.222): ${asDef(p['id'] as string, p['from'] as string | undefined)} becomes ${to ? defLabel(to) : p['defId']}` });
+          break;
+        }
         out.push({
           seq: e.seq,
           kind: 'info',
-          text: `  ${p['reason'] === 'recombine' ? '↑' : '↓'} ${p['reason'] === 'cr' ? 'Casualty Reduction: ' : p['reason'] === 'commissar' ? 'Failed to rally under the Commissar: ' : p['reason'] === 'rally' ? 'Failed to rally under a Japanese leader (SK4 8.1.7): ' : ''}${asDef(p['id'] as string, p['from'] as string | undefined)} becomes ${to ? defLabel(to) : p['defId']}`,
+          text: `  ${p['reason'] === 'recombine' ? '↑' : '↓'} ${p['reason'] === 'cr' ? 'Casualty Reduction: ' : p['reason'] === 'commissar' ? 'Failed to rally under the Commissar (A25.222): ' : p['reason'] === 'rally' ? 'Failed to rally under a Japanese leader (SK4 8.1.7): ' : ''}${asDef(p['id'] as string, p['from'] as string | undefined)} becomes ${to ? defLabel(to) : p['defId']}`,
         });
         break;
       }
@@ -1156,6 +1209,14 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
       case 'asl.disrupted':
         out.push({ seq: e.seq, kind: 'info', text: `  ↓ ${name(p['unit'] as string)} Disrupted (failed by ${p['failedBy']}, ELR ${p['elr']}; no lower unit to Replace it, A19.12): no Self-Rally, surrenders to an ADJACENT Good Order enemy` });
         break;
+      // Full ASL: Gurkhas make a CC Hand-to-Hand (ASLRB A25.43, J2.31).
+      case 'asl.gurkha.handToHand':
+        out.push({ seq: e.seq, kind: 'info', text: `${sideNameOf(env, p['side'] as string)} make the Close Combat in ${hexLabel(p['hex'] as string)} Hand-to-Hand (Gurkhas, A25.43): red Kill Numbers for both sides while the Melee lasts; -1 to an armed, unpinned Gurkha's attack on Infantry (J2.31)` });
+        break;
+      // A19.12 EXC: a unit never Disrupted is only broken (SS opposed by Russians, A25.11; Gurkhas, A25.43).
+      case 'asl.notDisrupted':
+        out.push({ seq: e.seq, kind: 'info', text: `  ↓ ${name(p['unit'] as string)} only broken (failed by ${p['failedBy']}, ELR ${p['elr']}): ${p['why']}` });
+        break;
       // Full ASL Prisoners (ASLRB A20).
       case 'asl.surrender': {
         const why = { rout: 'it could not rout away without Interdiction or Low Crawl (A20.21)', disrupted: 'Disrupted, it surrenders despite any rout path (A19.12, A20.21)', encircled: 'Encircled, it surrenders despite any rout path (A7.7, A20.21)', disruptedSame: 'Disrupted, in a Location with a Good Order enemy (A19.12)', failure: 'its rout failed beside the enemy (A10.5, A20.21)', heatOfBattle: 'Heat of Battle Surrender, as if in the same Location (A15.5, A20.21)' }[p['why'] as string] ?? 'A20.21';
@@ -1170,13 +1231,15 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
         const results = (p['results'] as string[]).map((r) => HOB_RESULT[r] ?? r);
         const refs = ['A15.1', ...(p['results'] as string[]).map((r) => HOB_RULE[r]).filter((r): r is string => !!r)];
         const treated = p['treated'] as { from: string; to: string; why: string } | undefined;
+        const barred = (p['barred'] as { result: string; why: string }[] | undefined) ?? [];
+        const said = [...results, ...barred.map((b) => `no ${HOB_RESULT[b.result] ?? b.result}: ${b.why}`)];
         const source = nameIds(env, String(p['source'] ?? 'MC')).replace(/^IFT /, '');
         const notes = noteLabels(p['explain']);
         out.push({
           seq: e.seq,
           kind: 'check',
-          text: `  ✦ Original 2 on the ${source} of ${name(unit)}: Heat of Battle DR ${p['dr']}${notes.length ? ` ${notes.join(' ')}` : ''} = ${p['final']}: ${results.join(', ')}${treated ? ` (${HOB_RESULT[treated.from] ?? treated.from} treated as ${HOB_RESULT[treated.to] ?? treated.to}: ${treated.why})` : ''} (${[...new Set(refs)].join(', ')})`,
-          rows: [{ k: 'Heat of Battle', v: `${name(unit)}: DR ${p['dr']} → ${p['final']}`, mods: notes, out: results.join(', ') }],
+          text: `  ✦ Original 2 on the ${source} of ${name(unit)}: Heat of Battle DR ${p['dr']}${notes.length ? ` ${notes.join(' ')}` : ''} = ${p['final']}: ${said.join(', ') || 'no effect'}${treated ? ` (${HOB_RESULT[treated.from] ?? treated.from} treated as ${HOB_RESULT[treated.to] ?? treated.to}: ${treated.why})` : ''} (${[...new Set(refs)].join(', ')})`,
+          rows: [{ k: 'Heat of Battle', v: `${name(unit)}: DR ${p['dr']} → ${p['final']}`, mods: notes, out: said.join(', ') || 'no effect' }],
         });
         break;
       }
@@ -1696,7 +1759,7 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
           break;
         }
         for (const [side, attacks] of Object.entries(st.declared)) {
-          if (attacks.length === 0 && prior[side] === undefined) out.push({ seq: e.seq, kind: 'cc', text: `CC in ${st.hex} (${sideNameOf(env, side)}): no attack declared` });
+          if (attacks.length === 0 && prior[side] === undefined) out.push({ seq: e.seq, kind: 'cc', text: `CC in ${ccLoc(st.hex)} (${sideNameOf(env, side)}): no attack declared` });
         }
         break;
       }
@@ -1722,7 +1785,7 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
         // The chart behind the kill number where it is not the Close Combat Chart ("Hand-to-Hand", SK4 8.1.8.4).
         const killWhy = ((p['killLabels'] as string[] | undefined) ?? []).length ? `${(p['killLabels'] as string[]).join(', ')} ` : '';
         const perText = per.length ? ` (${per.map(([id, v]) => `${v > 0 ? '+' : ''}${v} vs ${hiddenFrom(id) ? '?' : ccName(id)}`).join(', ')})` : '';
-        out.push({ seq: e.seq, kind: 'cc', text: `CC in ${p['hex']} (${sideNameOf(env, p['side'] as string)}): ${strength}${p['odds']}, DR ${dr2(p['dr'], `CC ${p['side']} in`)}${(p['drm'] as number) ? ` ${(p['drm'] as number) > 0 ? '+' : ''}${p['drm']}${drmWhy}` : ''}${perText} vs ${killWhy}kill ${p['kill']} — ${p['result']}` });
+        out.push({ seq: e.seq, kind: 'cc', text: `CC in ${ccLoc(p['hex'] as string)} (${sideNameOf(env, p['side'] as string)}): ${strength}${p['odds']}, DR ${dr2(p['dr'], `CC ${p['side']} in`)}${(p['drm'] as number) ? ` ${(p['drm'] as number) > 0 ? '+' : ''}${p['drm']}${drmWhy}` : ''}${perText} vs ${killWhy}kill ${p['kill']} — ${p['result']}` });
         break;
       }
       case 'dice.rolled': {
@@ -1989,7 +2052,7 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
           ...solo.map((u) => `${name(u)} attacks alone (A11.14)`),
           ...(dropped.length ? [`dropped in the Location to stay within the IPC: ${dropped.map(name).join(', ')} (A11.21, A4.43)`] : []),
         ];
-        out.push({ seq: e.seq, kind: 'cc', text: `CC in ${hexLabel(p['hex'] as string)}, ${sideNameOf(env, p['side'] as string)} announces: ${parts.join('; ')}` });
+        out.push({ seq: e.seq, kind: 'cc', text: `CC in ${ccLoc(p['hex'] as string)}, ${sideNameOf(env, p['side'] as string)} announces: ${parts.join('; ')}` });
         break;
       }
       case 'asl.cc.infiltration': {
@@ -2393,49 +2456,38 @@ export function describeEvents(env: QueryEnv, events: LoggedEvent[], viewer: Sid
       case 'sk4.banzai.ended':
         out.push({ seq: e.seq, kind: 'info', text: `  The Banzai Charge is over` });
         break;
-      case 'asl.hw.state':
       case 'asl.sewer.state':
         break;
-      case 'asl.hw.declared':
-        out.push({
-          seq: e.seq,
-          kind: 'move',
-          text: `  ! Human Wave! ${(p['units'] as string[]).map(name).join(', ')} charge toward ${hexLabel(p['target'] as string)} (grain ${p['grainAxis']}; ASLRB A25.23: 8 MF, +1 morale, Lax, one Location per Impulse)`,
-        });
+      case 'asl.humanWave.declared':
+        out.push({ seq: e.seq, kind: 'move', text: `  ! Human Wave! ${name(p['leader'] as string)} leads ${(p['units'] as string[]).filter((u) => u !== p['leader']).map(name).join(', ')} from ${(p['hexes'] as string[]).map(hexLabel).join(', ')} at ${hexLabel(p['target'] as string)} (ASLRB A25.23: 8 MF, +1 Morale, Lax, one Location per Impulse)` });
         break;
-      case 'asl.hw.step':
-        out.push({
-          seq: e.seq,
-          kind: 'move',
-          text: `  ➜ ${name(p['unit'] as string)} advances ${hexLabel(p['from'] as string)} → ${hexLabel(p['to'] as string)} (${p['cost']} MF, Impulse ${p['impulse']})`,
-        });
+      case 'asl.humanWave.impulse':
+        out.push({ seq: e.seq, kind: 'info', text: `  Human Wave Impulse ${p['impulse']}: ${(p['units'] as string[]).map(name).join(', ')} each act once, then the defender may fire at each Location (ASLRB D14.31, D14.32)` });
         break;
-      case 'asl.hw.hold':
-        out.push({
-          seq: e.seq,
-          kind: 'info',
-          text: `  ■ ${name(p['unit'] as string)} holds in place (Human Wave Impulse ${p['impulse']})`,
-        });
+      case 'asl.humanWave.impulseEnded':
+        out.push({ seq: e.seq, kind: 'info', text: `  Impulse ${p['impulse']} over: every HW Unit is charged ${p['mf']} MF (ASLRB D14.31)` });
         break;
-      case 'asl.hw.impulse':
-        if ((p['mf'] as number) > 0)
-          out.push({
-            seq: e.seq,
-            kind: 'info',
-            text: `  Impulse ${p['impulse']} over: every Human Wave unit is charged ${p['mf']} MF; the defender may fire at each Human Wave Location`,
-          });
-        else
-          out.push({
-            seq: e.seq,
-            kind: 'info',
-            text: `  Human Wave Impulse ${p['impulse']}: ${(p['units'] as string[]).map(name).join(', ')} each step one Location, then the defender may fire (ASLRB A25.232)`,
-          });
+      case 'asl.humanWave.step': {
+        const how = p['kind'] === 'wire' ? 'tries to get beneath the Wire in' : p['kind'] === 'above' ? 'climbs out of the entrenchment in' : p['kind'] === 'below' ? 'goes beneath the entrenchment in' : null;
+        const why = p['only'] ? ', its only option' : '';
+        const forced = p['forced'] ? ', forced toward the enemy (ASLRB A25.233)' : '';
+        out.push({ seq: e.seq, kind: 'move', text: how ? `  ➜ ${name(p['unit'] as string)} ${how} ${hexLabel(p['to'] as string)} (Impulse ${p['impulse']}${why})` : `  ➜ ${name(p['unit'] as string)} surges ${hexLabel(p['from'] as string)} → ${hexLabel(p['to'] as string)} (${p['cost']} MF, Impulse ${p['impulse']}${why}${forced})` });
         break;
-      case 'asl.hw.out':
-        out.push({ seq: e.seq, kind: 'info', text: `  ${name(p['unit'] as string)} leaves the Human Wave: ${p['why']}` });
+      }
+      case 'asl.humanWave.stays':
+        out.push({ seq: e.seq, kind: 'info', text: `  ${name(p['unit'] as string)} stays where it is (ASLRB A25.2322): ${p['why']}` });
         break;
-      case 'asl.hw.ended':
-        out.push({ seq: e.seq, kind: 'info', text: `  The Human Wave is over` });
+      case 'asl.humanWave.out':
+        out.push({ seq: e.seq, kind: 'info', text: `  ${name(p['unit'] as string)} is no longer a HW Unit: ${p['why']} (ASLRB A25.234)` });
+        break;
+      case 'asl.humanWave.minimumMove':
+        out.push({ seq: e.seq, kind: 'info', text: `  ${name(p['unit'] as string)}, wounded, spent its last MF as a Minimum Move: pinned and CX (ASLRB A25.232, A4.134)` });
+        break;
+      case 'asl.humanWave.ptcExempt':
+        out.push({ seq: e.seq, kind: 'info', text: `  ${name(p['unit'] as string)} takes no PTC: a HW Unit is exempt from pin results (ASLRB A25.23)` });
+        break;
+      case 'asl.humanWave.ended':
+        out.push({ seq: e.seq, kind: 'info', text: `  The Human Wave is over: ${p['why']}` });
         break;
       case 'asl.sewer.tc':
         out.push({

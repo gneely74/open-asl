@@ -147,9 +147,17 @@ export const BATTLE_HARDENING: Record<string, string> = {
   // Allied Minor.
   'al.437': 'al.457', 'al.457': 'al.458', 'al.458': 'fanatic',
   'al.227h': 'al.237h', 'al.237h': 'al.248h', 'al.248h': 'fanatic',
+  // Polish (A25.9): within the counters with the eagle.
+  'al.457.po': 'al.458.po', 'al.458.po': 'fanatic', 'al.237h.po': 'al.248h.po', 'al.248h.po': 'fanatic',
   // Italian.
   'it.336': 'it.346', 'it.346': 'it.447', 'it.347': 'it.447', 'it.447': 'fanatic',
   'it.126h': 'it.136h', 'it.136h': 'it.247h', 'it.137h': 'it.247h', 'it.247h': 'fanatic',
+  // The other SS (A25.11, A25.111 and the National Capabilities Chart's "(E)" rows): elite, so Fanatic. A SS MMC Replaced by
+  // a Conscript "is no longer considered SS" (A25.111): it Battle Hardens as a German Conscript does.
+  'ge.838.s': 'fanatic', 'ge.548.s': 'fanatic', 'ge.468.s': 'fanatic', 'ge.447.s': 'fanatic', 'ge.436.s': 'ge.447',
+  'ge.338h.s': 'fanatic', 'ge.238h.s': 'fanatic', 'ge.248h.s': 'fanatic', 'ge.237h.s': 'fanatic', 'ge.236h.s': 'ge.237h',
+  // Volksgrenadiers (A25.13): "A Volksgrenadier MMC that Battle Hardens becomes Fanatic", keeping its counter.
+  'ge.537': 'fanatic', 'ge.237h.vg': 'fanatic',
   // Leaders, every nationality.
   ...Object.fromEntries(
     ['ge', 'ru', 'am', 'br', 'it', 'al'].flatMap((n) => {
@@ -159,24 +167,136 @@ export const BATTLE_HARDENING: Record<string, string> = {
   ),
 };
 
+/** The Commissar counters (ASLRB A25.22, A25.224): the VASL Commissar layer's 10-0, 9-0 and 8+1. Full ASL only. */
+export const COMMISSAR_IDS = ['ru.L100c', 'ru.L90c', 'ru.L8p1c'] as const;
+
+/**
+ * The SS MMC of the full ASL set (A25.11, A25.111), with the National Capabilities Chart's German "(E)" rows: elite Class
+ * and their BPV. The SS 4-4-7/2-3-7 are "considered Elite Class" (A25.111; the chart's "(E) 4-4-7 8 / 2-3-7 4"); a SS
+ * 4-3-6/2-3-6 is a Conscript (A25.111: "Replaced by a Conscript MMC ... no longer considered SS"), with the German
+ * Conscript's BPV. VASL gives them all Class 1. Their printed underscore stands (Q&A [K33-ARE] to A25.11: "the counters
+ * stand on their own"); the Late War SS SSR changes it (`lateWarSsCounters`).
+ */
+export const SS_CLASS: Record<string, [quality: 'E' | 'C', bpv: number]> = {
+  'ge.838.s': ['E', 17], 'ge.338h.s': ['E', 7], 'ge.658.s': ['E', 15], 'ge.348h.s': ['E', 7], 'ge.548.s': ['E', 14], 'ge.238h.s': ['E', 6],
+  'ge.468.s': ['E', 14], 'ge.248h.s': ['E', 6], 'ge.447.s': ['E', 8], 'ge.237h.s': ['E', 4], 'ge.436.s': ['C', 5], 'ge.236h.s': ['C', 2],
+};
+
+/**
+ * The Assault Engineer counters (A25.01, H1.22: "MMC counters with a DC symbol"), elite (A25.01: "These Elite (1.25) MMC";
+ * VASL gives most of them Class 1), with the chart's AE rows' BPV (German 8-3-8 17 / 3-3-8 6, SS 8-3-8 18 / 3-3-8 7,
+ * Russian 6-2-8 13 / 3-2-8 5, American 7-4-7 15 / 3-3-7 6, British 6-4-8 15 / 3-3-8 6); an AE counter the chart has no
+ * row for takes the BPV of the same counter without the DC symbol. Japanese AE counters are not in the full ASL set.
+ */
+export const AE_BPV: Record<string, number> = {
+  'ge.838.ae': 17, 'ge.338h.ae': 6, 'ge.838.sae': 18, 'ge.338h.sae': 7, 'ru.628.ae': 13, 'ru.328h.ae': 5, 'am.747.ae': 15, 'am.337h.ae': 6,
+  'br.648.ae': 15, 'br.338h.ae': 6,
+  'ge.548.ae': 13, 'ge.238h.ae': 5, 'ge.468.ae': 13, 'ge.248h.ae': 5, 'ge.548.sae': 14, 'ge.238h.sae': 6, 'am.768.ae': 17, 'am.348h.ae': 7,
+  'al.458.ae': 12, 'al.248h.ae': 5, 'it.447.ae': 8, 'it.247h.ae': 3,
+};
+
+/**
+ * The Volksgrenadiers (A25.13): 2nd Line 5-3-7 squads and their 2-3-7 HS (the square "2"), with the chart's BPV (9 / 3).
+ * Their ELR Replacement is "the next lower quality unit of its size" (A19.13): the German Conscript 4-3-6 / 2-3-6; no
+ * Replacement or Battle Hardening leads to them ("Neither Heat of Battle nor ELR Replacement can transform a
+ * non-Volksgrenadier MMC into a Volksgrenadier MMC").
+ */
+export const VG_COUNTERS: Record<string, { bpv: number; elrReplacement: string }> = {
+  'ge.537': { bpv: 9, elrReplacement: 'ge.436' },
+  'ge.237h.vg': { bpv: 3, elrReplacement: 'ge.236h' },
+};
+
+/**
+ * The Polish counters (ASLRB A25.9): "Polish elite and 1st Line MMC, as well as Infantry crews, with the Polish eagle in the
+ * upper left-hand corner have their broken Morale Level increased by one on the counter; such squads have their FP
+ * underscored signifying Assault Fire capability" (the art prints both). BPV from the National Capabilities Chart's Polish
+ * rows (E 4-5-8 13 / 2-4-8 6, crew 2-2-8 8); the 1st Line 4-5-7 and 2-3-7, with no row of their own, take the Allied Minor
+ * 1st Line's (8 / 3). Their ELR chains are the VASL layer's: 4-5-8 to 4-5-7 to the Allied Minor Green 4-3-7 (HS likewise).
+ * Battle Hardened, a Polish counter becomes the next Polish one (elite: Fanatic); no other counter becomes a Polish one.
+ */
+export const POLISH_COUNTERS: Record<string, { bpv: number }> = {
+  'al.458.po': { bpv: 13 },
+  'al.457.po': { bpv: 8 },
+  'al.248h.po': { bpv: 6 },
+  'al.237h.po': { bpv: 3 },
+  'al.228c.po': { bpv: 8 },
+};
+
 /**
  * The full ASL counter set's additions to the Starter Kit's: the Unarmed counters, the SS squad and HS as elite Class
- * troops (A25.11: "SS squads/HS (6-5-8/3-4-8) are elite Class troops"; VASL gives them Class 1) with their BPV, the 10-3 leaders (a
- * 10-2 Battle Hardens to one, A15.3; ELR Replacement takes him to a 10-2, A19.13), the heroes, and the Battle Hardening
- * exchange of every Personnel counter.
+ * troops (A25.11: "SS squads/HS (6-5-8/3-4-8) are elite Class troops"; VASL gives them Class 1) with their BPV and the other
+ * SS counters (`SS_CLASS`), the Assault Engineers (`AE_BPV`, A25.01), the Volksgrenadiers (`VG_COUNTERS`, A25.13), the 10-3
+ * leaders (a 10-2 Battle Hardens to one, A15.3; ELR Replacement takes him to a 10-2, A19.13), the heroes, the Commissars
+ * (A25.22), and the Battle Hardening exchange of every Personnel counter.
  */
 export const aslExtraCounters = (base: Record<string, CounterDef> = {}): Record<string, CounterDef> => {
   // The "?" counter (A12.1): a piece of its own in full ASL, Dummies included.
   const out: Record<string, CounterDef> = { ...UNARMED_COUNTERS, ...HERO_COUNTERS, [CZ_DEF_ID]: { ...CZ_DEF }, [CZ5_DEF_ID]: { ...CZ5_DEF } };
-  // The SS BPV, from the National Capabilities Chart's SS row (6-5-8 15, 3-4-8 7): A16 tallies them (A1.4).
-  for (const [id, bpv] of [['ge.658.s', 15], ['ge.348h.s', 7]] as const) out[id] = { ...(COUNTERS[id] as MmcDef), quality: 'E', bpv };
+  // The SS, with the chart's BPV: A16 tallies them (A1.4).
+  for (const [id, [quality, bpv]] of Object.entries(SS_CLASS)) out[id] = { ...(COUNTERS[id] as MmcDef), quality, bpv };
+  // The Assault Engineers (A25.01): elite. One without an underscore is Replaced as its counter without the DC symbol is,
+  // a plain counter: "it loses all special capabilities" (A25.01); an underscored one splits into its own AE HS (A1.23).
+  for (const [id, bpv] of Object.entries(AE_BPV)) {
+    const d = COUNTERS[id] as MmcDef;
+    const plainId = id.endsWith('.sae') ? id.replace(/\.sae$/, '.s') : id.replace(/\.ae$/, '');
+    const plain = (out[plainId] ?? base[plainId]) as MmcDef | undefined;
+    const { elrReplacement: _printed, ...rest } = d;
+    out[id] = { ...rest, quality: 'E', bpv, ...(!d.elrExempt && plain?.elrReplacement ? { elrReplacement: plain.elrReplacement } : {}) };
+  }
+  for (const [id, v] of Object.entries(VG_COUNTERS)) out[id] = { ...(COUNTERS[id] as MmcDef), ...v };
+  // The Polish counters (A25.9). The plain Allied Minor broken sides come from the imported counters (A25.9 and its chart).
+  for (const [id, { bpv }] of Object.entries(POLISH_COUNTERS)) out[id] = { ...(COUNTERS[id] as MmcDef), bpv };
   for (const n of HERO_NATIONS) out[`${n}.L103`] = { ...(COUNTERS[`${n}.L103`] as SmcDef), elrReplacement: `${n}.L102` };
+  // The Commissars (A25.22, A25.224): by OB, or an 8-0/8-1 exchanged at setup. "Not subject to Unit Substitution" (A25.221):
+  // no ELR chain, and no Battle Hardening, "a form of Unit Substitution" (A15.3).
+  for (const id of COMMISSAR_IDS) out[id] = { ...(COUNTERS[id] as SmcDef) };
   for (const [id, to] of Object.entries(BATTLE_HARDENING)) {
     const d = out[id] ?? base[id];
     if (d && (d.kind === 'squad' || d.kind === 'hs' || d.kind === 'leader')) out[id] = { ...d, battleHardening: to };
   }
+  // An Assault Engineer is elite already: Battle Hardened, it becomes Fanatic and stays an Assault Engineer (A15.3, A25.01).
+  for (const id of Object.keys(AE_BPV)) out[id] = { ...(out[id] as MmcDef), battleHardening: 'fanatic' };
   return out;
 };
+
+/**
+ * Late War SS (ASLRB A25.111), by SSR: "the following special Unit Substitution (19.) rules apply for non-crew SS MMC [EXC: SS
+ * 8-3-8s/3-3-8s], as shown in the progression below": squads 6-5-8 → 5-4-8 → 4-4-7 → 4-3-6 and 4-6-8 → 4-4-7 → 4-3-6; HS
+ * 3-4-8 → 2-3-8 → 2-3-7 → 2-3-6 and 2-4-8 → 2-3-7 → 2-3-6 (a SS 5-4-8/2-3-8 Assault Engineer goes on as a plain SS 4-4-7/2-3-7:
+ * Replaced by a lower quality unit, it "loses all special capabilities", A25.01). "All non-crew SS MMC that Battle Harden
+ * follow the reverse of this progression [EXC: SS 4-4-7s/2-3-7s always Battle Harden to SS 4-6-8s/2-4-8s]": 5-4-8 → 6-5-8,
+ * 2-3-8 → 3-4-8, 4-4-7 → 4-6-8, 2-3-7 → 2-4-8; the 6-5-8, 4-6-8, 3-4-8 and 2-4-8 head the progression and are elite, so Fanatic
+ * (A15.3), as is an Assault Engineer (A25.01, counter kept). "The Morale Factor of Late War SS MMC [EXC: SS 8-3-8s/3-3-8s] is
+ * never considered underscored": not `elrExempt`, so A19.13 Replaces them where A1.23 would split or Disrupt. "Any SS MMC
+ * Replaced by a Conscript MMC is considered Inexperienced (19.3) for all purposes and is no longer considered SS": the SS
+ * 4-3-6/2-3-6 are Class C (`SS_CLASS`) and Battle Harden as German Conscripts (`BATTLE_HARDENING`).
+ */
+export const LATE_WAR_SS_CHAINS: Record<string, { elrReplacement?: string; battleHardening: string }> = {
+  'ge.658.s': { elrReplacement: 'ge.548.s', battleHardening: 'fanatic' },
+  'ge.548.s': { elrReplacement: 'ge.447.s', battleHardening: 'ge.658.s' },
+  'ge.548.sae': { elrReplacement: 'ge.447.s', battleHardening: 'fanatic' },
+  'ge.468.s': { elrReplacement: 'ge.447.s', battleHardening: 'fanatic' },
+  'ge.447.s': { elrReplacement: 'ge.436.s', battleHardening: 'ge.468.s' },
+  'ge.436.s': { battleHardening: 'ge.447' },
+  'ge.348h.s': { elrReplacement: 'ge.238h.s', battleHardening: 'fanatic' },
+  'ge.238h.s': { elrReplacement: 'ge.237h.s', battleHardening: 'ge.348h.s' },
+  'ge.238h.sae': { elrReplacement: 'ge.237h.s', battleHardening: 'fanatic' },
+  'ge.248h.s': { elrReplacement: 'ge.237h.s', battleHardening: 'fanatic' },
+  'ge.237h.s': { elrReplacement: 'ge.236h.s', battleHardening: 'ge.248h.s' },
+  'ge.236h.s': { battleHardening: 'ge.237h' },
+};
+
+/** A full ASL counter set with Late War SS applied (A25.111): the SS counters' progression, hardening and Morale. */
+export function lateWarSsCounters(counters: Record<string, CounterDef>): Record<string, CounterDef> {
+  const out = { ...counters };
+  for (const [id, v] of Object.entries(LATE_WAR_SS_CHAINS)) {
+    const d = out[id] as MmcDef | undefined;
+    if (!d) continue;
+    const { elrReplacement: _was, ...rest } = d;
+    out[id] = { ...rest, elrExempt: false, battleHardening: v.battleHardening, ...(v.elrReplacement ? { elrReplacement: v.elrReplacement } : {}) };
+  }
+  return out;
+}
 
 export interface AssetManifest {
   source: { vasl: string };
@@ -270,12 +390,14 @@ export const SK1_COUNTER_IDS: string[] = counterIds(SK1_NATIONALITY_CHART, ['ge'
 
 /**
  * The SK2 additions: British, Allied Minor and Italian infantry, then every crew, Gun, Light Mortar and Bazooka imported
- * (those with a row on the ASLSK To Hit Chart; see tools/vasl-import).
+ * (those with a row on the ASLSK To Hit Chart; see tools/vasl-import). The Polish crew with the eagle is full ASL only
+ * (A25.9, `POLISH_COUNTERS`): the Starter Kits have no Polish counters.
  */
 export const SK2_COUNTER_IDS: string[] = counterIds(
   SK2_NATIONALITY_CHART,
   ['br', 'al', 'it'],
   Object.values(COUNTERS)
+    .filter((d) => !(d.id in POLISH_COUNTERS))
     .filter((d) => d.kind === 'crew' || d.kind === 'gun' || (d.kind === 'sw' && (d.type === 'MTR' || !!d.latw)))
     .map((d) => d.id)
     .sort(),

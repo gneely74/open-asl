@@ -5,43 +5,43 @@
   "counters": {
     "al.127c": {
       "front": "counters/al127C.webp",
-      "back": "counters/alc7b.webp"
+      "back": "counters/alc6b.webp"
     },
     "al.227h": {
       "front": "counters/al227H.webp",
-      "back": "counters/alh6b.webp"
+      "back": "counters/alh5b.webp"
     },
     "al.228c": {
       "front": "counters/al228C.webp",
-      "back": "counters/alc8b.webp"
+      "back": "counters/alc7b.webp"
     },
     "al.237h": {
       "front": "counters/al237H.webp",
-      "back": "counters/alh6b.webp"
+      "back": "counters/alh5b.webp"
     },
     "al.248h": {
       "front": "counters/al248H.webp",
-      "back": "counters/alh7b.webp"
+      "back": "counters/alh6b.webp"
     },
     "al.248h.ae": {
       "front": "counters/al248Hae.webp",
-      "back": "counters/alh7b.webp"
+      "back": "counters/alh6b.webp"
     },
     "al.437": {
       "front": "counters/al437S.webp",
-      "back": "counters/als7b.webp"
+      "back": "counters/als6b.webp"
     },
     "al.457": {
       "front": "counters/al457S.webp",
-      "back": "counters/als7b.webp"
+      "back": "counters/als6b.webp"
     },
     "al.458": {
       "front": "counters/al458S.webp",
-      "back": "counters/als8b.webp"
+      "back": "counters/als7b.webp"
     },
     "al.458.ae": {
       "front": "counters/al458Sae.webp",
-      "back": "counters/als8b.webp"
+      "back": "counters/als7b.webp"
     },
     "al.ATR": {
       "front": "counters/alATR.webp",
@@ -1475,6 +1475,50 @@
     "x.unarmedh": {
       "front": "counters/Pris106HE.webp",
       "back": "counters/Pris106H.webp"
+    },
+    "al.228c.po": {
+      "front": "counters/al228C_po.webp",
+      "back": "counters/alc8b.webp"
+    },
+    "al.237h.po": {
+      "front": "counters/al237H_po.webp",
+      "back": "counters/alh6b.webp"
+    },
+    "al.248h.po": {
+      "front": "counters/al248H_po.webp",
+      "back": "counters/alh7b.webp"
+    },
+    "al.457.po": {
+      "front": "counters/al457S_po.webp",
+      "back": "counters/als7b.webp"
+    },
+    "al.458.po": {
+      "front": "counters/al458S_po.webp",
+      "back": "counters/als8b.webp"
+    },
+    "ru.L100c": {
+      "front": "counters/ruL100.webp",
+      "back": "counters/ruL100b.webp"
+    },
+    "ru.L8p1c": {
+      "front": "counters/ruL8p1c.webp",
+      "back": "counters/ruL80b.webp"
+    },
+    "ru.L90c": {
+      "front": "counters/ruL90.webp",
+      "back": "counters/ruL90b.webp"
+    },
+    "ge.537": {
+      "front": "counters/ge537S.webp",
+      "back": "counters/ges7b.webp"
+    },
+    "ge.237h.vg": {
+      "front": "counters/ge237H2.webp",
+      "back": "counters/geh6b.webp"
+    },
+    "ge.468.s": {
+      "front": "counters/ge468Ss.webp",
+      "back": "counters/ges9b.webp"
     }
   },
   "markers": {
@@ -1638,7 +1682,14 @@
     "SAN4": "markers/SAN4.webp",
     "SAN5": "markers/SAN5.webp",
     "SAN6": "markers/SAN6.webp",
-    "SAN7": "markers/SAN7.webp"
+    "SAN7": "markers/SAN7.webp",
+    "HumanWave": "markers/HumanWave.webp",
+    "HumanWaveB": "markers/HumanWaveB.webp",
+    "HumanDir": "markers/HumanDir.webp",
+    "Hexgrain": "markers/Hexgrain.webp",
+    "Lax": "markers/Lax.webp",
+    "H2HCC": "markers/H2HCC.webp",
+    "H2H": "markers/H2H.webp"
   },
   "boards": {
     "1": {

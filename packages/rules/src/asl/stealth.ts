@@ -1,16 +1,19 @@
 import type { GameEvent, Piece, QueryEnv, RuleModule, SideId } from '@asl/engine';
 import { defOf, statics } from '../common/pieces';
 import { isBroken } from '../sk1/status';
+import { isHwUnit } from './hwStatus';
+import { isAnzac, isGreen, isGurkha, isItalianNonElite } from './nationality';
 
 /**
  * Stealth and Lax (ASLRB A11.17, A11.18, A19.36), by SSR.
  *
  * - A11.17: "A SSR may bestow special powers of Stealth on Good Order troops"; such troops "receive a -1 drm to their
- *   Ambush status dr (11.4)" (and to the Concealment Growth, Searching and Search Casualties drs, which wait for the
- *   concealment rules, A12). The nationalities that are always Stealthy (ANZAC, Gurkhas, Finns, Partisans, Commandos,
- *   Japanese) are not in full ASL play.
- * - A11.18: "A SSR may penalize certain units as Lax"; "All Inexperienced Personnel are considered Lax" (A19.36); a Lax
- *   unit "must add +1 to its Ambush status dr". A Lax unit is never Stealthy (A11.17 "unless Lax").
+ *   Ambush status dr (11.4)", Concealment Growth, Searching and Search Casualties drs. "ANZAC, Gurkhas ... are always
+ *   considered Stealthy unless Lax": Gurkhas by the `gurkha` SSR; ANZAC by the `anzac` SSR, "unless Green" (A25.44, which
+ *   is narrower). Finns, Partisans, Commandos and the Japanese are not in full ASL play.
+ * - A11.18: "A SSR may penalize certain units as Lax"; "All Inexperienced Personnel are considered Lax" (A19.36); "Non-elite
+ *   Italian units are always Lax" (A25.64); a Lax unit "must add +1 to its Ambush status dr". A Lax unit is never Stealthy
+ *   (A11.17 "unless Lax").
  *
  * The scenario's `stealthy` / `lax` SSR names a side and, optionally, its counter types; the units carry the `stealthy` /
  * `lax` tag for the rest of the game, through Replacement and Reduction (the tag stays on the piece); with no counter types
@@ -34,12 +37,18 @@ const paramsOf = (env: QueryEnv, module: string): StealthParams[] =>
     .map((s) => s.params as unknown as StealthParams);
 const bySsr = (env: QueryEnv, module: string, side: SideId, defId: string) => paramsOf(env, module).some((q) => q.side === side && (!q.defs || q.defs.includes(defId)));
 
-/** Lax: by SSR, Inexperienced (ASLRB A11.18, A19.36), or berserk ("Berserk units are always Lax (11.18) in CC", A15.432). */
-export const isLax = (env: QueryEnv, p: Piece): boolean => p.tags[LAX] === true || p.tags['berserk'] === true || env.query('unit.inexperienced', { unit: p.id }, false);
-/** Stealthy for the Ambush dr: by SSR, Good Order (here: not broken; the dr is made before any Melee), and not Lax (ASLRB A11.17). */
-/** Stealthy: by SSR (the tag), or a hero or heroic leader, "always considered Stealthy" (ASLRB A15.24, A11.17). */
+/**
+ * Lax: by SSR, Inexperienced (ASLRB A11.18, A19.36), berserk ("Berserk units are always Lax (11.18) in CC", A15.432), a
+ * non-elite Italian (A25.64).
+ */
+export const isLax = (env: QueryEnv, p: Piece): boolean =>
+  p.tags[LAX] === true || p.tags['berserk'] === true || isHwUnit(p) || isItalianNonElite(env, p) || env.query('unit.inexperienced', { unit: p.id }, false);
+/**
+ * Stealthy: by SSR (the tag), a hero or heroic leader, "always considered Stealthy" (ASLRB A15.24, A11.17), a Gurkha (A11.17),
+ * an ANZAC unless Green (A25.44); Good Order (here: not broken; the dr is made before any Melee) and not Lax (A11.17).
+ */
 export const isStealthy = (env: QueryEnv, p: Piece): boolean =>
-  (p.tags[STEALTHY] === true || p.tags['heroic'] === true || !!(defOf(env, p) as { hero?: unknown }).hero) && !isBroken(p) && !isLax(env, p);
+  (p.tags[STEALTHY] === true || p.tags['heroic'] === true || !!(defOf(env, p) as { hero?: unknown }).hero || isGurkha(p) || (isAnzac(p) && !isGreen(env, p))) && !isBroken(p) && !isLax(env, p);
 
 export const aslStealthModule: RuleModule = {
   id: 'asl.stealth',

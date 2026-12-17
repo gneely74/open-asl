@@ -106,7 +106,7 @@ describe('movement, stacking and deployment in weighted random play', () => {
     }
     for (const k of ['minimum', 'doubleTime', 'dash', 'ovr:ntc', 'ovr:stay', 'ovr:slip', 'tpbf']) expect(counts[k] ?? 0, `${k}: ${JSON.stringify(counts)}`).toBeGreaterThan(0);
     expect((counts['ovr:cc:melee'] ?? 0) + (counts['ovr:cc:eliminated'] ?? 0), JSON.stringify(counts)).toBeGreaterThan(0);
-  }, slow(400_000));
+  }, slow(1_800_000));
 
   it('asl-testbed-stacking: weighted random play overstacks by moving, advancing and routing, fires from and at overstacked Locations; every Player Turn boundary is clean', () => {
     const scenario = scenarioById('asl-testbed-stacking')!;

@@ -127,6 +127,12 @@ export const HTH_RULES: Bullet[] = [
   { text: 'Results read as on the Close Combat Table: below the Kill # eliminates, equal is Casualty Reduction.', ref: 'SK1 3.8' },
 ];
 
+/** Full ASL: Gurkha Hand-to-Hand CC (ASLRB A25.43, J2.31). */
+export const HTH_GURKHA: Bullet[] = [
+  { lead: 'Gurkhas', text: 'full ASL: when unbroken Gurkha Infantry are the ATTACKER in a CC/Melee, or Ambush, the Gurkha player may make it Hand-to-Hand (the wheel entry "Hand-to-Hand (Gurkha)"), unless every Gurkha in it was Ambushed, is pinned or is withdrawing. It stays Hand-to-Hand for both sides while the Melee lasts.', ref: 'ASLRB A25.43, J2.31' },
+  { lead: '−1 DRM', text: 'full ASL: to each Gurkha Hand-to-Hand attack vs Infantry, unless every Gurkha in it is pinned or Unarmed. Never by or vs a vehicle or a pillbox occupant: they use the normal Kill Numbers.', ref: 'ASLRB A25.43' },
+];
+
 export const CC_LISTS: DrmList[] = [
   {
     title: 'CC DRM',
@@ -186,6 +192,15 @@ export const MORALE_LISTS: DrmList[] = [
 ];
 
 /** The drm the engine applies (packages/content tables.ts leaderCreation). */
+/** Full ASL only: the Commissar (ASLRB A25.22-A25.224). */
+export const COMMISSAR: Bullet[] = [
+  { lead: 'Setup', text: 'in a scenario dated 10/42 or earlier, one 8-0 may become a 9-0 Commissar and one 8-1 a 10-0 Commissar, never more Commissars than other leaders; an 8+1 only by OB.', ref: 'A25.22, A25.224' },
+  { lead: 'Checks', text: 'he takes a MC first in his Location; never a LLMC/LLTC himself; his loss gives one to every unit there, whatever its Morale.', ref: 'A25.221' },
+  { lead: '+1', text: 'Morale to every other friendly Infantry unit in his Location while he is unpinned and unbroken (not a Commissar or Morale 10 unit); no other leader’s DRM to their MC, TC or Rally.', ref: 'A25.221' },
+  { lead: 'Rally', text: 'he must try to rally every broken unit in his Location (his RPh action, rolled at the end of the RPh if not taken), with no DM; one that fails is Replaced by the next lower unit, else Reduced or eliminated. Broken, he must Self-Rally.', ref: 'A25.222' },
+  { lead: 'Berserk', text: 'every friendly Infantry unit in his Location goes berserk with him (not those immune to Heat of Battle). Never Replaced or Disrupted.', ref: 'A25.223, A25.221' },
+];
+
 export const LEADER_CREATION_DRM: Drm[] = [
   { group: 'drm' },
   { v: '−1', label: 'American, British or German', ref: 'SK1 5.3' },
@@ -234,6 +249,16 @@ export const MOVEMENT: Bullet[] = [
   { lead: 'Drift', text: 'full ASL, Mild Breeze: each original ⅝" SMOKE counter or Blaze drifts as many gray counters downwind as its DRM (gray WP +1 for WP), at the first RPh and each AFPh; gone with its source or a wind change, the furthest off as its source disperses.', ref: 'ASLRB A24.61' },
   { lead: 'Stacking', text: '3 squads (or equivalent) plus 4 SMC per side per hex.', ref: 'SK1 3.3' },
   { lead: 'Advance', text: 'one hex in the APh, into enemy hexes too; becomes CX if it takes all MF.', ref: 'SK1 3.7' },
+];
+
+/** Full ASL only: the Russian Human Wave (ASLRB A25.23-A25.234, D14.3-D14.32). */
+export const HUMAN_WAVE: Bullet[] = [
+  { lead: 'Declare', text: 'in the MPh, from a leader’s wheel: ≥ 1 MMC from each hex of a chain of ≥ 3 adjacent hexes (an average of 2 MMC a hex) and a leader, Good Order, unmoved, none beside an enemy unit; one of them sees the target within 8 hexes.', ref: 'A25.23' },
+  { lead: 'Grain', text: 'the Hex Grain (or alternate) through the target closest to such a unit, chosen on the map; its HW Direction counter points the way.', ref: 'A25.231' },
+  { lead: 'Impulse', text: '8 MF; each unit does one thing an Impulse: a Forward Location, a Side Location with an enemy unit, up/down, Wire or an entrenchment; it must enter a Forward Location with a Known enemy unit. No re-entry of a Location left, or one next to it.', ref: 'A25.232, A25.2322, A25.233' },
+  { lead: 'Range', text: 'a unit that moved away from the grain carries a HW Range counter and may not move farther from it.', ref: 'A25.2321' },
+  { lead: 'Fire', text: 'the defender fires only at each Impulse’s end, Location by Location in any order; mandatory TPBF at units that entered his Location.', ref: 'D14.32, A8.312' },
+  { lead: 'Status', text: 'no pins, PAATC, Heat of Battle or LLTC while a HW Unit; +1 Morale (unless broken) and Lax for the Player Turn.', ref: 'A25.23' },
 ];
 
 export const ROUT: Bullet[] = [

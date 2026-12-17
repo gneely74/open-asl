@@ -57,9 +57,23 @@ describe("the month's conditions", () => {
     expect(monthConditions({ ...s29, month: 5 })).toBe('grain is Open Ground');
   });
 
+  it('follows an SSR that puts grain in or out of season whatever the month, as the rules do', () => {
+    const s29 = scenarioById('sk-s29')!;
+    const inSeason = { module: 'season-override', params: { grain: true }, text: 'Grain is in season.' };
+    expect(monthConditions({ ...s29, month: 11, ssr: [...s29.ssr, inSeason] })).toBe('grain in season (SSR): Hindrance, 1½ MF');
+    expect(monthConditions({ ...s29, month: 7, ssr: [...s29.ssr, { ...inSeason, params: { grain: false } }] })).toBe('grain is Open Ground (SSR)');
+  });
+
   it('says nothing on boards without grain, or where an SSR makes the grain another terrain', () => {
     const s29 = scenarioById('sk-s29')!;
     expect(monthConditions({ ...s29, boards: [{ board: 'z', position: '0,0' }] })).toBeNull();
     expect(monthConditions(scenarioById('sk-s33')!)).toBeNull();
+  });
+});
+
+describe('counter notes', () => {
+  it('give a squad its broken Morale even when it equals the unbroken one (SK1 3.1: rally and MC against it)', () => {
+    expect(counterNotes(COUNTERS['ge.548']!)).toContain('morale 8 (8 broken)');
+    expect(counterNotes(COUNTERS['ge.238h']!)).toContain('morale 8 (7 broken)');
   });
 });

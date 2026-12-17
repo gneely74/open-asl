@@ -12,6 +12,7 @@ import { isKnownTo } from '../sk1/known';
 import { T, inMelee, isBroken, mmc, pieceOf, setTags, smc } from '../sk1/status';
 import { splitSquad } from '../sk1/setupDeploy';
 import { pieceLabel } from '../labels';
+import { isSsUnit } from './nationality';
 import type { IftResult } from '../common/statics';
 import {
   ABANDONED_BY,
@@ -191,14 +192,13 @@ const reAsk = (ctx: Ctx, d: Decision) => {
 
 // ---------------------------------------------------------------------------------------------------- Massacre
 
-const isSsDef = (p: Piece) => /^ge\..*\.s$/.test(p.defId);
 /** Why `unit` may not Massacre the Unarmed units `targets` now (A20.4), or null. */
 export function massacreIllegal(env: QueryEnv, side: SideId, unit: PieceId, targets: PieceId[]): string | null {
   const p = env.state.pieces[unit];
   if (!p || p.side !== side || p.loc.kind !== 'hex') return 'Not your unit';
   if (!['PFPh', 'DFPh', 'AFPh'].includes(env.state.phase)) return 'Only in its fire phase (ASLRB A20.4)';
   if (!mmc(env, p) && !smc(env, p)) return 'Only Infantry (ASLRB A20.4)';
-  if (!(defOf(env, p).nationality === 'ru' || defOf(env, p).nationality === 'ja' || isSsDef(p))) return 'Only Russian, SS or Japanese Infantry Massacre (ASLRB A20.4)';
+  if (!(defOf(env, p).nationality === 'ru' || defOf(env, p).nationality === 'ja' || isSsUnit(env, p))) return 'Only Russian, SS or Japanese Infantry Massacre (ASLRB A20.4)';
   const loc = locOf(env.state, p)!;
   if (inMelee(env, loc)) return 'In Melee (ASLRB A20.4)';
   if (isBroken(p) || !isArmedPersonnel(env, p)) return 'Broken or Unarmed: it fires nothing (ASLRB A20.4)';

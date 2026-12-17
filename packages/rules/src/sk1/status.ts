@@ -35,6 +35,12 @@ export const T = {
    *  so the counter is drawn on him even when the SW is gone, while his own FP stays free to fire separately. */
   firedSwAs: 'firedSwAs',
   /**
+   * The SW the unit has fired this Player Turn, their ids joined by commas (each IFT attack or To Hit shot): two of them forfeit a squad's own FP
+   * for the rest of the Player Turn (SK1 4.0, ASLRB A7.351), whichever phases they fired in. A fire marker cannot tell
+   * this: a unit firing again flips all its SW to Final Fire, fired or not (SK1 3.3.1). Cleared with `firedSw`.
+   */
+  swUsed: 'swUsed',
+  /**
    * A SMC helped another SMC of his Location fire that SMC's MG this phase (SK1/SK4 4.1 "two SMC stacked together may fire
    * any one MG at full FP"; ASLRB A9.12): his one SW use of the phase (SK1 4.0), so he directs nothing then. Cleared with
    * `firedSw`.
@@ -120,6 +126,11 @@ declare module '@asl/engine' {
      * Kit; full ASL, a leader gone berserk in this attack until his Berserk TCs (ASLRB A15.41, Q&A to A15.1 & A15.41).
      */
     'leadership.stillLends': { ctx: { leader: PieceId }; value: boolean };
+    /**
+     * Whether `leader`'s DRM may not be applied to `unit`'s morale activity (a MC, PTC/TC or Rally) where it stands: none in
+     * the Starter Kit; full ASL: in the Location of an unpinned, unbroken Commissar (ASLRB A25.221).
+     */
+    'leadership.moraleBarred': { ctx: { leader: PieceId; unit: PieceId }; value: boolean };
     /** Inexperienced penalties apply (SK1 5.4). */
     'unit.inexperienced': { ctx: { unit: PieceId }; value: boolean };
     /** Inherent Portage Capacity. */
@@ -354,6 +365,7 @@ export const lendsLeadershipTo = (env: QueryEnv, leader: Piece, to: Piece) =>
   leader.side === to.side &&
   !isPinned(leader) &&
   (isGoodOrder(env, leader) || env.query('leadership.stillLends', { leader: leader.id }, false)) &&
+  !env.query('leadership.moraleBarred', { leader: leader.id, unit: to.id }, false) &&
   (!smc(env, to) || env.query('unit.morale', { unit: leader.id }, smc(env, leader)?.morale ?? 0) > env.query('unit.morale', { unit: to.id }, smc(env, to)!.morale));
 
 /** The best (most negative) leadership DRM among usable leaders, or 0. */

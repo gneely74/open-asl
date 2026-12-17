@@ -1,5 +1,5 @@
 import type { Action, Decision, Engine, GameEvent, GameState, HexId, PieceId, SideId } from '@asl/engine';
-import { CZ_WINDOW, defOf, hexOfLoc, SNIPER_CHOICE_DECISION, SNIPER_PLACE_DECISION, SNIPER_REPOSITION_DECISION, bestGoodOrderLeadership, byId, moveState, nearestSpine, sideToward, sniperPinned, sniperPlacement, statics, type FortPlacement } from '@asl/rules';
+import { CZ_WINDOW, defOf, hexOfLoc, SNIPER_CHOICE_DECISION, SNIPER_PLACE_DECISION, SNIPER_REPOSITION_DECISION, bestGoodOrderLeadership, byId, hwCandidates, moveState, nearestSpine, sideToward, sniperPinned, sniperPlacement, statics, type FortPlacement } from '@asl/rules';
 
 /*
  * DEV FIXTURES: named positions to start a play test from (development builds only).
@@ -3980,6 +3980,279 @@ DEV_FIXTURES.push(
     build(f) {
       demolitionSetup(f, { 'ru.458#2': 'uM6', 'ru.426#2': 'uL6' }, { 'ge.467#2': 'uS6' }, { setDc: [{ dc: 2, loc: 'uO6', detonator: 'ru.458#2', hidden: true }, { dc: 3, loc: 'uO7', detonator: 'ru.426#2', hidden: true }] });
       f.until('MPh', { turn: 1, attacker: 'ge' });
+    },
+  },
+);
+
+/*
+ * T21 Full ASL Test Bed: Russians (ASLRB A25.11, A25.2-A25.234). The Germans set up first on/between hexrows C and Q, the
+ * Russians on/between R and GG, and the Russians move first. Units not named go where the helper puts them: the Germans down
+ * hexrow C (far from the fighting), the Russians down hexrows GG and FF. No "?" unless named.
+ */
+const GE_T21: [string, number][] = [['ge.L91', 1], ['ge.L80', 1], ['ge.658.s', 1], ['ge.658.s', 2], ['ge.348h.s', 1], ['ge.467', 1], ['ge.467', 2], ['ge.838', 1]];
+const RU_T21: [string, number][] = [
+  ['ru.L91', 1], ['ru.L81', 1], ['ru.L80', 1], ['ru.L80', 2], ['ru.L8p1c', 1],
+  ['ru.447', 1], ['ru.447', 2], ['ru.447', 3], ['ru.447', 4], ['ru.447', 5], ['ru.447', 6], ['ru.447', 7],
+  ['ru.426', 1], ['ru.426', 2], ['ru.426', 3], ['ru.226h', 1], ['ru.226h', 2], ['ru.228c', 1], ['ru.T34M41', 1],
+];
+interface RussiansSetup {
+  ru?: Record<string, string>;
+  ge?: Record<string, string>;
+  /** German units under OB "?" (A12.11) and Dummy stacks by hex. */
+  concealed?: string[];
+  dummies?: Record<string, number>;
+  /** The 8-0 / 8-1 leaders made Commissars at setup (A25.22), "def#n". */
+  commissars?: string[];
+  /** Stop before the Russian setup (the German setup made). */
+  geOnly?: boolean;
+}
+function russiansSetup(f: FixtureBuilder, o: RussiansSetup = {}) {
+  const geAt: Record<PieceId, HexId> = {};
+  GE_T21.forEach(([def, n], i) => (geAt[byKey(f, 'ge', key(def, n))] = o.ge?.[key(def, n)] ?? `uC${i + 1}`));
+  const concealed = (o.concealed ?? []).map((k) => byKey(f, 'ge', k));
+  f.setup('ge', geAt, {}, { concealed, dummies: o.dummies ?? {}, noCz: Object.keys(geAt).filter((u) => !concealed.includes(u)).sort() });
+  if (o.geOnly) return;
+  const ruAt: Record<PieceId, HexId> = {};
+  RU_T21.forEach(([def, n], i) => (ruAt[byKey(f, 'ru', key(def, n))] = o.ru?.[key(def, n)] ?? (i < 10 ? `uGG${i + 1}` : `uFF${i - 9}`)));
+  f.setup('ru', ruAt, {}, { noCz: 'all', commissars: (o.commissars ?? []).map((k) => byKey(f, 'ru', k)) });
+}
+/** The Human Wave chain of the T21 fixtures: four hexes of `col` (rows 6-9), two MMC each, the 9-1 and the 8-1 in its middle. */
+const hwChain = (col: string): Record<string, string> => ({
+  'ru.447#6': `u${col}6`, 'ru.447#2': `u${col}6`,
+  'ru.447#3': `u${col}7`, 'ru.447#4': `u${col}7`, 'ru.L91#1': `u${col}7`,
+  'ru.447#5': `u${col}8`, 'ru.426#1': `u${col}8`, 'ru.L81#1': `u${col}8`,
+  'ru.426#2': `u${col}9`, 'ru.426#3': `u${col}9`,
+  'ru.T34M41#1': 'uX3',
+});
+
+DEV_FIXTURES.push(
+  {
+    id: 'commissar-substitution',
+    scenarioId: 'asl-testbed-russians',
+    title: 'Commissars at setup: an 8-0 for a 9-0 Commissar or an 8-1 for a 10-0 Commissar (A25.22, A25.224)',
+    description:
+      'The Russian setup, September 1942. Place the two 8-0s and the 8-1 on the map and right-click one: "Make 9-0 Commissar" (an 8-0) or "Make 10-0 Commissar" (the 8-1) is offered. Take one: the badge says the leader becomes a Commissar on Confirm, and "Make 8-0 again" undoes it. Then the other entries are greyed with the reason: the second 8-0 because one 8-0 is made already, the 8-1 because the scenario may not begin with more Commissars than other leaders (the 8+1 is a Commissar from the start: three Commissars against two leaders, A25.22). The 8+1 Commissar has no such entry (A25.224).',
+    build(f) {
+      russiansSetup(f, { geOnly: true });
+    },
+  },
+  {
+    id: 'commissar-rally',
+    scenarioId: 'asl-testbed-russians',
+    title: 'The Commissar must rally his Location: no DM, Replacement or elimination on a failure; a broken Commissar must Self-Rally (A25.221, A25.222)',
+    description:
+      'Russian Turn 1 Rally Phase. In the DD4 woods a 9-0 Commissar (an 8-0 exchanged at setup) and a 9-1 stand with a broken 4-4-7 (DM), a broken 4-2-6, a broken 2-2-6 HS, a broken 2-2-8 crew and a broken 8-0. Right-click DD4: "Rally all (Commissar)" comes first, with a "must" hint; the 9-1\'s rally entries are refused (the Commissar must rally them and no other leader\'s DRM applies), and the Commissar\'s other entries are greyed. Take it: no DM DRM; each unit rallies at Morale +1, or fails and is Replaced (the 4-4-7 becomes a 4-2-6), Reduced (the 4-2-6 becomes a 2-2-6) or eliminated (the HS, the crew), with a "Commissar" float and a toast (A25.222). In EE4 the 8+1 Commissar is broken: his only entry is "Self-Rally (must)" (A25.221). Untaken, both are rolled for as the Russian side ends its RPh.',
+    build(f) {
+      russiansSetup(f, {
+        commissars: ['ru.L80#1'],
+        ru: { 'ru.L80#1': 'uDD4', 'ru.L91#1': 'uDD4', 'ru.447#7': 'uDD4', 'ru.426#1': 'uDD4', 'ru.226h#1': 'uDD4', 'ru.228c#1': 'uDD4', 'ru.L80#2': 'uDD4', 'ru.L8p1c#1': 'uEE4' },
+      });
+      f.until('RPh', { turn: 1, attacker: 'ru' });
+    },
+  },
+  {
+    id: 'commissar-mc',
+    scenarioId: 'asl-testbed-russians',
+    title: 'A Commissar takes the MC first, raises his Location\'s Morale and lends no DRM; his loss is a LLMC for every unit there (A25.221)',
+    description:
+      'German Turn 1 Prep Fire Phase. In the open at T7 the 8+1 Commissar stands with the 9-1 and two 4-4-7; the German 4-6-7 with the MMG is in the P7 building, four hexes away. Hover T7: each 4-4-7 shows Morale 8 and the 9-1 Morale 10 (+1 Commissar). Fire the MMG and the 4-6-7 at T7: the Commissar takes his MC first; the 9-1 lends no DRM to anyone there (the Commissar bars it); a broken 9-1 causes no LLTC for the Commissar; a broken or eliminated Commissar makes every unit of T7, the 9-1 included, take a LLMC (A25.221, A10.2).',
+    build(f) {
+      russiansSetup(f, { ru: { 'ru.L8p1c#1': 'uT7', 'ru.L91#1': 'uT7', 'ru.447#3': 'uT7', 'ru.447#4': 'uT7' }, ge: { 'ge.467#1': 'uP7' } });
+      f.until('PFPh', { turn: 1, attacker: 'ge' });
+    },
+  },
+  {
+    id: 'hw-declare',
+    scenarioId: 'asl-testbed-russians',
+    title: 'Declaring a Human Wave: a chain of four hexes, two leaders, a "?" target six hexes away (A25.23, A25.231)',
+    description:
+      'Russian Turn 1 Movement Phase. Down hexrow U (U6-U9) stand eight MMC, two a hex (the 4-4-7 in U6 carries the LMG; the MMG would put a squad over its IPC, A25.232), with the 9-1 in U7 and the 8-1 in U8; in the O8 building, six hexes west, the German 4-6-7 with the MMG and the 9-1 are under a "?". Right-click the 9-1: "Human Wave…" opens the draft: the chain\'s hexes light violet; click each to tick its units, then click O8 as the target (in LOS within eight hexes): the candidate Hex Grains are drawn with HW Direction counters; click one, then "Declare Human Wave (8 MMC, 4 hexes)" on the wheel. Untick a hex down to two hexes and the entry is greyed: a chain needs three hexes (A25.23). The units lose any "?" and have 8 MF, +1 Morale and are Lax for the Player Turn.',
+    build(f) {
+      russiansSetup(f, { ru: hwChain('U'), ge: { 'ge.467#1': 'uO8', 'ge.L91#1': 'uO8' }, concealed: ['ge.467#1', 'ge.L91#1'] });
+      f.until('MPh', { turn: 1, attacker: 'ru' });
+    },
+  },
+  {
+    id: 'hw-impulses',
+    scenarioId: 'asl-testbed-russians',
+    title: 'A Human Wave under way: Forward and Side Locations, forced entry, mandatory TPBF and First Fire at each Impulse\'s end (A25.2311-A25.234, A8.312)',
+    description:
+      'Russian Turn 1 Movement Phase, a Human Wave just declared: eight MMC, two leaders, down hexrow T (T6-T9), toward the German 4-6-7 with the MMG and the 9-1 in the open at Q7; the German 8-0 stands alone at Q9. Click a HW unit: its Forward Locations light green, a Side Location with an enemy amber; a unit with one option moves by itself. At the end of each Impulse the German gets one First Fire window per HW Location ("Fire at this Human Wave Location now" on its wheel). Two Impulses later the units beside Q7 must enter it (the red ring, A25.233); every MMC that entered it that Impulse takes the 4-6-7\'s mandatory TPBF at once (A8.312), and the 8-0 at Q9 is overrun automatically if a HW unit enters his hex (A25.232). Then the CC counters; the wave ends when no HW unit can enter a new Location (A25.234).',
+    build(f) {
+      russiansSetup(f, { ru: hwChain('T'), ge: { 'ge.467#1': 'uQ7', 'ge.L91#1': 'uQ7', 'ge.L80#1': 'uQ9' } });
+      f.until('MPh', { turn: 1, attacker: 'ru' });
+      const decl = hwCandidates(f.engine.env(f.state), 'ru').find((c) => c.target === 'uQ7');
+      if (!decl) throw new Error('Fixture: no Human Wave toward Q7');
+      f.act({ type: 'hw.declare', ...decl });
+    },
+  },
+  {
+    id: 'ewd-afv',
+    scenarioId: 'asl-testbed-russians',
+    title: 'Early War Doctrine: the T-34 moves before any Russian Infantry, or not at all (A25.212)',
+    description:
+      'Russian Turn 1 Movement Phase, Early War Doctrine in effect. The T-34 M41 stands in the open at W7, unmoved; a 4-4-7 with the 9-1 is at W6. Right-click the 4-4-7: its Move entry carries the hint that the T-34 must move first. Move the 4-4-7 one hex anyway: the T-34\'s Move is now greyed, "Early War Doctrine: an AFV moves before any Infantry, and Infantry has moved this MPh (ASLRB A25.212)". In the next Russian MPh it may move first again.',
+    build(f) {
+      russiansSetup(f, { ru: { 'ru.T34M41#1': 'uW7', 'ru.447#1': 'uW6', 'ru.L91#1': 'uW6' } });
+      f.until('MPh', { turn: 1, attacker: 'ru' });
+    },
+  },
+  {
+    id: 'ss-vs-russians',
+    scenarioId: 'asl-testbed-russians',
+    title: 'SS facing Russians: only broken, never Disrupted; no RtPh surrender; no Assault Fire in 1942 (A25.11, A19.12)',
+    description:
+      'Russian Turn 1 Prep Fire Phase. A SS 6-5-8 and a SS 3-4-8 HS stand in the open at Q8; the Russian 4-4-7s with the MMG and the LMG and the 9-1 are at T8, three hexes east. Fire at Q8: a SS unit failing its MC by more than its ELR is never Disrupted (the log names the rule); hover Q8: "SS facing Russians: only broken, never Disrupted; never surrenders (ASLRB A25.11)". A broken SS unit next to a Russian in the RtPh routs or is eliminated, but never surrenders (A20.21). In 1942 the 6-5-8 has no Assault Fire (A25.11: 1944-45).',
+    build(f) {
+      russiansSetup(f, { ru: { 'ru.447#1': 'uT8', 'ru.447#2': 'uT8', 'ru.L91#1': 'uT8' }, ge: { 'ge.658.s#1': 'uQ8', 'ge.348h.s#1': 'uQ8' } });
+      f.until('PFPh', { turn: 1, attacker: 'ru' });
+    },
+  },
+);
+
+/*
+ * T22 Full ASL Test Bed: British and Italians (ASLRB A25.43, A25.44, A25.6-A25.64, A25.9). The Italians set up first on/between
+ * hexrows Q and GG, the British and Greeks on/between C and P, and the British move first. Units not named: the Italians down
+ * hexrow GG, the British down hexrow C. No "?".
+ */
+const IT_T22: [string, number][] = [['it.L91', 1], ['it.L80', 1], ['it.447', 1], ['it.347', 1], ['it.347', 2], ['it.346', 1], ['it.346', 2], ['it.336', 1], ['it.336', 2]];
+const BR_T22: [string, number][] = [['br.L91', 1], ['br.L81', 1], ['br.457', 1], ['br.457', 2], ['br.447', 1], ['br.447', 2], ['br.436', 1], ['al.L81', 1], ['al.458', 1], ['al.457', 1]];
+function commonwealthSetup(f: FixtureBuilder, br: Record<string, string> = {}, it: Record<string, string> = {}) {
+  const itAt: Record<PieceId, HexId> = {};
+  IT_T22.forEach(([def, n], i) => (itAt[byKey(f, 'it', key(def, n))] = it[key(def, n)] ?? `uGG${i + 1}`));
+  f.setup('it', itAt, {}, { noCz: 'all' });
+  const brAt: Record<PieceId, HexId> = {};
+  BR_T22.forEach(([def, n], i) => (brAt[byKey(f, 'br', key(def, n))] = br[key(def, n)] ?? `uC${i + 1}`));
+  f.setup('br', brAt, {}, { noCz: 'all' });
+}
+/** The British Turn 1 to its APh, `units` ("def#n") advancing into `to`, then on to the CCPh. */
+function advanceToCc(f: FixtureBuilder, units: string[], to: HexId) {
+  f.until('APh', { turn: 1, attacker: 'br' });
+  f.advance(units.map((k) => byKey(f, 'br', k)), to);
+  f.until('CCPh', { turn: 1, attacker: 'br' });
+}
+
+DEV_FIXTURES.push(
+  {
+    id: 'gurkha-hth',
+    scenarioId: 'asl-testbed-commonwealth',
+    title: 'Gurkha Hand-to-Hand CC: at the Gurkha player\'s option, with -1 to their attacks (A25.43, J2.31)',
+    description:
+      'British Turn 1 Close Combat Phase. Two Gurkha 4-5-7s (one with the LMG) have advanced from P4 into the Q4 orchard, onto an Italian 3-4-7. After the Ambush dr, right-click Q4 (or use the CC panel\'s footer): "Hand-to-Hand (Gurkha)" makes this CC Hand-to-Hand: the H-t-H CC counter replaces the CC counter, the preview shows the Hand-to-Hand Kill Numbers and -1 Gurkha Hand-to-Hand (A25.43). It is refused if every Gurkha was Ambushed or is pinned, and never by or vs a vehicle or pillbox occupant. A Melee stays Hand-to-Hand into the next Player Turn, for both sides; the counter goes with the Melee.',
+    build(f) {
+      commonwealthSetup(f, { 'br.457#1': 'uP4', 'br.457#2': 'uP4' }, { 'it.347#1': 'uQ4' });
+      advanceToCc(f, ['br.457#1', 'br.457#2'], 'uQ4');
+    },
+  },
+  {
+    id: 'italian-lax',
+    scenarioId: 'asl-testbed-commonwealth',
+    title: 'Non-elite Italians are Lax: +1 to their Ambush dr; the elite 4-4-7 is not (A25.64, A11.18, A11.4)',
+    description:
+      'British Turn 1 Advance Phase. The Green 4-3-6 is in P4 with no leader, so it is Inexperienced: never Stealthy and itself Lax (A19.2, A19.3, A19.36); it is next to an Italian 3-4-6 in the Q4 orchard. The British 8-1 with a 4-4-7 (ANZAC) is in P5 next to the elite Italian 4-4-7 in the open at Q5. Advance the 4-3-6 into Q4: in the CCPh the Ambush dr shows "+1 Lax" for both sides (A25.64, A11.18). Hover Q4: "Non-elite Italian: always Lax; …". The elite 4-4-7 is never Lax. Lax also adds 1 to the Italians\' Concealment Growth dr and to a Search\'s dr against them (A11.18).',
+    build(f) {
+      commonwealthSetup(f, { 'br.436#1': 'uP4', 'br.447#1': 'uP5', 'br.L81#1': 'uP5' }, { 'it.346#1': 'uQ4', 'it.447#1': 'uQ5' });
+      f.until('APh', { turn: 1, attacker: 'br' });
+    },
+  },
+  {
+    id: 'italian-capture',
+    scenarioId: 'asl-testbed-commonwealth',
+    title: 'Capturing Italians: no +1 against non-elite Italians; captured Italians never escape (A25.63, A20.22, A20.55)',
+    description:
+      'British Turn 1 Close Combat Phase. A Gurkha 4-5-7 and the 9-1 have advanced into the Q4 orchard onto an Italian 3-4-7 and the elite Italian 4-4-7. Declare the CC as a capture attempt: against the 3-4-7 there is no +1 for the capture (A25.63), against the elite 4-4-7 the usual +1 (A20.22). A captured Italian never attempts escape (A25.63).',
+    build(f) {
+      commonwealthSetup(f, { 'br.457#1': 'uP4', 'br.L91#1': 'uP4' }, { 'it.347#1': 'uQ4', 'it.447#1': 'uQ4' });
+      advanceToCc(f, ['br.457#1', 'br.L91#1'], 'uQ4');
+    },
+  },
+  {
+    id: 'anzac-stealth',
+    scenarioId: 'asl-testbed-commonwealth',
+    title: 'ANZAC are Stealthy unless Green: -1 to their Ambush dr (A25.44, A11.17)',
+    description:
+      'British Turn 1 Close Combat Phase. The two ANZAC 4-4-7s have advanced from P4 into the Q4 orchard onto an Italian 3-3-6 (Lax: +1, A25.64). The Ambush dr shows -1 Stealthy for the ANZAC and +1 Lax for the Italians. Hover the 4-4-7s: "ANZAC: Stealthy while in Good Order (ASLRB A25.44)". The Green 4-3-6 is not ANZAC and never Stealthy.',
+    build(f) {
+      commonwealthSetup(f, { 'br.447#1': 'uP4', 'br.447#2': 'uP4' }, { 'it.336#1': 'uQ4' });
+      advanceToCc(f, ['br.447#1', 'br.447#2'], 'uQ4');
+    },
+  },
+  {
+    id: 'greek-morale',
+    scenarioId: 'asl-testbed-commonwealth',
+    title: 'Greeks against an all-Italian OB: broken Morale one higher (A25.9)',
+    description:
+      'British Turn 1 Rally Phase. The Greek 4-5-8 and 4-5-7 began play broken in E3 (by special rule). Hover them: broken Morale 8 and 7, one above the printed 7 and 6, because the Greeks face an all-Italian OB (A25.9). The Greek 8-1 is next to them in F3, so he cannot rally them (A10.6); one of them may try to Self-Rally against those Morale Levels, at +1 and +4 DM (A10.6, A10.62, A10.63).',
+    build(f) {
+      commonwealthSetup(f, { 'al.458#1': 'uE3', 'al.457#1': 'uE3', 'al.L81#1': 'uF3' });
+      f.until('RPh', { turn: 1, attacker: 'br' });
+    },
+  },
+);
+
+/*
+ * T23 Full ASL Test Bed: Late War (ASLRB A25.01, A25.1-A25.13, A25.31, A25.9). The Germans set up first on/between hexrows C and
+ * P, the Americans on/between Q and GG, and the Americans move first. Units not named: the Germans down hexrow C, the Americans
+ * down hexrow GG. No "?".
+ */
+const GE_T23: [string, number][] = [['ge.L91', 1], ['ge.L81', 1], ['ge.658.s', 1], ['ge.548.s', 1], ['ge.468.s', 1], ['ge.447.s', 1], ['ge.838.sae', 1], ['ge.537', 1], ['ge.537', 2], ['ge.838', 1], ['ge.pzivj', 1]];
+const AM_T23: [string, number][] = [['am.L91', 1], ['am.L81', 1], ['am.747', 1], ['am.747', 2], ['am.747.ae', 1], ['am.666', 1], ['am.666', 2], ['al.458.po', 1]];
+function lateWarSetup(f: FixtureBuilder, ge: Record<string, string> = {}, am: Record<string, string> = {}) {
+  const geAt: Record<PieceId, HexId> = {};
+  GE_T23.forEach(([def, n], i) => (geAt[byKey(f, 'ge', key(def, n))] = ge[key(def, n)] ?? (i < 10 ? `uC${i + 1}` : `uD${i - 9}`)));
+  f.setup('ge', geAt, {}, { noCz: 'all' });
+  const amAt: Record<PieceId, HexId> = {};
+  AM_T23.forEach(([def, n], i) => (amAt[byKey(f, 'am', key(def, n))] = am[key(def, n)] ?? `uGG${i + 1}`));
+  f.setup('am', amAt, {}, { noCz: 'all' });
+}
+
+DEV_FIXTURES.push(
+  {
+    id: 'lw-ss-elr',
+    scenarioId: 'asl-testbed-late-war',
+    title: 'Late War SS and Volksgrenadiers under fire at ELR 1: the SS progression, no split, a SS Conscript no longer SS (A25.111, A25.13)',
+    description:
+      'U.S. Turn 1 Prep Fire Phase. In the open at O7 stand the SS 6-5-8, 5-4-8 and 4-4-7; at P8 the two Volksgrenadier 5-3-7; the Americans (both 7-4-7 with the MMG, the 9-1) are at R7 and R8. German ELR 1. A SS squad failing its MC by more than 1 is Replaced down the Late War progression: 6-5-8 to 5-4-8 to 4-4-7 to 4-3-6, never split into HS (Late War SS are never underscored, A25.111); a SS 4-3-6 is a Conscript, no longer SS. A Volksgrenadier is Replaced by a 4-3-6 (A25.13). On an Original 2 MC, Heat of Battle may Battle Harden them: SS up the same chain (a 4-4-7 to a 4-6-8), a Volksgrenadier to Fanatic, keeping its counter.',
+    build(f) {
+      lateWarSetup(f, { 'ge.658.s#1': 'uO7', 'ge.548.s#1': 'uO7', 'ge.447.s#1': 'uO7', 'ge.537#1': 'uP8', 'ge.537#2': 'uP8' }, { 'am.747#1': 'uR7', 'am.L91#1': 'uR7', 'am.747#2': 'uR8' });
+      f.until('PFPh', { turn: 1, attacker: 'am' });
+    },
+  },
+  {
+    id: 'ss-assault-fire',
+    scenarioId: 'asl-testbed-late-war',
+    title: 'SS Assault Fire in 1945: the 6-5-8, 4-6-8 and 4-4-7 SS squads (A25.11, A7.36)',
+    description:
+      'German Turn 1 Advancing Fire Phase. The SS 6-5-8, 4-6-8 and 4-4-7 are in the open at O9, the 8-3-8 at O10; the U.S. 6-6-6s moved into the open at Q9, two hexes away. Fire them in the AFPh: each SS squad adds Assault Fire\'s +1 FP after halving (A7.36), which A25.11 gives the 6-5-8, 4-6-8 and 4-4-7 SS in 1944-45; the 8-3-8 beside them prints its own.',
+    build(f) {
+      lateWarSetup(f, { 'ge.658.s#1': 'uO9', 'ge.468.s#1': 'uO9', 'ge.447.s#1': 'uO9', 'ge.838#1': 'uO10' }, { 'am.666#1': 'uR9', 'am.666#2': 'uR9' });
+      f.until('MPh', { turn: 1, attacker: 'am' });
+      f.move([f.unit('am', 'am.666', 1), f.unit('am', 'am.666', 2)], ['uQ9']);
+      f.until('AFPh', { turn: 1, attacker: 'ge' });
+    },
+  },
+  {
+    id: 'ae-smoke',
+    scenarioId: 'asl-testbed-late-war',
+    title: 'Assault Engineer SMOKE: the printed 5 is not raised; the plain 7-4-7 is (A25.01, A24.1)',
+    description:
+      'U.S. Turn 1 Movement Phase. The 7-4-7 Assault Engineer and a plain 7-4-7 stand at T5; by special rule every American squad\'s SMOKE exponent is one higher. Move each and pick Smoke…: the plain 7-4-7 places at exponent 4 (its 3 raised), the Assault Engineer at its printed 5, never raised (A25.01).',
+    build(f) {
+      lateWarSetup(f, {}, { 'am.747.ae#1': 'uT5', 'am.747#1': 'uT5' });
+      f.until('MPh', { turn: 1, attacker: 'am' });
+    },
+  },
+  {
+    id: 'para-elr',
+    scenarioId: 'asl-testbed-late-war',
+    title: 'American Paratroops: a 7-4-7 has ELR 5 beside a 6-6-6 at the side\'s ELR 2 (A25.31, A1.23)',
+    description:
+      'German Turn 1 Prep Fire Phase. A U.S. 7-4-7 and a 6-6-6 moved into the open at P9; the German SS 4-6-8 with the LMG and the 9-1 are in the M9 building, three hexes west. Fire at P9: the 6-6-6 failing its MC by more than 2 is Replaced by a 5-4-6, the 7-4-7 only by more than 5 (its underscored Morale), and then it splits into two HS (A1.23). The Polish 4-5-8 prints its broken Morale 8 and Assault Fire (A25.9).',
+    build(f) {
+      lateWarSetup(f, { 'ge.468.s#1': 'uM9', 'ge.L91#1': 'uM9' }, { 'am.747#1': 'uR9', 'am.666#1': 'uR9' });
+      f.until('MPh', { turn: 1, attacker: 'am' });
+      f.move([f.unit('am', 'am.747', 1), f.unit('am', 'am.666', 1)], ['uQ9', 'uP9']);
+      f.until('PFPh', { turn: 1, attacker: 'ge' });
     },
   },
 );

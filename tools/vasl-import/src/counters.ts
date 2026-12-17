@@ -12,17 +12,31 @@ export interface Chain {
   names: string[];
 }
 
-const IMG_LIST = /((?:[a-z]{2}\\*\/[A-Za-z0-9]+\.svg)(?:,(?:[a-z]{2}\\*\/[A-Za-z0-9]+\.svg))*);([^;]*)/g;
+/** An image name may end in `_po`: the Polish counters with the eagle (ASLRB A25.9). */
+const IMG_LIST = /((?:[a-z]{2}\\*\/[A-Za-z0-9]+(?:_po)?\.svg)(?:,(?:[a-z]{2}\\*\/[A-Za-z0-9]+(?:_po)?\.svg))*);([^;]*)/g;
+/**
+ * A layer naming one MMC by a GIF at the module's image root (`ge537S.gif;5-3-7 2sq`): the Volksgrenadier slot (ASLRB A25.13).
+ * Its values are read from the SVG of the same name under the nationality's directory (`images/ge/ge537S.svg`).
+ */
+const ROOT_MMC = /(?<=[;\t|])([a-z]{2}\d{3}[SH]\d?)\.gif;([^;]*)/g;
+/** The '44-'45 face of a SS squad (`ge658S44s`: "'44-'45 +"), the same counter with its Assault Fire underscore (ASLRB A25.11). */
+export const isAssaultFireFace = (image: string) => /^[a-z]{2}\d{3}S44s$/.test(image);
 
 /** Extract every image-list layer (emb2) from a piece slot's type string. */
 export function chainsFromSlot(text: string): Chain[] {
-  const out: Chain[] = [];
+  const raw: Chain[] = [];
   for (const m of text.matchAll(IMG_LIST)) {
     // Image names without their extension: the Japanese leader layer mixes .svg and .gif art.
     const images = m[1]!.split(',').map((s) => s.replace(/\\/g, '').replace(/\.(svg|gif|png)$/, '').split('/').pop()!);
     const names = m[2]!.split(',').map((s) => s.replace(/\\/g, '').trim());
-    out.push({ images, names });
+    raw.push({ images, names });
   }
+  // A SS squad's '44-'45 face is the same counter (Assault Fire is a rule of the dateline, A25.11), not an ELR step: it
+  // goes, with the same entry of the slot's parallel layers (its HS and broken sides, listed twice).
+  const faces = raw.find((c) => c.images.some(isAssaultFireFace));
+  const drop = faces ? faces.images.map(isAssaultFireFace) : [];
+  const out = raw.map((c) => (faces && c.images.length === drop.length ? { images: c.images.filter((_, i) => !drop[i]), names: c.names.filter((_, i) => !drop[i]) } : c));
+  for (const m of text.matchAll(ROOT_MMC)) out.push({ images: [m[1]!], names: [m[2]!.replace(/\\/g, '').trim()] });
   return out;
 }
 
@@ -222,9 +236,23 @@ export function pieceInfos(buildFile: string): Map<string, string> {
   return out;
 }
 
+/**
+ * The plain broken side of an Allied Minor MMC. "The broken Morale Level of all minor country squads is one less than that
+ * unit's unbroken Morale Level" (ASLRB A25.9); the National Capabilities Chart prints the crews one less too (2-2-8: 7,
+ * 1-2-7: 6) and the half-squads two less (2-4-8: 6, 2-3-7: 5, 2-2-7: 5). VASL's Allied Minor slots carry two broken layers,
+ * the plain one and the "+1 vs Italians" one (Greek or Yugoslav forces opposing an all-Italian OB, A25.9), and the plain one
+ * is not always first: pick the image by that difference.
+ */
+export function alliedMinorBroken(img: string, morale: number, readSvg: (name: string) => string | undefined): string | undefined {
+  const m = /^al\d{3}([SHC])/.exec(img);
+  if (!m) return undefined;
+  const name = `al${m[1]!.toLowerCase()}${morale - (m[1] === 'H' ? 2 : 1)}b`;
+  return readSvg(name) ? name : undefined;
+}
+
 /** Crew piece: the base image (`br228C`) and its broken-side layer (`brc8b`) from a PieceSlot. */
 export function crewFromSlot(text: string): { front: string; back?: string } | null {
-  const m = /piece;K;D;([a-z]{2})\\*\/(\1\d{3}C)\.svg/.exec(text);
+  const m = /piece;K;D;([a-z]{2})\\*\/(\1\d{3}C(?:_po)?)\.svg/.exec(text);
   if (!m) return null;
   const b = /([a-z]{2})\\*\/(\1c\d+b)\.svg/.exec(text);
   return { front: m[2]!, ...(b ? { back: b[2]! } : {}) };
@@ -356,20 +384,31 @@ export function gunSlots(buildFile: string): GunSlot[] {
 // ------------------------------------------------------------------ assembling defs
 
 /** Our def id for a VASL image name, e.g. ge467S → ge.467, ge247H → ge.247h, geL92 → ge.L92, geLMG → ge.LMG. */
+/** The VASL Commissar layer (`ruCOM`): the 10-0, 9-0 and 8+1 Commissars (ASLRB A25.22, A25.224). */
+export const isCommissarImage = (image: string) => /^ru(L100|L90|L8p1c)$/.test(image);
+
 export function defIdFor(image: string): string | null {
   // MMC: nationality, strength factors, an optional mark before the kind letter (USMC Raiders `am558rS`, Paramarines
   // `am558pS`) and an optional one after it (`ge468Sae` assault engineers; the Japanese Reduced-Strength side
   // `ja348Sr`, `ja128Cr`, which gets its own def `ja.348r` / `ja.128cr`).
-  const m = /^([a-z]{2})(\d{3})([a-z]*)([SHC])([a-z]*)$/.exec(image);
+  // The Polish counters with the eagle (ASLRB A25.9: `al458S_po`, `al248H_po`, `al228C_po`) get their own def, `.po`.
+  const m = /^([a-z]{2})(\d{3})([a-z]*)([SHC])([a-z]*)(_po)?$/.exec(image);
   if (m) {
     const kind = m[4] === 'H' ? 'h' : m[4] === 'C' ? 'c' : '';
     const tail = m[5] ?? '';
     const reduced = tail.startsWith('r') ? 'r' : '';
     const rest = tail.slice(reduced.length);
-    return `${m[1]}.${m[2]}${m[3]}${kind}${reduced}${rest ? `.${rest}` : ''}`;
+    return `${m[1]}.${m[2]}${m[3]}${kind}${reduced}${rest ? `.${rest}` : ''}${m[6] ? '.po' : ''}`;
   }
   const g = /^([a-z]{2})(AA|AT|INF|ART|MTR)(\d+L{0,2}\*?)$/.exec(image);
   if (g) return `${g[1]}.${g[2]}${g[3]}`;
+  // Commissars (ASLRB A25.22, A25.224): VASL's Russian 10-0 and 9-0 exist only as the Commissar layer (`ruCOM`), with
+  // its 8+1 `ruL8p1c`; each gets its own def (`ru.L100c`, `ru.L90c`, `ru.L8p1c`), apart from any plain leader.
+  const c = /^ru(L100|L90|L8p1)c?$/.exec(image);
+  if (c) return `ru.${c[1]}c`;
+  // The Volksgrenadier HS (ASLRB A25.13): `ge237H2`, the 2-3-7 with the square "2", apart from the plain 2-3-7 HS.
+  const vg = /^([a-z]{2})(\d{3})H2$/.exec(image);
+  if (vg) return `${vg[1]}.${vg[2]}h.vg`;
   // Leaders: `geL91`; a positive modifier is `p` (the Japanese 8+1 is `jaL8p1`).
   const l = /^([a-z]{2})(L\d+(?:p\d)?)$/.exec(image);
   if (l) return `${l[1]}.${l[2]}`;
@@ -413,8 +452,9 @@ export function buildCounters({ nationalities, slots, readSvg, guns, readGunSvg,
   const warnings: string[] = [];
   const natOk = (img: string) => nationalities.includes(img.slice(0, 2));
 
-  const isSq = (i: string) => /^[a-z]{2}\d{3}[a-z]*S[a-z]*$/.test(i);
-  const isHs = (i: string) => /^[a-z]{2}\d{3}[a-z]*H[a-z]*$/.test(i);
+  // A trailing digit is the Volksgrenadier HS's square "2" (`ge237H2`, ASLRB A25.13).
+  const isSq = (i: string) => /^[a-z]{2}\d{3}[a-z]*S[a-z]*(?:_po)?$/.test(i);
+  const isHs = (i: string) => /^[a-z]{2}\d{3}[a-z]*H[a-z]*\d?(?:_po)?$/.test(i);
   /** Japanese squads and leaders have no broken side (SK4 8.1.1, 8.1.7): a missing broken layer is not a warning. */
   const noBrokenSide = (img: string) => img.startsWith('ja') && !isHs(img);
   const isBrSq = (i: string) => /^[a-z]{2}s\d+b$/.test(i);
@@ -427,7 +467,7 @@ export function buildCounters({ nationalities, slots, readSvg, guns, readGunSvg,
     const brokenChains = chains.filter((c) => c.images.every((i) => isBrSq(i) || isBrHs(i)));
     // Leaders: `geL91`, the Japanese `jaL8p1`; the Japanese layer also carries each leader's wounded side (`jaL91w`,
     // SK4 8.1.7: wounded instead of broken), which is art, not a def.
-    const isLeader = (i: string) => /^[a-z]{2}L\d+(?:p\d)?$/.test(i);
+    const isLeader = (i: string) => /^[a-z]{2}L\d+(?:p\d)?$/.test(i) || isCommissarImage(i);
     const leaderChain = chains
       .filter((c) => c.images.every((i) => isLeader(i) || /^[a-z]{2}L\d+(?:p\d)?w$/.test(i)))
       .sort((a, b) => b.images.filter(isLeader).length - a.images.filter(isLeader).length)[0];
@@ -446,10 +486,12 @@ export function buildCounters({ nationalities, slots, readSvg, guns, readGunSvg,
           return;
         }
         // Broken side: a broken-image layer of the same length, same position.
-        const bImg = brokenChains
-          .filter((bc) => bc.images.length === chain.images.length)
-          .map((bc) => bc.images[i]!)
-          .find((bi) => (kind === 'squad' ? isBrSq(bi) : isBrHs(bi)));
+        const bImg =
+          alliedMinorBroken(img, v.morale, readSvg) ??
+          brokenChains
+            .filter((bc) => bc.images.length === chain.images.length)
+            .map((bc) => bc.images[i]!)
+            .find((bi) => (kind === 'squad' ? isBrSq(bi) : isBrHs(bi)));
         const b = bImg ? parseBrokenSvg(readSvg(bImg) ?? '') : null;
         // ELR: next step down in a homogeneous chain.
         const next = homogeneous ? chain.images[i + 1] : undefined;
@@ -486,17 +528,22 @@ export function buildCounters({ nationalities, slots, readSvg, guns, readGunSvg,
       });
     }
     if (leaders) {
+      // The slot's broken layer, image for image: the Commissar layer's 8+1 shows the 8-0's broken side (`ruL80b`).
+      const brokenLayer = chains.find((c) => c.images.length === leaders.images.length && c.images.every((i) => /^[a-z]{2}L\d+(?:p\d)?c?b$/.test(i)));
       leaders.images.forEach((img, i) => {
         const id = defIdFor(img);
         if (!id || counters[id]) return;
         const v = parseLeaderSvg(readSvg(img) ?? '');
-        const backSvg = readSvg(`${img}b`);
+        const backImg = readSvg(`${img}b`) ? `${img}b` : brokenLayer?.images[i];
+        const backSvg = backImg ? readSvg(backImg) : undefined;
         const b = backSvg ? parseBrokenSvg(backSvg) : null;
         if (!v) {
           warnings.push(`no leader values for ${img}`);
           return;
         }
         const next = leaders.images[i + 1];
+        // A Commissar "is not subject to Unit Substitution" (ASLRB A25.221): his layer's order is no ELR chain.
+        const commissar = isCommissarImage(img);
         const def: SmcDef = {
           id,
           nationality: img.slice(0, 2),
@@ -505,11 +552,12 @@ export function buildCounters({ nationalities, slots, readSvg, guns, readGunSvg,
           brokenMorale: b?.morale ?? v.morale,
           leadership: v.leadership,
           selfRally: true,
-          ...(next && defIdFor(next) ? { elrReplacement: defIdFor(next)! } : {}),
+          ...(!commissar && next && defIdFor(next) ? { elrReplacement: defIdFor(next)! } : {}),
           ...(backSvg ? {} : { noBrokenSide: true }),
+          ...(commissar ? { commissar: true as const } : {}),
         };
         counters[id] = def;
-        images[id] = { front: img, ...(backSvg ? { back: `${img}b` } : {}) };
+        images[id] = { front: img, ...(backSvg ? { back: backImg } : {}) };
       });
     }
   }
@@ -528,7 +576,8 @@ export function buildCounters({ nationalities, slots, readSvg, guns, readGunSvg,
         warnings.push(`no values for ${front}`);
         continue;
       }
-      const b = c.back ? parseBrokenSvg(readSvg(c.back) ?? '') : null;
+      const back = alliedMinorBroken(front, v.morale, readSvg) ?? c.back;
+      const b = back ? parseBrokenSvg(readSvg(back) ?? '') : null;
       const def: MmcDef = {
         id,
         nationality: front.slice(0, 2),
@@ -543,7 +592,7 @@ export function buildCounters({ nationalities, slots, readSvg, guns, readGunSvg,
         elrExempt: true,
       };
       counters[id] = def;
-      images[id] = { front, ...(c.back ? { back: c.back } : {}) };
+      images[id] = { front, ...(back ? { back } : {}) };
       if (!b) warnings.push(`no broken side for ${front}`);
     }
   }

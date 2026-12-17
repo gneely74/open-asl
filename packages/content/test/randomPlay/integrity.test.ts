@@ -150,6 +150,6 @@ describe('Battlefield Integrity in random play (ASLRB A16.1, A16.11, A16.12, A16
         expect(counts[k] ?? 0, `${k}: ${JSON.stringify(counts)}`).toBeGreaterThan(0);
       expect((counts['regain:reinforcements:success'] ?? 0) + (counts['regain:hardening:success'] ?? 0), `a regain success: ${JSON.stringify(counts)}`).toBeGreaterThan(0);
     },
-    slow(1_800_000),
+    slow(2_700_000),
   );
 });

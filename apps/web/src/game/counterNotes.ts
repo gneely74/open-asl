@@ -79,11 +79,12 @@ export function counterNotes(d: CounterDef): string[] {
   if (d.kind === 'unknown') return ['a concealed enemy stack: its counters cannot be inspected (SK4 8.3.2)'];
   if (d.kind === 'leader') {
     const n = [`morale ${d.morale}`, `${d.leadership > 0 ? '+' : ''}${d.leadership} leadership DRM`, 'self-rallies'];
-    if (d.brokenMorale !== d.morale) n.push(`broken morale ${d.brokenMorale}`);
+    // The broken side's Morale is always given, equal or not: a broken unit rallies and takes MC on it (SK1 3.1).
+    n.push(`broken morale ${d.brokenMorale}`);
     if (d.elrReplacement) n.push(`ELR replacement ${label(d.elrReplacement)}`);
     return n;
   }
-  const n = [QUALITY[d.quality] ?? d.quality, `${d.fp} FP`, `range ${d.range}`, `morale ${d.morale}${d.brokenMorale !== d.morale ? ` (${d.brokenMorale} broken)` : ''}`];
+  const n = [QUALITY[d.quality] ?? d.quality, `${d.fp} FP`, `range ${d.range}`, `morale ${d.morale} (${d.brokenMorale} broken)`];
   if (d.assaultFire) n.push('Assault Fire (underlined FP)');
   if (d.smoke) n.push(`Smoke exponent ${d.smoke}`);
   if (d.selfRally) n.push('self-rallies (boxed morale)');

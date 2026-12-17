@@ -16,6 +16,8 @@ interface Props {
   onClose(): void;
   /** Nationalities in play, to open the To Hit chart on one of them. */
   nationalities?: string[];
+  /** A full ASL game: its own rows (the Commissar, the Human Wave) are shown. */
+  fullAsl?: boolean;
 }
 
 type SectionId = 'fire' | 'cc' | 'morale' | 'move' | 'terrain' | 'guns' | 'vehicles' | 'afv' | 'sequence';
@@ -34,14 +36,15 @@ const SECTIONS: { id: SectionId; name: string; blurb: string }[] = [
 let lastSection: SectionId = 'fire';
 
 /** The quick-reference charts over the game. Opened with C or the top-bar button; 1–9 or ←/→ step through the sections. */
-export function ChartsDialog({ onClose, nationalities }: Props) {
+export function ChartsDialog({ onClose, nationalities, fullAsl }: Props) {
   return (
     <div className="set-backdrop" onClick={onClose}>
       <ChartsBinder
         onClose={onClose}
         nationalities={nationalities}
+        fullAsl={fullAsl}
         onPopOut={() => {
-          openChartsWindow(nationalities);
+          openChartsWindow(nationalities, fullAsl);
           onClose();
         }}
       />
@@ -53,8 +56,9 @@ export function ChartsDialog({ onClose, nationalities }: Props) {
 const CHARTS_WINDOW = 'open-asl-charts';
 
 /** Open the charts in a window of their own (`/charts`), to keep beside the game or on a second screen. */
-export function openChartsWindow(nationalities?: string[]) {
-  const q = nationalities?.length ? `?n=${encodeURIComponent(nationalities.join(','))}` : '';
+export function openChartsWindow(nationalities?: string[], fullAsl?: boolean) {
+  const params = [...(nationalities?.length ? [`n=${encodeURIComponent(nationalities.join(','))}`] : []), ...(fullAsl ? ['r=full'] : [])];
+  const q = params.length ? `?${params.join('&')}` : '';
   const w = window.open(`/charts${q}`, CHARTS_WINDOW, 'popup,width=1180,height=820');
   w?.focus();
 }
@@ -62,6 +66,7 @@ export function openChartsWindow(nationalities?: string[]) {
 /** The `/charts` page: the binder filling a window of its own, the nationalities in play from `?n=`. */
 export function ChartsWindow() {
   const nationalities = useMemo(() => new URLSearchParams(window.location.search).get('n')?.split(',').filter(Boolean), []);
+  const fullAsl = useMemo(() => new URLSearchParams(window.location.search).get('r') === 'full', []);
   useEffect(() => {
     const title = document.title;
     document.title = 'Charts · Open ASL';
@@ -71,13 +76,13 @@ export function ChartsWindow() {
   }, []);
   return (
     <div className="charts-window">
-      <ChartsBinder windowed nationalities={nationalities} onClose={() => window.close()} />
+      <ChartsBinder windowed nationalities={nationalities} fullAsl={fullAsl} onClose={() => window.close()} />
     </div>
   );
 }
 
 /** The binder itself: a rail of sections and the page, in the dialog or filling its own window (`windowed`). */
-function ChartsBinder({ onClose, nationalities, onPopOut, windowed }: Props & { onPopOut?(): void; windowed?: boolean }) {
+function ChartsBinder({ onClose, nationalities, fullAsl, onPopOut, windowed }: Props & { onPopOut?(): void; windowed?: boolean }) {
   const [section, setSection] = useState<SectionId>(lastSection);
   useEffect(() => {
     lastSection = section;
@@ -107,9 +112,9 @@ function ChartsBinder({ onClose, nationalities, onPopOut, windowed }: Props & { 
 
   const body: Record<SectionId, () => ReactNode> = {
     fire: () => <FireSection />,
-    cc: () => <CloseCombatSection />,
-    morale: () => <MoraleSection />,
-    move: () => <MovementSection />,
+    cc: () => <CloseCombatSection fullAsl={!!fullAsl} />,
+    morale: () => <MoraleSection fullAsl={!!fullAsl} />,
+    move: () => <MovementSection fullAsl={!!fullAsl} />,
     terrain: () => <TerrainSection />,
     guns: () => <GunsSection nationalities={nationalities} />,
     vehicles: () => <VehiclesSection nationalities={nationalities} />,
@@ -326,7 +331,7 @@ function FireSection() {
 
 // ------------------------------------------------------------------------------------ Close Combat
 
-function CloseCombatSection() {
+function CloseCombatSection({ fullAsl }: { fullAsl: boolean }) {
   const cols = SK1_TABLES.ccOddsColumns;
   return (
     <div className="ch-grid">
@@ -370,7 +375,7 @@ function CloseCombatSection() {
             </tbody>
           </table>
         </div>
-        <Bullets items={D.HTH_RULES} />
+        <Bullets items={fullAsl ? [...D.HTH_RULES, ...D.HTH_GURKHA] : D.HTH_RULES} />
       </Card>
       <Lists lists={D.CC_LISTS} />
     </div>
@@ -398,11 +403,16 @@ function leaderBands(): { dr: string; result: string }[] {
   }));
 }
 
-function MoraleSection() {
+function MoraleSection({ fullAsl }: { fullAsl: boolean }) {
   const bands = useMemo(leaderBands, []);
   return (
     <div className="ch-grid">
       <Lists lists={D.MORALE_LISTS} />
+      {fullAsl && (
+        <Card title="Commissar (full ASL)" refs="ASLRB A25.22–A25.224">
+          <Bullets items={D.COMMISSAR} />
+        </Card>
+      )}
       <Card title="Leader Creation" refs="SK1 5.3">
         <table className="ch-mini">
           <thead>
@@ -432,9 +442,14 @@ function MoraleSection() {
 
 // ------------------------------------------------------------------------------------ Movement & Rout
 
-function MovementSection() {
+function MovementSection({ fullAsl }: { fullAsl: boolean }) {
   return (
     <div className="ch-grid">
+      {fullAsl && (
+        <Card title="Human Wave (full ASL)" refs="ASLRB A25.23–A25.234">
+          <Bullets items={D.HUMAN_WAVE} />
+        </Card>
+      )}
       <Card title="MF by Portage" refs={D.MF_PP.ref}>
         <table className="ch-mini ch-mfpp">
           <thead>

@@ -9,6 +9,7 @@ import { type DrmNote, T, isBroken, mmc, pieceOf, setTags, smc } from '../sk1/st
 import { queueHobSurrender, receiversOf, surrenderExempt } from './surrender';
 import { isUnarmedDef } from './prisoners';
 import { isFanatic } from './fanatic';
+import { isHwActive } from './hwStatus';
 
 /**
  * Heat of Battle (ASLRB A15.1): "A Heat of Battle DR follows any Original MC or Rally (not Self-Rally) DR of 2", for every
@@ -45,6 +46,8 @@ export interface HobEvent {
   results: HobResult[];
   /** A result the table gave that a rule turned into another (A15.5 "Treat as Berserk", A15.44). */
   treated?: { from: HobResult; to: HobResult; why: string };
+  /** Results the table (or a treatment) gave that a rule takes away from this unit, with why (`hob.resultBarred`). */
+  barred?: { result: HobResult; why: string }[];
 }
 export interface HardenedEvent {
   unit: PieceId;
@@ -78,6 +81,7 @@ export function hobExempt(env: QueryEnv, p: Piece): string | null {
   if (isMmcDef(d) && d.kind === 'crew') return 'a crew (ASLRB A15.1)';
   if (isHeroLike(env, p)) return 'a hero (ASLRB A15.1)';
   if (isBerserk(p)) return 'already berserk (ASLRB A15.1)';
+  if (isHwActive(p)) return 'part of a Human Wave (ASLRB A15.1, A25.23)';
   return null;
 }
 
@@ -118,7 +122,8 @@ export function hobResults(env: QueryEnv, p: Piece, final: number): HobResult[] 
 /** The unit `p` is Battle Hardened into (A15.3): its def's exchange, or null where it has none (a crew, an Unarmed unit). */
 export function hardenTo(env: QueryEnv, p: Piece): string | null {
   const d = defOf(env, p) as MmcDef | SmcDef;
-  const to = d.battleHardening;
+  // The counter's exchange, unless a nationality rule gives another (A25.211's Russian SMG squads).
+  const to = d.battleHardening ? env.query('unit.hardenTo', { unit: p.id }, d.battleHardening) : undefined;
   if (!to) return null;
   if (to !== 'fanatic' && !statics(env).counters[to]) return null;
   return to;
@@ -196,7 +201,13 @@ export function heatOfBattle(ctx: Ctx, unit: PieceId, info: OriginalTwo) {
     treated = { from: treated?.from ?? 'berserk', to: 'harden', why: 'no Known enemy unit in its LOS (ASLRB A15.44)' };
     results = ['harden'];
   }
-  const ev: HobEvent = { unit, source: info.reason, dr: roll.total, drm: drm.value, final, explain: drm.notes, results, ...(treated ? { treated } : {}) };
+  // A result no rule lets this unit have (a Commissar's Battle Hardening, A25.221) has no effect.
+  const barred = results.flatMap((result) => {
+    const why = ctx.query('hob.resultBarred', { unit, result }, null);
+    return why ? [{ result, why }] : [];
+  });
+  if (barred.length) results = results.filter((x) => !barred.some((b) => b.result === x));
+  const ev: HobEvent = { unit, source: info.reason, dr: roll.total, drm: drm.value, final, explain: drm.notes, results, ...(treated ? { treated } : {}), ...(barred.length ? { barred } : {}) };
   ctx.emit(HOB_EVENT, ev);
   for (const r of results) {
     if (ctx.state.pieces[unit]?.loc.kind !== 'hex') return;
@@ -218,6 +229,10 @@ declare module '@asl/engine' {
     'hob.surrenderExempt': { ctx: { unit: PieceId }; value: string | null };
     /** Whether a berserk result stands: false turns it into Battle Hardening (A15.44: no Known enemy unit in its LOS). */
     'hob.berserkPossible': { ctx: { unit: PieceId }; value: boolean };
+    /** Why `unit` may not have a Heat of Battle result at all (none here; a Commissar's Battle Hardening, A25.221), or null. */
+    'hob.resultBarred': { ctx: { unit: PieceId; result: HobResult }; value: string | null };
+    /** The def a unit Battle Hardens to (A15.3), or 'fanatic': its counter's `battleHardening`, or a nationality rule's (A25.211). */
+    'unit.hardenTo': { ctx: { unit: PieceId }; value: string };
   }
 }
 

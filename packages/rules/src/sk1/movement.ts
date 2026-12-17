@@ -9,6 +9,7 @@ import {
   T,
   drmNotes,
   fireMarker,
+  shownFireMarker,
   isBroken,
   isCx,
   isDismantled,
@@ -98,6 +99,11 @@ declare module '@asl/engine' {
     'vehicle.stepIllegal': { ctx: { ms: MoveState; to: HexId; declared?: number }; value: string | null };
     /** Whether the defender has any legal, plausible Defensive First Fire shot at the moving stack (so it is asked); `hex` is its Location. */
     'move.firstFireAvailable': { ctx: { hex: LocId; units: PieceId[]; side: SideId }; value: boolean };
+    /**
+     * Whether the Residual FP attack on the moving stack's latest expenditure waits (false: made at once, SK1 3.3.1). Full
+     * ASL's Human Wave holds it for the Impulse's end (Q&A [K33] to A12.33, D14.3 & E1.16).
+     */
+    'move.residualHeld': { ctx: { ms: MoveState }; value: boolean };
     /**
      * Whether the defender's hidden units count toward `move.firstFireAvailable` (the Starter Kit: yes, as it always has).
      * Full ASL asks on a public condition for them instead (a Location where the card lets that side hide units), so the
@@ -2144,6 +2150,7 @@ export function afterMfExpenditure(ctx: Ctx) {
 function residualAttack(ctx: Ctx) {
   const ms = moveState(ctx);
   if (!ms || !ms.hex) return;
+  if (ctx.query('move.residualHeld', { ms }, false)) return;
   // Residual FP lies in a Location (ASLRB A8.2): the stack's own.
   const here = moveLoc(ms)!;
   const fp = ctx.state.hexMarkers[here]?.['residualFp'] as number | undefined;
@@ -2250,7 +2257,10 @@ export function firstFireMode(env: QueryEnv, decl: FireDeclaration): FireMode {
     const kind = mmc(env, pieceOf(env, at.by))?.kind;
     return kind === 'hs' || kind === 'crew' ? fireMarker(pieceOf(env, at.by)) : undefined;
   };
-  const marks = [...decl.units.map((id) => fireMarker(pieceOf(env, id))), ...decl.sw.flatMap((id) => [fireMarker(pieceOf(env, id)), holderMark(id)])];
+  // A unit whose weapon use forfeited its own FP wears that use's First Fire (`shownFireMarker`): its own FP now is
+  // Subsequent First Fire, where the forfeit is lifted (SK1 4.0; Q&A to A7.353 & A8.31: a HS that used its LMG in First
+  // Fire "can use its LMG or its inherent FP in Subsequent First Fire").
+  const marks = [...decl.units.map((id) => shownFireMarker(pieceOf(env, id))), ...decl.sw.flatMap((id) => [fireMarker(pieceOf(env, id)), holderMark(id)])];
   if (marks.includes('final')) return 'fpf';
   if (marks.includes('first')) return 'subsequentFirst';
   return 'first';
@@ -2411,6 +2421,8 @@ function plausibleFrom(env: QueryEnv, from: LocId, target: LocId, snapOk: boolea
  */
 export function finishDefensiveFire(ctx: Ctx, firers: PieceId[]) {
   const after = moveState(ctx);
+  // Each firer once: a vehicle is both the weapon and the firer of its MA's shot, and one shot is one shot.
+  firers = [...new Set(firers)];
   if (after) {
     const fired = { ...after.firedHere };
     for (const id of firers) fired[id] = (fired[id] ?? 0) + 1;

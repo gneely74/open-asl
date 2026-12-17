@@ -4,7 +4,7 @@ import { FP, aslCoreModules, concealmentModule, hiddenUnitsModule, japaneseModul
 import { RU_VS_GE, act, makeEngine } from '../../../packages/rules/test/fixtures';
 import { ASL_TESTBED_SCENARIO, DEMO_VEHICLES_SCENARIO, fixtureActions, newGame, PLAYABLE_SCENARIOS } from '@asl/content';
 import type { GameState } from '@asl/engine';
-import { describeEvents, entryRoll, phaseSections, type LogLine } from '../src/game/describe';
+import { describeEvents, entryRoll, fpSummary, phaseSections, type LogLine } from '../src/game/describe';
 
 /** Resolves a declared fire attack directly (the fire tests' harness action). */
 const testFire: RuleModule = {
@@ -33,6 +33,19 @@ describe('game log', () => {
     expect(line.rows?.[0]?.v).toContain('+2 reversed leadership → 6 vs 8');
   });
 
+  it('an 8-0 made a Commissar at setup reads as an exchange, not a loss (ASLRB A25.22)', () => {
+    const counters = { 'ru.L80': { id: 'ru.L80', nationality: 'ru', kind: 'leader', morale: 8, brokenMorale: 8, leadership: 0, selfRally: true }, 'ru.L90c': { id: 'ru.L90c', nationality: 'ru', kind: 'leader', morale: 9, brokenMorale: 9, leadership: 0, selfRally: true, commissar: true } } as never;
+    const { engine, state } = makeEngine({ scenario: RU_VS_GE, counters, pieces: [{ id: 'l', def: 'ru.L90c', side: 'ru', hex: 'yK5' }] });
+    const lines = describeEvents(engine.env(state), [{ seq: 1, type: 'piece.replaced', payload: { id: 'l', defId: 'ru.L90c', from: 'ru.L80', reason: 'commissar-sub' } }] as never);
+    expect(lines.map((l) => l.text)).toEqual([expect.stringMatching(/8-0 leader.* is made a 9-0 Commissar \(A25\.22\)/)]);
+  });
+
+  it('a Heat of Battle result barred for the unit is named with its reason; with nothing left the DR has no effect (ASLRB A25.221, A15.3)', () => {
+    const { engine, state } = makeEngine({ scenario: RU_VS_GE, pieces: [{ id: 'c', def: 'ru.L81', side: 'ru', hex: 'yK5' }] });
+    const line = describeEvents(engine.env(state), [{ seq: 1, type: 'asl.hob', payload: { unit: 'c', source: 'IFT NMC', dr: 7, drm: 1, final: 8, explain: [], results: [], barred: [{ result: 'harden', why: 'a Commissar is not subject to Unit Substitution' }] } }] as never)[0]!;
+    expect(line.text).toMatch(/= 8: no .*Unit Substitution/);
+  });
+
   it('a phase header names the side the phase belongs to: the DEFENDER in the Defensive Fire Phase (SK1 3.4)', () => {
     const { engine, state } = makeEngine({ scenario: RU_VS_GE, pieces: [] });
     const env = engine.env(state);
@@ -53,13 +66,37 @@ describe('game log', () => {
     expect(lines[1]).toMatch(/Impulse 2 over: every Banzai unit is charged 2 MF/);
   });
 
+  it('a Human Wave reads as its declaration, its Impulses, each unit\u2019s action (only or forced) and the units that stay or drop out (ASLRB A25.23, A25.2322, A25.233, A25.234)', () => {
+    const { engine, state } = makeEngine({ scenario: RU_VS_GE, pieces: [{ id: 'l', def: 'ru.L81', side: 'ru', hex: 'yK5' }, { id: 'a', def: 'ru.447', side: 'ru', hex: 'yK5' }] });
+    const lines = describeEvents(engine.env(state), [
+      { seq: 1, type: 'asl.humanWave.declared', payload: { side: 'ru', leader: 'l', units: ['a', 'l'], target: 'yO5', grain: 'g2', hexes: ['yK4', 'yK5', 'yK6'] } },
+      { seq: 2, type: 'asl.humanWave.impulse', payload: { impulse: 1, units: ['a', 'l'] } },
+      { seq: 3, type: 'asl.humanWave.step', payload: { unit: 'a', from: 'yK5', to: 'yL5', kind: 'forward', impulse: 1, cost: 1, only: true, forced: true } },
+      { seq: 4, type: 'asl.humanWave.step', payload: { unit: 'l', from: 'yK5', to: 'yK5', kind: 'wire', impulse: 1, cost: 1 } },
+      { seq: 5, type: 'asl.humanWave.stays', payload: { unit: 'l', why: 'no Forward Location to enter' } },
+      { seq: 6, type: 'asl.humanWave.impulseEnded', payload: { impulse: 1, mf: 2, units: ['a', 'l'] } },
+      { seq: 7, type: 'asl.humanWave.out', payload: { unit: 'a', why: 'broken' } },
+      { seq: 8, type: 'asl.humanWave.ptcExempt', payload: { unit: 'l', reason: 'LLTC' } },
+      { seq: 9, type: 'asl.humanWave.ended', payload: { side: 'ru', why: 'no HW Unit is left' } },
+    ] as never).map((l) => l.text);
+    expect(lines[0]).toMatch(/Human Wave! .* leads .* from .*K4, .*K5, .*K6 at .*O5/);
+    expect(lines[1]).toMatch(/Human Wave Impulse 1: .* each act once/);
+    expect(lines[2]).toMatch(/surges .*K5 → .*L5 \(1 MF, Impulse 1, its only option, forced toward the enemy \(ASLRB A25\.233\)\)/);
+    expect(lines[3]).toMatch(/beneath the Wire in .*K5/);
+    expect(lines[4]).toMatch(/stays where it is \(ASLRB A25\.2322\): no Forward Location/);
+    expect(lines[5]).toMatch(/Impulse 1 over: every HW Unit is charged 2 MF/);
+    expect(lines[6]).toMatch(/no longer a HW Unit: broken/);
+    expect(lines[7]).toMatch(/takes no PTC/);
+    expect(lines[8]).toMatch(/Human Wave is over: no HW Unit is left/);
+  });
+
   it('a side that declares no CC attack in a hex gets a log line, once; a declared attack none (SK4 3.8: one side at a time vs a vehicle)', () => {
     const { engine, state } = makeEngine({ scenario: RU_VS_GE, pieces: [] });
     const env = engine.env(state);
     const cc = (seq: number, declared: Record<string, unknown[]>, hex = 'yK5') => ({ seq, type: 'sk1.cc.state', payload: { state: { hex, declared, pending: [] } } });
     const at = { attackers: ['a'], targets: ['b'] };
     const lines = describeEvents(env, [cc(1, {}), cc(2, { ge: [] }), cc(3, { ge: [], ru: [at] }), cc(4, {}, 'yL5'), cc(5, { ru: [at] }, 'yL5')] as never).map((l) => l.text);
-    expect(lines).toEqual(['CC in yK5 (German): no attack declared']);
+    expect(lines).toEqual(['CC in K5 (German): no attack declared']);
   });
 
   it('a rout step that drew Interdiction carries the LOS it was interdicted along, to be drawn like a shot\u2019s', () => {
@@ -309,6 +346,8 @@ describe('game log', () => {
     expect(mods[1]).toMatch(/7²-4-7: 7 → 1.75 FP \(.*½ long range.*½ Advancing Fire.*\)$/);
     expect(mods[1]).not.toMatch(/Assault/);
     expect(line.detail).toMatch(/FP: .*6¹-6-6: 6 → 4 FP .*; .*7²-4-7: 7 → 1.75 FP/);
+    // The toast sums them over the Fire Group: each modifier once, with the units it applied to.
+    expect(fpSummary(attack.payload as Record<string, unknown>)).toEqual(['½ Advancing Fire (2 units)', '+1 Assault Fire', '½ long range (Area Fire)']);
     // An event recorded before the breakdown was carried lists the modifiers as before.
     const old = { ...attack, payload: { ...(attack.payload as object), fpParts: undefined } };
     expect(describeEvents(engine.env(t.state), [old] as never)[0]!.rows!.find((r) => r.k === 'Strength')!.mods!.join(', ')).toMatch(/Advancing Fire/);
@@ -367,7 +406,7 @@ describe('game log', () => {
     // 4 + 2 (the pinned one, halved) = 6 against 4: 3:2.
     const ev = { seq: 1, type: 'sk1.cc.attack', payload: { hex: 'yO5', side: 'am', attack: { attackers: ['a1', 'a2'], targets: ['g1'] }, odds: '3:2', drm: 0, dr: 4, kill: 6, result: 'eliminated', fp: { attack: [['a1', 4], ['a2', 2]], defense: [['g1', 4]] } } };
     const lines = describeEvents(engine.env(state), [ev] as never).map((l) => l.text.trim());
-    expect(lines[0]).toMatch(/^CC in yO5 \(American\): American 7²-4-7 4 \+ American 7²-4-7 2 \[pinned: FP halved\] = 6 vs German 4¹-6-7 4 → 3:2, DR /);
+    expect(lines[0]).toMatch(/^CC in O5 \(American\): American 7²-4-7 4 \+ American 7²-4-7 2 \[pinned: FP halved\] = 6 vs German 4¹-6-7 4 → 3:2, DR /);
     // The note the attack recorded stands after the Pin has come off (end of the Player Turn): a2 is no longer pinned.
     const later = { ...ev, payload: { ...ev.payload, fp: { ...ev.payload.fp, notes: { a2: 'pinned: FP halved' } } } };
     const unpinned = { ...state, pieces: { ...state.pieces, a2: { ...state.pieces['a2']!, tags: {} } } };
@@ -1096,5 +1135,15 @@ describe('ROF lost to a Final Fire counter', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/loses ROF: it or its manning unit is marked Final Fire by Subsequent First Fire or FPF, so it may not fire again \(SK4 1\.2\.4\.1\)$/);
     expect(lines[0]).not.toMatch(/may fire again this phase/);
+  });
+});
+
+describe('a Fire Group\'s FP modifiers in its toast (SK1 3.5; ASLRB A7.36)', () => {
+  it('three squads\' Assault Fire reads "+3 Assault Fire (3 units)", not one "+1"', () => {
+    const one = [{ label: '½ Advancing Fire' }, { label: '+1 Assault Fire' }];
+    const p = { fpExplain: one, fpParts: [{ piece: 'a', base: 4, fp: 3, explain: one }, { piece: 'b', base: 4, fp: 3, explain: one }, { piece: 'c', base: 4, fp: 3, explain: one }] };
+    expect(fpSummary(p)).toEqual(['½ Advancing Fire (3 units)', '+3 Assault Fire (3 units)']);
+    // One firer: its own list.
+    expect(fpSummary({ fpExplain: one })).toEqual(['½ Advancing Fire', '+1 Assault Fire']);
   });
 });

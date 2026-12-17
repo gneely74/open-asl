@@ -119,7 +119,7 @@ export interface PieceEvents {
   'piece.tagged': { id: PieceId; tags: Record<string, Scalar> };
   /** Swap the counter (Casualty Reduction, ELR replacement, flips that change stats). `from` is the counter it was. */
   /** `reason`: 'elr' for an ELR replacement (SK1 5.1), 'cr' for Casualty Reduction. */
-  'piece.replaced': { id: PieceId; defId: string; from?: string; reason?: 'elr' | 'cr' | 'commissar' | 'ssr' | 'deploy' | 'step' | 'rally' | 'recombine' | 'bh' };
+  'piece.replaced': { id: PieceId; defId: string; from?: string; reason?: 'elr' | 'cr' | 'commissar' | 'commissar-sub' | 'ssr' | 'deploy' | 'step' | 'rally' | 'recombine' | 'bh' };
   'piece.eliminated': { id: PieceId; reason: string };
   /** null removes the marker. */
   /**

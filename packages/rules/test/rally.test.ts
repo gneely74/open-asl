@@ -253,3 +253,56 @@ describe('a leader rallied by another leader (ASLRB A10.71)', () => {
     expect(u.state.pieces['s2']!.tags['broken']).toBeUndefined();
   });
 });
+
+describe('Recovery in the Rally Phase', () => {
+  it('Recovery is a unit\'s sole RPh action: one weapon per unit, though each unit may try (SK1 3.1, 4.1; ASLRB A4.44)', () => {
+    const { engine, state } = makeEngine({
+      startPhase: 'RPh',
+      pieces: [
+        { id: 'a1', def: 'am.666', side: 'am', hex: 'yN5' },
+        { id: 'a2', def: 'am.666', side: 'am', hex: 'yN5' },
+        { id: 'aMMG', def: 'am.MMG', side: 'am', hex: 'yN5' },
+        { id: 'aMMG2', def: 'am.MMG', side: 'am', hex: 'yN5' },
+        { id: 'g1', def: 'ge.467', side: 'ge', hex: 'yP9' },
+      ],
+      dice: [1, 1],
+    });
+    const t = act(engine, state, { type: 'rally.recover', unit: 'a1', sw: 'aMMG' });
+    expect(t.state.pieces['aMMG']!.loc).toEqual({ kind: 'held', by: 'a1' });
+    expect(() => act(engine, t.state, { type: 'rally.recover', unit: 'a1', sw: 'aMMG2' })).toThrow(/already acted/);
+    const u = act(engine, t.state, { type: 'rally.recover', unit: 'a2', sw: 'aMMG2' });
+    expect(u.state.pieces['aMMG2']!.loc).toEqual({ kind: 'held', by: 'a2' });
+  });
+
+  it('a leader\'s rallying is not his one RPh action: after self-rallying he may still Recover (SK1 3.1; Q&A to A4.44)', () => {
+    const { engine, state } = makeEngine({
+      startPhase: 'RPh',
+      pieces: [
+        { id: 'aL', def: 'am.L91', side: 'am', hex: 'yN5', tags: { broken: true } },
+        { id: 'aMMG2', def: 'am.MMG', side: 'am', hex: 'yN5' },
+        { id: 'g1', def: 'ge.467', side: 'ge', hex: 'yP9' },
+      ],
+      // Self-rally DR 5, then a Recovery dr of 1.
+      dice: [2, 3, 1],
+    });
+    const rallied = act(engine, state, { type: 'rally.selfRally', unit: 'aL' });
+    expect(rallied.state.pieces['aL']!.tags['broken']).toBeUndefined();
+    const t = act(engine, rallied.state, { type: 'rally.recover', unit: 'aL', sw: 'aMMG2' });
+    expect(t.state.pieces['aMMG2']!.loc).toEqual({ kind: 'held', by: 'aL' });
+  });
+
+  it('a squad that self-rallied has had its RPh action and may not also Recover (SK1 3.1)', () => {
+    const { engine, state } = makeEngine({
+      startPhase: 'RPh',
+      pieces: [
+        { id: 'a1', def: 'am.747', side: 'am', hex: 'yN5', tags: { broken: true } },
+        { id: 'aMMG2', def: 'am.MMG', side: 'am', hex: 'yN5' },
+        { id: 'g1', def: 'ge.467', side: 'ge', hex: 'yP9' },
+      ],
+      dice: [2, 3, 1],
+    });
+    const rallied = act(engine, state, { type: 'rally.selfRally', unit: 'a1' });
+    expect(rallied.state.pieces['a1']!.tags['broken']).toBeUndefined();
+    expect(() => act(engine, rallied.state, { type: 'rally.recover', unit: 'a1', sw: 'aMMG2' })).toThrow(/already acted/);
+  });
+});

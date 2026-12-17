@@ -186,7 +186,7 @@ describe('A25.11 German SS & A25.111 Late War SS', () => {
   it('exempts SS facing Russians from RtPh surrender and HoB Surrender, but not when facing Americans', () => {
     const { engine: eRu, state: sRu } = game(
       [
-        { id: 'ss', def: 'ge.468', side: 'ge', hex: 'uJ4', tags: { ss: true, broken: true } },
+        { id: 'ss', def: 'ge.658.s', side: 'ge', hex: 'uJ4', tags: { broken: true } },
         { id: 'ru', def: 'ru.447', side: 'ru', hex: 'uJ5' },
       ],
       { startPhase: 'RtPh' },
@@ -197,7 +197,7 @@ describe('A25.11 German SS & A25.111 Late War SS', () => {
 
     const { engine: eAm, state: sAm } = game(
       [
-        { id: 'ss', def: 'ge.468', side: 'ge', hex: 'uJ4', tags: { ss: true, broken: true } },
+        { id: 'ss', def: 'ge.658.s', side: 'ge', hex: 'uJ4', tags: { broken: true } },
         { id: 'am', def: 'am.666', side: 'am', hex: 'uJ5' },
       ],
       {
@@ -297,7 +297,7 @@ describe('A25.211 Russian SMG Squads & A25.212 Early War Doctrine', () => {
         scenario: {
           ...GE_RU,
           date: 'June 1941',
-          ssr: [{ module: 'early-war-doctrine' }],
+          ssr: [{ module: 'early-war-doctrine', params: { side: 'ru' } }],
         },
       },
     );
@@ -354,7 +354,7 @@ describe('A25.31 US Paratroops, A25.42 British Airborne & A25.44 ANZAC', () => {
 });
 
 describe('A25.43 Gurkha', () => {
-  it('is Stealthy, gets -1 CC DRM vs Infantry, never surrenders, and is immune to HoB Surrender', () => {
+  it('is Stealthy, gets -1 HtH CC DRM vs Infantry, never surrenders, and is immune to HoB Surrender', () => {
     const { engine, state } = game(
       [
         { id: 'gk', def: 'br.458', side: 'br', hex: 'uJ4' },
@@ -373,8 +373,9 @@ describe('A25.43 Gurkha', () => {
         },
       },
     );
-    const env = engine.env(state);
-    expect(isGurkha(env, state.pieces['gk']!)).toBe(true);
+    const hthState = { ...state, hexMarkers: { ...state.hexMarkers, uJ4: { ...state.hexMarkers['uJ4'], hth: 'gurkha' } } };
+    const env = engine.env(hthState);
+    expect(isGurkha(env, hthState.pieces['gk']!)).toBe(true);
     expect(env.query('cc.ambushDrm', { hex: 'uJ4', side: 'br', units: ['gk'] }, 0)).toBe(-1);
     expect(env.query('cc.drm', { hex: 'uJ4', attackers: ['gk'], targets: ['ge'], side: 'br' }, 0)).toBe(-1);
     // Pinned Gurkha does not get the -1 CC DRM.

@@ -102,8 +102,9 @@ function berserkTcs(ctx: Ctx) {
       const first = q.find((x) => x.loc === loc)!;
       const side = ctx.state.pieces[first.leader]?.side;
       if (!side) continue;
-      const drmOf = () => {
-        const berserkLeaders = personnelAt(ctx, loc, side).filter((x) => smc(ctx, x) && isBerserk(x));
+      const drmOf = (u: Piece) => {
+        // A leader whose DRM may not reach this TC (a Commissar's Location, A25.221) lends none.
+        const berserkLeaders = personnelAt(ctx, loc, side).filter((x) => smc(ctx, x) && isBerserk(x) && !ctx.query('leadership.moraleBarred', { leader: x.id, unit: u.id }, false));
         // His own leadership DRM (wounded +1, A17.3); after the TCs he forfeits it (`asl.berserk.leadership`).
         return Math.min(0, ...berserkLeaders.map((l) => smc(ctx, l)!.leadership + ((l.tags[T.wounds] as number | undefined) ? 1 : 0)));
       };
@@ -112,7 +113,7 @@ function berserkTcs(ctx: Ctx) {
       const order = [...others.filter((x) => smc(ctx, x)).sort((a, b) => morale(b) - morale(a) || byId(a, b)), ...others.filter((x) => !smc(ctx, x)).sort(byId)];
       for (const u of order) {
         if (!ctx.state.pieces[u.id] || isBerserk(ctx.state.pieces[u.id]!)) continue;
-        const drm = drmOf();
+        const drm = drmOf(u);
         const m = morale(pieceOf(ctx, u.id));
         const roll = ctx.roll(`Berserk TC for ${u.id}`);
         noteOriginalDr(ctx, roll, 'TC', u.side, u.id);

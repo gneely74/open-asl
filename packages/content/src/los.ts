@@ -345,7 +345,9 @@ export function pixelTracers(
         const want = hindranceId[code]!;
         const [o1, o2] = nearestTwo(centers, x, y);
         if (o1 && owners.includes(o1.h)) {
-          const sliver = o2 && o1.d / o2.d >= SPILL_RATIO && (o2.h.terrain === want || (want === 'brush' && isInherent(o2.h)));
+          // Only art in a hex that is not itself of that terrain can be the neighbour's spilling over: a grain hex's own
+          // field along its hexside with another grain hex is its own, and hinders once there, not in both hexes.
+          const sliver = o2 && o1.h.terrain !== want && o1.d / o2.d >= SPILL_RATIO && (o2.h.terrain === want || (want === 'brush' && isInherent(o2.h)));
           // A hex an SSR makes orchard (S20: "hexes that depict only Brush") is orchard whatever is drawn.
           const h = sliver ? o2.h : o1.h;
           add(h, isInherent(h), isInherent(h) ? h.terrain : want);
@@ -560,7 +562,8 @@ function losAtTracer(t: {
         // Grain and brush depictions (and SSR hindering art): same-level LOS only, at their level (A6.7, B12.2, B15.2).
         if (t.hindrance.has(code) && hi === lo && lo === base) {
           const want = t.hindranceId[code]!;
-          const sliver = o2 && o1.d / o2.d >= SPILL_RATIO && (o2.h.terrain === want || (want === 'brush' && o2.h.terrain === 'orchard'));
+          // Never a hex of that terrain itself: its own field along the hexside is its own (as in `los`).
+          const sliver = o2 && o1.h.terrain !== want && o1.d / o2.d >= SPILL_RATIO && (o2.h.terrain === want || (want === 'brush' && o2.h.terrain === 'orchard'));
           const h = sliver ? o2.h : o1.h;
           add(h, t.isInherent(h), h.terrain === 'orchard' ? 'orchard' : want);
         }

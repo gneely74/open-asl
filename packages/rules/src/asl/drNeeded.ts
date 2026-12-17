@@ -13,6 +13,7 @@ import { burnable } from './fire';
 import { isPillboxLoc } from './fortifications';
 import { pillboxKnownToSide } from './pillboxes';
 import { isBuildingLoc } from './rubble';
+import { isHwActive } from './hwStatus';
 
 /*
  * A DR that can yield no game result other than a SAN is not made (ASLRB A14.1: "Any such DR that can yield no game result
@@ -127,7 +128,8 @@ function attackYields(env: QueryEnv, item: DrNeededFire['attacks'][number], f: D
   for (const u of units) {
     if (env.query('fire.immune', { attack, unit: u }, false)) continue;
     const p = pieceOf(env, u);
-    const needed = isBroken(p) || isPinned(p) ? 3 : 1;
+    // A PTC is no result on a unit exempt from pin results, a Human Wave Unit (ASLRB A25.23).
+    const needed = isBroken(p) || isPinned(p) || isHwActive(p) ? 3 : 1;
     const own = withoutSecrets(env.explain('fire.unitDrm', { attack, unit: u }, 0)).value;
     for (const t of tries) {
       const col = t.col !== null && long.has(u) ? areaFireColumn(env, attack, t.col, 'vsMgLong') : t.col;

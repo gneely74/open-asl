@@ -24,6 +24,8 @@ import { Die, displayDice } from '../fx/DiceTray';
 import { counterImage } from '../game/assets';
 import { hexNamer, pieceLabel } from '../game/describe';
 import { ccHeroicChips, toggleHeroicIn } from '../game/heatOfBattle';
+import { markerImage } from '../game/assets';
+import { gurkhaHthEntry, gurkhaHthMarkers, hthCounter } from '../game/gurkha';
 import { announceViews, announcedOf, keepLabel, withdrawBanner, withdrawZoneUse, withdrawers, type AnnounceView } from '../game/ccWithdrawal';
 
 /*
@@ -490,6 +492,10 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
   const units = useMemo(() => new Map(env.state.sides.flatMap((s) => (roster[s] ?? []).map((u) => [u.id, u] as const))), [env.state.sides, roster]);
   const unitOf = (id: PieceId) => units.get(id);
   const [error, setError] = useState<string | null>(null);
+  // Full ASL: the Gurkha player's Hand-to-Hand option at his declaration, greyed with the engine's reason (ASLRB A25.43).
+  const hthAsk: Order = { type: 'cc.handToHand', hex };
+  const hth = mine && step === 'declare' ? gurkhaHthEntry(env, decision, hex, check(hthAsk) ? [] : [hthAsk as Action]) : null;
+  const hthOn = gurkhaHthMarkers(env.state.hexMarkers[hex]);
 
   // --- Full ASL: the announcement and the withdrawals (ASLRB A11.2, A11.14, A11.16, A11.22, A11.41).
   const zoneUse = mine ? withdrawZoneUse(env, decision) : null;
@@ -973,6 +979,7 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
                 )}
               </div>
             )}
+            {hthOn && !closing && <p className="cc-hint cc-banner cc-hth">{hthCounter(env.state.hexMarkers[hex]) && <img className="cc-hth-counter" src={markerImage(hthCounter(env.state.hexMarkers[hex])!) ?? undefined} alt="H-t-H" draggable={false} />}Hand-to-Hand (ASLRB J2.31): every attack here uses the red Kill Numbers while this Melee lasts; an armed, unpinned Gurkha attacking Infantry has -1 (A25.43).</p>}
             {mine && step === 'arrange' && <p className="cc-hint">Drag a leader onto one of your squads: he attacks and defends with the unit he is stacked on (SK1 3.8).</p>}
             {withdrawText && <p className="cc-hint cc-banner">{withdrawText}</p>}
             {(zoneUse || announced.withdraw.length > 0 || announced.solo.length > 0) && <div className="cc-wd">{sides.map(withdrawZone)}</div>}
@@ -1021,6 +1028,11 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
                 Attack
               </button>
             </>
+          )}
+          {hth && (
+            <button type="button" className="ghost" disabled={!!hth.disabled} title={hth.hint} onClick={() => hth.action && setError(plain(run(hthAsk)))}>
+              {hth.label}
+            </button>
           )}
           {mine && step === 'declare' && (
             <>

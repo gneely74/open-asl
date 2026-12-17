@@ -11,6 +11,7 @@ import { terrainOf, type LosTrace } from '../sk1/terrain';
 import { entryHexside, heightOf, levelOf } from '../sk2/elevation';
 import { ceDrmApplies } from '../sk3/vehicleFire';
 import { vehicleMgOf } from '../sk3/vehicleMg';
+import { humanWaveState, hwWindowFrom } from './humanWave';
 
 /*
  * Snap Shot (ASLRB A8.15, A8.223; C.5, C.5A–C; B9.42): a Small-Arms/MG Defensive First Fire attack traced to the whole
@@ -55,19 +56,30 @@ interface SnapRecord {
  */
 export function snapSide(env: QueryEnv, target: LocId): [HexId, HexId] | null {
   const ms = moveState(env);
-  return ms?.hex && ms.from && !snapWhyNot(env, target) ? [ms.hex, ms.from] : null;
+  const from = ms ? crossedFrom(env, ms) : null;
+  return ms?.hex && from && !snapWhyNot(env, target) ? [ms.hex, from] : null;
+}
+
+/** The hex the moving stack came from on its latest MF; at a Human Wave Impulse's end, the one its units all came from. */
+function crossedFrom(env: QueryEnv, ms: NonNullable<ReturnType<typeof moveState>>): HexId | null {
+  if (humanWaveState(env)?.dff) return ms.hex ? hwWindowFrom(env, ms.units, ms.hex) : null;
+  return ms.from ?? null;
 }
 
 /** Why there is no Snap Shot at the moving stack in `target` now (see `snapSide`), or null when there is one. */
 export function snapWhyNot(env: QueryEnv, target: LocId): string | null {
   const ms = moveState(env);
   if (!ms?.hex || ms.off || moveLoc(ms) !== target) return 'No Snap Shot: no stack is moving there (ASLRB A8.15)';
-  if (!ms.from || ms.from === ms.hex) return 'No Snap Shot: the stack has crossed no hexside on its latest MF here (it took the stairs, or has not left its hex) (ASLRB A8.15)';
+  const from = crossedFrom(env, ms);
+  if (!from || from === ms.hex)
+    return humanWaveState(env)?.dff
+      ? 'No Snap Shot: the Human Wave units here did not all cross one hexside into this hex this Impulse (ASLRB A8.15, D14.32)'
+      : 'No Snap Shot: the stack has crossed no hexside on its latest MF here (it took the stairs, or has not left its hex) (ASLRB A8.15)';
   // No Snap Shot at Infantry moving from one connecting trench to another (ASLRB B27.54).
   if (ms.trenchMove) return 'No Snap Shot: the stack moved from one connecting trench to another (ASLRB B27.54)';
   const map = statics(env).map;
-  if (!map.hex(ms.from)) return 'No Snap Shot at a unit entering from off the map: that hexside is on no board (ASLRB A8.15)';
-  if (!map.hex(ms.hex) || sideToward(map, ms.hex, ms.from) === null) return 'No Snap Shot: no hexside between the hexes (ASLRB A8.15)';
+  if (!map.hex(from)) return 'No Snap Shot at a unit entering from off the map: that hexside is on no board (ASLRB A8.15)';
+  if (!map.hex(ms.hex) || sideToward(map, ms.hex, from) === null) return 'No Snap Shot: no hexside between the hexes (ASLRB A8.15)';
   const last = ms.trail?.[ms.trail.length - 1];
   if (!last || last.hex !== ms.hex || last.mp !== ms.mfHere) return 'No Snap Shot: the stack has crossed no hexside on its latest MF here (a further MF in the hex, or round the same Bypass hex) (ASLRB A8.15)';
   return null;

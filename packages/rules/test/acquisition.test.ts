@@ -183,7 +183,44 @@ describe('Acquired Target counters (SK4 6.10, 6.11)', () => {
     expect(t.state.pieces['g88']!.tags['acqHex']).toBeUndefined();
   });
 
-  it('a squad holding two light mortars: each keeps its own acquisition, and both are lost when the squad fires its inherent FP, breaks or moves (SK4 6.10, 6.11; SK1 4.0)', () => {
+  it('a squad holding two light mortars keeps acquisitions on one target only: firing either at another takes the first away (SK4 6.10)', () => {
+    // The target stays acquired "until the Weapon or its manning Infantry ... attacks a different target" (SK4 6.10): the
+    // squad manning both Mortars is that Infantry.
+    const mk = (m1: Record<string, string | number> = { acq: 'ATT', acqHex: 'yN5', acqUnits: '', acqLevel: 1 }, m2: Record<string, string | number> = {}) =>
+      makeEngine({
+        scenario: GE_VS_BR,
+        extra,
+        dice: [3, 3, 3, 3, 3, 3, 3, 3],
+        startPhase: 'PFPh',
+        pieces: [
+          { id: 'q1', def: 'ge.467', side: 'ge', hex: 'yK5' },
+          { id: 'm1', def: 'ge.MTR', side: 'ge', heldBy: 'q1', tags: m1 },
+          { id: 'm2', def: 'ge.MTR', side: 'ge', heldBy: 'q1', tags: m2 },
+          { id: 'b1', def: 'br.457', side: 'br', hex: 'yN5' },
+          { id: 'b2', def: 'br.457', side: 'br', hex: 'yN4' },
+          { id: 'b3', def: 'br.457', side: 'br', hex: 'yL5' },
+        ],
+      });
+    const both = (s: GameState) => [s.pieces['m1']!.tags['acqHex'], s.pieces['m2']!.tags['acqHex']];
+    // The second Mortar fires at another hex: it acquires that one, and the first loses its acquisition.
+    const a = mk();
+    expect(both(act(a.engine, a.state, { type: 'fire.ordnance', shot: { weapon: 'm2', target: 'yN4', targetType: 'ATT' } }).state)).toEqual([undefined, 'yN4']);
+    // At the same hex, both keep it: "a target can be acquired by more than one Weapon".
+    const b = mk();
+    let t = act(b.engine, b.state, { type: 'fire.ordnance', shot: { weapon: 'm2', target: 'yN5', targetType: 'ATT' } });
+    expect(both(t.state)).toEqual(['yN5', 'yN5']);
+    // The squad's own FP: both Mortars lose theirs.
+    t = act(b.engine, t.state, { type: 'fire', decl: { units: ['q1'], sw: [], target: 'yL5' } });
+    expect(both(t.state)).toEqual([undefined, undefined]);
+    // Breaking or moving takes both away (SK1 4.0).
+    const onN5 = { acq: 'ATT', acqHex: 'yN5', acqUnits: '', acqLevel: 1 };
+    const c = mk(onN5, onN5);
+    expect(both(act(c.engine, c.state, { type: 'test.tag', id: 'q1', tags: { broken: true } }).state)).toEqual([undefined, undefined]);
+    const d = mk(onN5, onN5);
+    expect(both(act(d.engine, d.state, { type: 'test.teleport', id: 'q1', hex: 'yK4' }).state)).toEqual([undefined, undefined]);
+  });
+
+  it('a squad firing its MG at a different target loses its Mortar\'s acquisition; at the acquired hex it keeps it (SK4 6.10)', () => {
     const mk = () =>
       makeEngine({
         scenario: GE_VS_BR,
@@ -193,26 +230,15 @@ describe('Acquired Target counters (SK4 6.10, 6.11)', () => {
         pieces: [
           { id: 'q1', def: 'ge.467', side: 'ge', hex: 'yK5' },
           { id: 'm1', def: 'ge.MTR', side: 'ge', heldBy: 'q1', tags: { acq: 'ATT', acqHex: 'yN5', acqUnits: '', acqLevel: 1 } },
-          { id: 'm2', def: 'ge.MTR', side: 'ge', heldBy: 'q1', tags: { acq: 'ATT', acqHex: 'yN4', acqUnits: '', acqLevel: 1 } },
+          { id: 'l1', def: 'ge.LMG', side: 'ge', heldBy: 'q1' },
           { id: 'b1', def: 'br.457', side: 'br', hex: 'yN5' },
-          { id: 'b2', def: 'br.457', side: 'br', hex: 'yN4' },
           { id: 'b3', def: 'br.457', side: 'br', hex: 'yL5' },
         ],
       });
-    const both = (s: GameState) => [s.pieces['m1']!.tags['acqHex'], s.pieces['m2']!.tags['acqHex']];
-    // One Mortar firing at its own acquired hex leaves the other's acquisition alone: two weapons, two counters.
     const a = mk();
-    let t = act(a.engine, a.state, { type: 'fire.ordnance', shot: { weapon: 'm2', target: 'yN4', targetType: 'ATT' } });
-    expect(both(t.state)).toEqual(['yN5', 'yN4']);
-    // The squad's own FP: both Mortars lose theirs.
-    t = act(a.engine, t.state, { type: 'fire', decl: { units: ['q1'], sw: [], target: 'yL5' } });
-    expect(both(t.state)).toEqual([undefined, undefined]);
+    expect(act(a.engine, a.state, { type: 'fire', decl: { units: [], sw: ['l1'], target: 'yL5' } }).state.pieces['m1']!.tags['acqHex']).toBeUndefined();
     const b = mk();
-    t = act(b.engine, b.state, { type: 'test.tag', id: 'q1', tags: { broken: true } });
-    expect(both(t.state)).toEqual([undefined, undefined]);
-    const c = mk();
-    t = act(c.engine, c.state, { type: 'test.teleport', id: 'q1', hex: 'yK4' });
-    expect(both(t.state)).toEqual([undefined, undefined]);
+    expect(act(b.engine, b.state, { type: 'fire', decl: { units: [], sw: ['l1'], target: 'yN5' } }).state.pieces['m1']!.tags['acqHex']).toBe('yN5');
   });
 
   it('tells a side\'s Guns apart by letter, in id order, each side from A', () => {

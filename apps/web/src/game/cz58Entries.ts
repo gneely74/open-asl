@@ -133,12 +133,21 @@ export function ownCzNote(env: QueryEnv, loc: string, side: string): string {
   return cz.some((q) => q.defId === CZ5_DEF_ID) ? ' · ⅝"' : '';
 }
 
+/** The setup wheel's "Conceal" entry: how many of the OB's "?" are left, or none. */
+export function concealEntryLabel(left: number, total: number): string {
+  return left <= 0 ? 'Conceal (none left)' : `Conceal (${left} of ${total} "?" left)`;
+}
+
 /**
  * The hint of the setup wheel's "Conceal" entry: why it is greyed, or what it does. The Starter Kit's text cites SK4 8.3;
  * full ASL's the eASLRB: OB "?" only in terrain listed in red (A12.12), a woods-road or orchard-road hex counting for a
  * vehicle (A12.2), one per stack, every one counted against the OB.
  */
 export function concealEntryHint(fullAsl: boolean, o: { terrainOk: boolean; left: number; all: boolean; total: number; vehicle: boolean }): string {
+  // None to place comes first: the terrain does not matter then.
+  if (o.total <= 0 && !o.all) return fullAsl ? 'No "?" to place: this side\'s OB gives none (ASLRB A12.12)' : 'No "?" counters: this side\'s OB gives none';
+  if (fullAsl && o.left <= 0 && !o.all) return `No "?" left: the OB gives ${o.total} (ASLRB A12.12)`;
+  if (!fullAsl && o.left <= 0 && !o.all) return `No "?" counters left: the OB gives ${o.total}`;
   if (!fullAsl) return !o.terrainOk ? 'Not Concealment Terrain (SK4 8.3): an OB "?" counter may only be placed in jungle, palm trees, kunai, bamboo, huts or buildings' : o.left <= 0 && !o.all ? `No "?" counters left: the OB gives ${o.total}` : 'One concealment counter covers this whole stack; units no enemy can see are concealed anyway once both sides have set up';
   if (!o.terrainOk) return 'Not terrain listed in red on the Terrain Chart: no OB "?" may be placed there (ASLRB A12.12); for a vehicle a woods-road or orchard-road hex counts (A12.2)';
   if (o.left <= 0 && !o.all) return `No "?" left: the OB gives ${o.total} (ASLRB A12.12)`;

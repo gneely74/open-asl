@@ -48,6 +48,9 @@ const STATUS: [string, string][] = [
   ['hip', 'Hidden (HIP)'],
   ['concealed', 'Concealed (SK4 8.3)'],
   ['banzai', 'Banzai Charge (SK4 8.1.8.6)'],
+  // Full ASL Human Wave (ASLRB A25.23, A25.2321).
+  ['humanWave', 'Human Wave (A25.23)'],
+  ['hwRange', 'HW Range counter (A25.2321)'],
   ['caLocked', 'Turned (cannot move)'],
   ['hazardous', 'Hazardous Movement'],
   // Full ASL: Temporarily Immobilized for the Player Turn (ASLRB A4.8).

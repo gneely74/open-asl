@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { CounterDef, MmcDef, SmcDef } from '@asl/rules';
-import { ALL_SCENARIOS, ASSETS, staticsFor } from '../src';
+import { ALL_SCENARIOS, ASSETS, aslExtraCounters, sk3Counters, staticsFor } from '../src';
 
 /*
  * The full ASL counter set's Heat of Battle additions: heroes (ASLRB A15.2), the 10-3 leaders, the SS as elite (A25.11),
  * and the Battle Hardening exchange of every Personnel counter (A15.3), re-derived here from the rule's sentence.
  */
 const counters = (): Record<string, CounterDef> => staticsFor(ALL_SCENARIOS.find((s) => s.id === 'asl-testbed')!).counters;
+
+const isVg = (id: string) => id === 'ge.537' || id.endsWith('.vg');
 
 /** Class order, lowest first (ASLRB A1.25: Conscript, Green, 2nd Line, 1st Line, Elite). */
 const CLASS = ['C', 'G', '2', '1', 'E'];
@@ -19,8 +21,14 @@ const CLASS = ['C', 'G', '2', '1', 'E'];
  * (A25.2: "A 4-2-6 squad Battle Hardens to a 5-2-7"; footnote 31B: a German 4-3-6 to a 4-4-7).
  */
 function derive(all: Record<string, CounterDef>, d: MmcDef): string {
-  if (d.quality === 'E') return 'fanatic';
-  const same = Object.values(all).filter((x): x is MmcDef => (x.kind === 'squad' || x.kind === 'hs') && x.kind === d.kind && x.nationality === d.nationality && !x.unarmed && !x.id.endsWith('.ae'));
+  // A25.13: "A Volksgrenadier MMC that Battle Hardens becomes Fanatic".
+  if (d.quality === 'E' || isVg(d.id)) return 'fanatic';
+  // Never into an Assault Engineer, a SS counter (the A15.3 EX: a German 2-4-7 to a 2-4-8, not the SS 3-4-8) or a
+  // Volksgrenadier (A25.13: "Neither Heat of Battle nor ELR Replacement can transform a non-Volksgrenadier MMC into a
+  // Volksgrenadier MMC").
+  // A Polish counter (A25.9: the eagle) hardens into a Polish one, any other never does.
+  const polish = (id: string) => id.endsWith('.po');
+  const same = Object.values(all).filter((x): x is MmcDef => (x.kind === 'squad' || x.kind === 'hs') && x.kind === d.kind && x.nationality === d.nationality && !x.unarmed && !/\.(s?ae|s)$/.test(x.id) && !isVg(x.id) && polish(x.id) === polish(d.id));
   const ok = same.filter((x) => CLASS.indexOf(x.quality) > CLASS.indexOf(d.quality) && x.fp >= d.fp && x.range >= d.range && x.morale >= d.morale);
   const next = Math.min(...ok.map((x) => CLASS.indexOf(x.quality)));
   const gain = (x: MmcDef) => x.fp - d.fp + (x.range - d.range) + (x.morale - d.morale);
@@ -32,7 +40,9 @@ function derive(all: Record<string, CounterDef>, d: MmcDef): string {
 describe('A15.3 Battle Hardening over the full ASL counter set', () => {
   it('every armed squad and HS has the exchange the rule gives', () => {
     const all = counters();
-    const mmcs = Object.values(all).filter((d): d is MmcDef => (d.kind === 'squad' || d.kind === 'hs') && !d.unarmed);
+    const sk3 = sk3Counters();
+    const baseAndAsl = new Set([...Object.keys(sk3), ...Object.keys(aslExtraCounters(sk3))]);
+    const mmcs = Object.values(all).filter((d): d is MmcDef => (d.kind === 'squad' || d.kind === 'hs') && !d.unarmed && baseAndAsl.has(d.id));
     expect(mmcs.length).toBeGreaterThan(50);
     for (const d of mmcs) expect(d.battleHardening, d.id).toBe(derive(all, d));
   });
@@ -74,5 +84,17 @@ describe('the hero counters (ASLRB A15.2, A17.1)', () => {
 
   it('the Heroic marker, its wounded face, and the Berserk counter are imported (A15.21, A15.4)', () => {
     for (const m of ['Heroic', 'HeroicB', 'Berserk']) expect(ASSETS.markers[m], m).toBe(`markers/${m}.webp`);
+  });
+});
+
+describe('A25.22, A25.224: the Commissar counters in the full ASL set', () => {
+  it('the 10-0, 9-0 and 8+1 Commissars with their VASL art; not subject to Unit Substitution (A25.221): no Replacement, no Battle Hardening (A15.3)', () => {
+    const all = counters();
+    const c = ['ru.L100c', 'ru.L90c', 'ru.L8p1c'].map((id) => all[id] as SmcDef);
+    expect(c.map((d) => [d.morale, d.leadership, d.commissar, d.elrReplacement])).toEqual([[10, 0, true, undefined], [9, 0, true, undefined], [8, 1, true, undefined]]);
+    expect(c.map((d) => d.battleHardening)).toEqual([undefined, undefined, undefined]);
+    for (const d of c) expect(ASSETS.counters[d.id]?.front, d.id).toBeTruthy();
+    // No other counter is a Commissar.
+    expect(Object.values(all).filter((d) => (d as SmcDef).commissar).map((d) => d.id).sort()).toEqual(['ru.L100c', 'ru.L8p1c', 'ru.L90c']);
   });
 });

@@ -48,7 +48,8 @@ export function defLabel(d: CounterDef): string {
       return `${d.fp}${d.smoke ? SUPERSCRIPT[d.smoke] ?? `^${d.smoke}` : ''}-${d.range}-${d.morale}${d.kind === 'hs' ? ' HS' : d.kind === 'crew' ? ' crew' : ''}`;
     case 'leader':
       if (d.hero) return `${d.hero.fp}-${d.hero.range}-${d.morale} hero`;
-      return `${d.morale}${d.leadership > 0 ? '+' : '-'}${Math.abs(d.leadership)} leader`;
+      // The Commissar counters (ASLRB A25.22): "9-0 Commissar".
+      return `${d.morale}${d.leadership > 0 ? '+' : '-'}${Math.abs(d.leadership)} ${d.commissar ? 'Commissar' : 'leader'}`;
     case 'sw':
       // A Light Mortar by its caliber, as the chart names it: "50* MTR".
       return d.type === 'MTR' && d.ordnance ? `${d.ordnance.caliber}${d.ordnance.barrel ?? ''} MTR` : d.type;
@@ -73,9 +74,20 @@ export function leaderName(env: { statics: unknown }, p: Piece | undefined): str
   return scenarioLeaderName(sc, p.id);
 }
 
+const LEADER_NAMES = [
+  ['am.L80', 'Franklund'],
+  ['am.L81', 'Sgt Ulen'],
+  ['am.L91', 'Stewart'],
+  ['br.L80', 'Ambrose'],
+  ['ge.L70', 'Wily'],
+  ['ge.L91', 'Marell'],
+  ['ru.L80', 'Owlx'],
+  ['ru.L81', 'Kluykov'],
+] as const;
+
 /** The same recognition name before a game exists, for a counter in the briefing's OB. */
 export function scenarioLeaderName(sc: ScenarioDef, pieceId: string): string | undefined {
-  for (const [defId, name] of [['am.L81', 'Sgt Ulen'], ['am.L91', 'Stewart']] as const) {
+  for (const [defId, name] of LEADER_NAMES) {
     for (const [fi, force] of sc.forces.entries()) {
       const ui = force.units.findIndex((u) => u.def === defId && u.count > 0);
       if (ui < 0) continue;

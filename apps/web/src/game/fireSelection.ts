@@ -133,12 +133,24 @@ export function withinRange<D extends { units: PieceId[]; target: HexId }>(env: 
  * one may direct is the rules' call (`directorIllegal`), shown on the entry.
  */
 /**
+ * Whether a weapon still holds the ROF it kept (SK1 1.2.4). A weapon keeping ROF stays unmarked; one marked First Fire in the
+ * MPh may keep it on its DFPh shot and stays marked First Fire (SK4 3.2.2; its record reads 'final'). The record outlives a
+ * later shot that loses the ROF, which marks the weapon: then it does not hold it (a Final Fire marker ends it, SK4 1.2.4.1).
+ */
+function keepsRof(w: Piece): boolean {
+  const kept = w.tags['rofFired'];
+  if (kept === undefined) return false;
+  const m = fireMarker(w);
+  return !m || (m === 'first' && kept === 'final');
+}
+
+/**
  * The weapons of a "Fire" selection that kept their ROF, when the selection holds more than them (their holder's own FP,
  * another unit): fired alone they are the ROF shot a leader who directed them may direct again (SK4 1.2.3 "to direct ROF
  * ... attacks"; `isRofShot`), which the selection as a whole is not. Null when there are none, or when they are all of it.
  */
 export function rofRepeat(env: QueryEnv, units: PieceId[]): PieceId[] | null {
-  const sws = units.filter((id) => env.state.pieces[id] && defOf(env, env.state.pieces[id]!).kind === 'sw' && env.state.pieces[id]!.tags['rofFired'] !== undefined);
+  const sws = units.filter((id) => env.state.pieces[id] && defOf(env, env.state.pieces[id]!).kind === 'sw' && keepsRof(env.state.pieces[id]!));
   if (!sws.length) return null;
   const carriers = swCarriers(env, units);
   return isRofShot(env, { units: [], sw: units.filter((id) => !carriers.includes(id)) }) ? null : sws;

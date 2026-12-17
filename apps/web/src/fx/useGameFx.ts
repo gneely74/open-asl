@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Decision, GameState, HexId, LoggedEvent, PieceId, QueryEnv, SideId } from '@asl/engine';
-import { CC_OUTCOME_MS, CZ_WINDOW, DICE_BEAT_MS, DICE_REVEAL_MS, PHASE_EVENTS, SNIPER_CHOICE_DECISION, ccRollOrPromotion, isCcRoll, rollBeatMs, SNIPER_REPOSITION_DECISION, czWindowData, defOf, moveState, type IftResult, type Statics, isVisibleTo, hexOfLoc } from '@asl/rules';
+import { CC_OUTCOME_MS, CZ_WINDOW, DICE_BEAT_MS, DICE_REVEAL_MS, PHASE_EVENTS, SNIPER_CHOICE_DECISION, ccRollOrPromotion, isCcRoll, rollBeatMs, SNIPER_REPOSITION_DECISION, czWindowData, defOf, moveState, banzaiState, type IftResult, type Statics, isVisibleTo, hexOfLoc } from '@asl/rules';
 import { playSfx } from '../audio/engine';
 import type { SfxName, SfxParams } from '../audio/sfx';
 import { mgSound, ordnanceSound, vehicleMoveSound } from '../audio/weapons';
 import { counterImage } from '../game/assets';
 import { flameTkDetail } from '../game/molotov';
-import { NATION, defLabel, entryRoll, gunRofLossText, hexNamer, pieceLabel, rofLossText, rollLabel, sideNameOf } from '../game/describe';
-import type { FxLevel } from './settings';
+import { hwWindowCallout } from '../game/humanWave';
+import { NATION, checkOutcomeText, defLabel, entryRoll, fpSummary, gunRofLossText, hexNamer, pieceLabel, rofLossText, rollLabel, sideNameOf } from '../game/describe';
+import { WHEEL_TIMING, type FxLevel } from './settings';
 import { SniperTimeline, isSniperRoll, type SniperBeat, type SniperCard, type SniperFx, type SniperLine } from './sniperBeats';
 
 /* ----------------------------------------------------------------------------- types */
@@ -373,7 +374,9 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
     // A DC being placed waits on this fire (SK4 4.3): the banner says so.
     const dc = decision.kind === 'firstFire' ? moveState({ ...env, state: shownState } as QueryEnv)?.dcPending : undefined;
     const dcText = dc ? ` · DC placement into ${hexLabel(hexOfLoc(dc.target))}` : '';
-    if (decision.kind === 'firstFire' && theirs) c = { side: decision.owner, title: name, text: decision.data?.['ending'] ? `Move over in ${at} · last First Fire chance` : `Defensive First Fire · ${at}${dcText}` };
+    // An Impulse's end is no move's end: the callout names the Human Wave (ASLRB D14.32) or Banzai (SK4 8.1.8.6) Impulse.
+    const impulseEnd = decision.kind === 'firstFire' ? hwWindowCallout({ ...env, state: shownState } as QueryEnv, at) ?? (banzaiState({ ...env, state: shownState } as QueryEnv)?.dff ? `Banzai Impulse over · First Fire at ${at}` : null) : null;
+    if (decision.kind === 'firstFire' && theirs) c = { side: decision.owner, title: name, text: impulseEnd ?? (decision.data?.['ending'] ? `Move over in ${at} · last First Fire chance` : `Defensive First Fire · ${at}${dcText}`) };
     else if (decision.kind === 'ccArrange') c = { side: decision.owner, title: name, text: `Arrange leaders for Close Combat · ${at}` };
     else if (decision.kind === 'ccDeclare') c = { side: decision.owner, title: name, text: `Declare Close Combat · ${at}` };
     else if (decision.kind === 'ccAnnounce') c = { side: decision.owner, title: name, text: `Announce Withdrawals (A11.2) · ${at}` };
@@ -761,7 +764,8 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           if (lastToast) {
             const drm = p['drm'] as number;
             const labels = (xs: unknown) => ((xs as { label?: string }[] | undefined) ?? []).map((x) => x.label).filter(Boolean).join(', ');
-            const fpx = labels(p['fpExplain']);
+            // A Fire Group's modifiers summed over its units ("+3 Assault Fire (3 units)"); the log gives them unit by unit.
+            const fpx = fpSummary(p).join(', ');
             const drmx = labels(p['explain']);
             // Concealed targets: Area Fire at a lower FP (SK4 8.3.2), shown beside the attack's own figure.
             const area = p['area'] as { fp: number; column: number | null } | undefined;
@@ -846,13 +850,16 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const rally = kind === 'rally';
           const outcome = p['outcome'] as string;
           // Rally outcomes are their own words (SK1 3.1); morale/pin checks use the IFT outcome table.
-          const o = rally
+          // A SMC's casualty-reduction result is a wound (SK1 3.2): say so, as its counter may not change.
+          const wound = outcome === 'reduced' ? checkOutcomeText(env, p['unit'] as string, outcome) : null;
+          const woundText = wound && wound !== 'reduced' ? { text: wound.toUpperCase(), color: 0xff5f55, tone: 'bad' as const } : null;
+          const o = woundText ?? (rally
             ? outcome === 'rallied'
               ? { text: 'RALLIED', color: 0x9fe07a, tone: 'good' as const }
               : outcome === 'reduced'
                 ? { text: 'REDUCED', color: 0xff5f55, tone: 'bad' as const }
                 : { text: 'NOT RALLIED', color: 0xf0d060, tone: 'bad' as const }
-            : OUTCOME_TEXT[outcome];
+            : OUTCOME_TEXT[outcome]);
           if (!o) break;
           const good = o.tone === 'good';
           const sound: SfxName = rally
@@ -879,12 +886,14 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
               const line = `then FPF NMC on the firers: Original DR ${p['dr']}${notes.length ? ` (${notes.join(', ')})` : ''}`;
               if (!lastToast.detail?.includes(line)) lastToast.detail = `${lastToast.detail ?? ''} · ${line}`;
             } else {
-              const need = rally ? `morale ${p['target']}` : `${kind} vs ${p['target']}`;
+              // What raised the Morale (full ASL: a Commissar's +1, ASLRB A25.221); his "no DM" is among the notes (A25.222).
+              const raised = ((p['targetExplain'] as { label?: string }[] | undefined) ?? []).map((n) => n.label).filter(Boolean);
+              const need = `${rally ? 'morale' : `${kind} vs`} ${p['target']}${raised.length ? ` (${raised.join(', ')})` : ''}`;
               lastToast.detail = [need, `DRM ${drm >= 0 ? '+' : ''}${drm}`, ...notes].join(' · ');
             }
             const leader = p['leader'] as string | null | undefined;
             if (leader && !lastToast.firers.some((u) => u.id === leader)) lastToast.firers.push(chip(leader));
-            const why = rally && outcome === 'reduced' ? 'original 12: casualty reduced' : `${fpf ? 'FPF NMC ' : ''}${o.text.toLowerCase()} (${p['final']} vs ${p['target']})`;
+            const why = rally && outcome === 'reduced' ? `original 12: ${woundText ? wound : 'casualty reduced'}` : `${fpf ? 'FPF NMC ' : ''}${o.text.toLowerCase()} (${p['final']} vs ${p['target']})`;
             const who = resultName(unit);
             if (who) lastToast.results.push(`${who}: ${why}`);
             lastToast.tone = good ? (lastToast.tone === 'bad' ? 'bad' : 'good') : 'bad';
@@ -1202,7 +1211,25 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
             affected(p['id'] as string, 'battle hardened', 'good');
             break;
           }
+          // Full ASL: a leader made a Commissar at setup (ASLRB A25.22): an exchange the owner chose.
+          // The exchange is made as setup ends, when the Player Turn's wheel comes on: the float waits until it has gone.
+          if (p['reason'] === 'commissar-sub') {
+            const wheel = WHEEL_TIMING[level];
+            delay = Math.max(delay, wheel.enter + wheel.holdTurn + wheel.exit);
+            face(p['id'] as string, 'rallied');
+            unitText(p['id'] as string, 'COMMISSAR', 0xff6b5a, false, 'ui.flip');
+            break;
+          }
           face(p['id'] as string, 'reduced');
+          // Full ASL: a unit failing to rally under a Commissar is Replaced by the next lower one (ASLRB A25.222).
+          if (p['reason'] === 'commissar') {
+            unitText(p['id'] as string, 'COMMISSAR', 0xff6b5a, false, 'hit.break');
+            const was = counters[p['from'] as string];
+            const now = counters[p['defId'] as string];
+            if (lastToast && !hiddenFrom(p['id'] as string)) lastToast.results.push(`${was ? defLabel(was) : String(p['from'] ?? '')} → ${now ? defLabel(now) : String(p['defId'])}: Replaced under the Commissar (ASLRB A25.222)`);
+            affected(p['id'] as string, 'replaced', 'bad');
+            break;
+          }
           // An ELR replacement is not a Casualty Reduction: its own event (next) says what happened; nor is a Japanese Step
           // Reduction (its check's outcome already said so, SK4 8.1.2).
           if (p['reason'] === 'elr' || p['reason'] === 'step') break;

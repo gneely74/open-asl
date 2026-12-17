@@ -120,9 +120,18 @@ export function vehicleCcFp(env: QueryEnv, v: Piece): { fp: number; parts: strin
   return { fp, parts };
 }
 
-/** Whether a vehicle has a working MG at all (a BMG counts: it cannot attack in CC but spares the vehicle the "no MG" DRM). */
+/**
+ * Whether a vehicle has manned, functioning MG armament, sparing it the CC "no MG" DRM: a BMG counts (it cannot attack
+ * in CC but negates that DRM, SK4 3.8), as does a turreted MA ≤ 15mm. A Shocked or Stunned crew mans none, and an AAMG
+ * is manned only when the crew is CE (ASLRB A11.51 "without inherent manned functioning (e.g., Shock, stun, most BU
+ * AAMG) MG armament (including turreted MA ≤ 15mm)"; D5.3).
+ */
 export function hasUsableMg(env: QueryEnv, v: Piece): boolean {
-  return Object.values(vehicleMgs(env, v.id)).some((mg) => mg && !mg.tags[T.malf] && !mg.tags[T3.mgDisabled]);
+  if (!crewCanAct(v)) return false;
+  const mgs = Object.entries(vehicleMgs(env, v.id)) as [string, Piece | undefined][];
+  if (mgs.some(([kind, mg]) => mg && !mg.tags[T.malf] && !mg.tags[T3.mgDisabled] && (kind !== 'aamg' || isCe(v)))) return true;
+  const d = vehicle(env, v);
+  return !!d?.ma && d.ma.caliber <= 15 && d.turret !== 'NT' && !v.tags[T.malf] && !v.tags[T3.maDisabled];
 }
 
 export type CcVsVehicleResult = 'eliminated' | 'immobilized' | 'none' | 'casualtyReduction';

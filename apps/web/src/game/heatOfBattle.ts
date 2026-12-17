@@ -94,7 +94,7 @@ export function heroicFireWays(
   env: QueryEnv,
   leader: Piece,
   firers: PieceId[],
-  opts: { mode: FireMode; rofShot: boolean; probe: (units: PieceId[]) => string | null },
+  opts: { mode: FireMode; rofShot: boolean; probe: (units: PieceId[]) => string | null; parts?: PieceId[] },
 ): { direct: FireWay; heroic: FireWay } | null {
   if (!isHeroic(leader) || isHeroDef(env, leader)) return null;
   const short = counterShort(env, leader.defId);
@@ -103,7 +103,7 @@ export function heroicFireWays(
   return {
     direct: {
       label: `Directed by the heroic ${short}: ${drmText(ldrm)} (A7.531)`,
-      why: directorIllegal(env, leader.id, opts.mode, firers, opts.rofShot),
+      why: directorIllegal(env, leader.id, opts.mode, opts.parts ?? firers, opts.rofShot),
       hint: 'His leadership DRM directs the Fire Group in his Location; then his heroic -1 does not apply (ASLRB A15.21, A7.531)',
     },
     heroic: {

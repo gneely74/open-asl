@@ -24,6 +24,13 @@ import { mmc, smc, fireMarker } from '../sk1/status';
 import type { MineEntry } from '../sk1/movement';
 import { drNeeded, noteOriginalDr } from '../common/dice';
 
+declare module '@asl/engine' {
+  interface QueryCatalog {
+    /** Whether a minefield's attack on the moving stack's entry waits (none by default; a Human Wave's Impulse, A25.23). */
+    'mines.entryHeld': { ctx: { ms: MoveState }; value: boolean };
+  }
+}
+
 /*
  * Minefields in play (ASLRB B28; full ASL only: neither Starter Kit rulebook has minefields).
  *
@@ -294,7 +301,8 @@ export const aslMinesModule: RuleModule = {
       if (hex && !ms.level && !ms.sub && !ms.vehicle) {
         findDummy(ctx, hex);
         if (ms.mineEntry === 'clear') clearingEntry(ctx, moveState(ctx) ?? ms);
-        else if (minefieldAt(ctx, hex) && !mineEntryExempt(ctx, ms)) mineAttack(ctx, { hex, units: ms.units, way: 'enter', by: 'move' });
+        // A Human Wave's entry attack waits for the end of the Impulse (Q&A [K33] to A12.33, D14.3 & E1.16; `asl/humanWave.ts`).
+        else if (minefieldAt(ctx, hex) && !mineEntryExempt(ctx, ms) && !ctx.query('mines.entryHeld', { ms }, false)) mineAttack(ctx, { hex, units: ms.units, way: 'enter', by: 'move' });
       }
       next?.(ctx, moveState(ctx) ?? ms);
       // A vehicle is attacked after the hex's own entry costs and checks (B28.42, B28.51), before any Defensive First Fire.
@@ -445,6 +453,17 @@ export function mineExitExempt(env: QueryEnv, ms: Pick<MoveState, 'hex' | 'bypas
   if (!ms.bypass && !extra?.bypass && buildingHexside(env, from, toHex)) return true;
   if (extra?.ent && ms.ent && connectedTrenches(env, from).includes(toHex)) return true;
   return false;
+}
+
+/**
+ * The entry attack held for the end of a Human Wave Impulse (Q&A [K33] to A12.33, D14.3 & E1.16): one DR at every unit that
+ * entered `hex` in that Impulse, all moving as one stack (D14.3), each with its own entry's exemption (a building hexside,
+ * B28.44).
+ */
+export function heldMineEntry(ctx: Ctx, hex: HexId, entries: { unit: PieceId; from: HexId }[]) {
+  if (!minefieldAt(ctx, hex)) return;
+  const units = entries.filter((e) => !buildingHexside(ctx, e.from, hex) && ctx.state.pieces[e.unit]?.loc.kind === 'hex').map((e) => e.unit).sort();
+  if (units.length) mineAttack(ctx, { hex, units, way: 'enter', by: 'move' });
 }
 
 /** Whether the stack just arrived is exempt from the entry attack (B28.44; along a TB or clearing, B28.61, B24.74). */

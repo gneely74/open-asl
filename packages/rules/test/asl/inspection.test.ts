@@ -44,6 +44,23 @@ describe('A12.16 Right of Inspection', () => {
     expect(ids(redactState(engine, state, 'ru'))).toEqual(['L1', 'r1', 'r2', 'rl']);
   });
 
+  it('in Melee: the units sharing the enemy\'s Location are shown whole to him, though Melee leaves him no Good Order unit (A11.19, A.7, A12.16)', () => {
+    // The German 4-6-7 in the Russian stack's Location, both held in Melee: no German unit is in Good Order (A.7), yet a unit
+    // in CC reveals itself before CC attacks are declared there (A11.19), and the German must be able to name each target.
+    const melee = { zK5: { melee: true } };
+    const { engine, state } = bed([G('g1', 'zK5'), G('g2', 'zK2')], { hexMarkers: melee });
+    expect(ids(redactState(engine, state, 'ge'))).toEqual(['L1', 'r1', 'r2', 'rl']);
+    expect(ids(redactState(engine, state, null))).toEqual(['L1', 'r1', 'r2', 'rl']);
+    // Out of Melee and of the LOS (the woods), the same German sees the top counter only.
+    const { engine: e2, state: s2 } = bed([G('g2', 'zK2')]);
+    expect(ids(redactState(e2, s2, 'ge'))).toEqual(['?u:ru:zK5', 'L1']);
+  });
+
+  it('in CC (a CC counter, not yet Melee): the same (A11.19)', () => {
+    const { engine, state } = bed([G('g1', 'zK5', { broken: true })], { hexMarkers: { zK5: { cc: true } } });
+    expect(ids(redactState(engine, state, 'ge'))).toEqual(['L1', 'r1', 'r2', 'rl']);
+  });
+
   it('the top counter shows with the weapons it possesses: a SW sits on top of its possessor (A4.43)', () => {
     const { engine, state } = bed([G('g1', 'zK2')], { ru: [{ id: 'r1', def: 'ru.447', side: 'ru', hex: 'zK5' }, { id: 'rl', def: 'ru.LMG', side: 'ru', heldBy: 'r1' }, { id: 'r2', def: 'ru.458', side: 'ru', hex: 'zK5', tags: { onTop: 1 } }] });
     const ge = redactState(engine, state, 'ge');

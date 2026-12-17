@@ -2,6 +2,7 @@ import { leaderNamePlacement } from '../game/leaderNameArt';
 import { handleLook } from './handleLook';
 import { useEffect, useRef, useState } from 'react';
 import { berserkMarker, heroicMarker, woundMarker, woundedHeroFace } from '../game/heatOfBattle';
+import { gurkhaHthMarkers } from '../game/gurkha';
 import { Application, Assets, Color, Container, Graphics, Rectangle, Sprite, Text, Texture, UPDATE_PRIORITY } from 'pixi.js';
 import { cubeDistance, cubeNeighbors, type GameState, type HexId, type Piece, type PieceId, type QueryEnv, type SideId } from '@asl/engine';
 import { GEO, leaderName, rmgSpine, stunLabel, coveredArc, defOf, gun as gunDef, gunHex, hexOf as hexOfPiece, inCoveredArc, isCaptured, isWeaponDef, isWreck, spineDirections, swHeldBy, tcaOf, vcaOf, vehicle as vehicleDef, type MapHex, type ObjectiveArea, type Statics, acquisitionOf, gunIdents, ordnanceOf, SMOKE58, stackOrder, hexOfLoc, levelOfLoc, locKey } from '@asl/rules';
@@ -168,6 +169,11 @@ export interface BoardOverlay {
    * a ribbon from the MG to its counter, the FP chips, the gaps hatched. A lane that goes away fades out.
    */
   fireLanes?: LaneDrawing[] | null;
+  /**
+   * Full ASL Human Wave (ASLRB A25.231): Hex Grains through its target, each a dashed line along its hexes with VASL's HW
+   * Direction counter on `marker`, pointing from `from`'s centre to it; the one chosen (`active`) drawn bright.
+   */
+  hwGrains?: { grain: string; hexes: HexId[]; marker: HexId; from: HexId; active: boolean }[] | null;
 }
 
 export interface HexBadge {
@@ -1170,8 +1176,29 @@ const placementsUnused: Placement[] = [];
  * pieces are held by the vehicle and never drawn, so their state shows on the vehicle.
  */
 /**
+ * Malfunctioned weapons a stack does not show, for its amber chip: a SW under other counters, and a vehicle's MA or MGs
+ * (its counter never shows them: the MGs are part of it, and a malfunctioned MA leaves its face as it is). A wreck's
+ * weapons went with it (SK4 7.4: a wreck is an eliminated vehicle), so they are never counted.
+ */
+export function hiddenMalfunctions(env: { state: { pieces: Record<string, Piece> }; statics: unknown }, stack: Piece[]): number {
+  const s = env.state;
+  return (
+    stack.slice(0, -1).filter((p) => p.tags['malf'] === true && isWeaponDef(defOf(env as never, p))).length +
+    stack
+      .filter((p) => vehicleDef(env as never, p) && !isWreck(p))
+      .reduce((n, v) => n + (v.tags['malf'] === true ? 1 : 0) + Object.values(s.pieces).filter((x) => x.loc.kind === 'held' && x.loc.by === v.id && isFixedMg(defOf(env as never, x)) && x.tags['malf'] === true).length, 0)
+  );
+}
+
+/**
  * Badge markers drawn on a unit for its status tags, bottom first; `moving` is the vehicle now spending MP, if any.
  */
+/**
+ * The marker art drawn by name rather than from a piece's markers (`unitMarkers`): loaded before each redraw, since `texture()`
+ * draws nothing for an image not yet loaded. The Human Wave Direction counter (A25.231) is among them.
+ */
+export const PRELOADED_MARKERS = ['Smk12', 'WP12', 'Smk2', 'Smk2gr', 'Smk3', 'WP1', 'WP1gr', 'WP2', 'Wind1', 'CC', 'Melee', 'H2HCC', 'H2H', 'RFP01', 'RFP02', 'RFP04', 'RFP06', 'RFP08', 'RFP12', 'acq1wh', 'acq2wh', 'Lev1', 'Lev2', 'Cave', 'CaveOG', 'Blaze', 'Flame', 'Rubble', 'TI', 'Labor1', 'Labor2', 'Encircled', 'UpperEncircled', 'Disrupted', 'Fanatic', 'Berserk', 'Heroic', 'HeroicB', 'HumanDir', 'HumanWave', 'HumanWaveB', 'Hexgrain'] as const;
+
 /** Full ASL: the units engaged in a Clearance Task, its DR at the end of the CCPh (ASLRB B24.7): a TASK badge on each. */
 const clearingUnits = (s: { ext: Record<string, unknown> }): Set<string> =>
   new Set(((s.ext['asl.clearance'] as { tasks?: { units: string[]; director?: string }[] } | undefined)?.tasks ?? []).flatMap((t) => [...t.units, ...(t.director ? [t.director] : [])]));
@@ -1212,6 +1239,11 @@ export function unitMarkers(p: Piece, nationality?: string, moving?: string, own
   if (typeof t['labor'] === 'string') m.push(String(t['labor']).endsWith('@-2') ? 'Labor2' : 'Labor1');
   // SK4 8.1.8.6: the Banzai counter for the Player Turn.
   if (t['banzai'] !== undefined) m.push('Banzai');
+  // Full ASL Human Wave (ASLRB A25.23, A25.2321): VASL's Human Wave counter while a HW Unit, its back for the rest of the
+  // Player Turn, and the Range counter ("HW Range").
+  if (t['humanWave'] === 'active') m.push('HumanWave');
+  else if (t['humanWave'] !== undefined) m.push('HumanWaveB');
+  if (t['hwRange'] !== undefined) m.push('Hexgrain');
   // SK3 vehicles (SK4 3.3.2, 7.2, 7.6, 7.7, 7.10).
   if (t['vca'] !== undefined) {
     // The crew's posture and the states that hamper a vehicle are tabs on its counter (`vehicleTabs`), not counters.
@@ -3307,7 +3339,7 @@ export function BoardView({
       if (split) urls.push(split.hull, split.turret);
       for (const m of markersOf(p)) urls.push(markerImage(m));
     }
-    for (const m of ['Smk12', 'Smk2', 'Smk2gr', 'Smk3', 'WP1', 'WP2', 'CC', 'Melee', 'RFP01', 'RFP02', 'RFP04', 'RFP06', 'RFP08', 'RFP12', 'acq1wh', 'acq2wh', 'Lev1', 'Lev2', 'Cave', 'CaveOG', 'Blaze', 'Flame', 'Rubble', 'TI', 'Labor1', 'Labor2', 'Encircled', 'UpperEncircled', 'Disrupted', 'Fanatic', 'Berserk', 'Heroic', 'HeroicB']) urls.push(markerImage(m));
+    for (const m of PRELOADED_MARKERS) urls.push(markerImage(m));
     for (const c of sniperCounters(s, statics.scenario.sides)) urls.push(markerImage(c.art));
     for (const lane of o.fireLanes ?? []) urls.push(markerImage(laneCounterMarker(lane) ?? `RFP${String(Math.min(12, lane.fp)).padStart(2, '0')}`));
     for (const f of fortifications) urls.push(markerImage(f.marker));
@@ -3804,8 +3836,13 @@ export function BoardView({
         }
         // A Gun's identity letter (top left), and text badges for Gun states with no marker art. A
         // vehicle wears its letter only when it is needed: to pair it with its Acquired Target
-        // counter, or to tell it from another vehicle in the same hex (an offboard pile).
-        if (d.kind === 'gun' || (d.kind === 'vehicle' && !isWreck(p) && (acquisitionOf(p) || personnel.some((q) => q.id !== p.id && vehicleDef(env as never, q) && !isWreck(q))))) {
+        // counter, or to tell it from another vehicle in the same hex (an offboard pile). So does a SW that acquires
+        // targets (a Light Mortar, SK4 6.10), whose Acquired Target counter carries the same letter.
+        if (
+          d.kind === 'gun' ||
+          (d.kind === 'vehicle' && !isWreck(p) && (acquisitionOf(p) || personnel.some((q) => q.id !== p.id && vehicleDef(env as never, q) && !isWreck(q)))) ||
+          (d.kind === 'sw' && !!ordnanceOf(env as never, p) && !!acquisitionOf(p))
+        ) {
           const letter = gunIdents(s, env).get(p.id);
           if (letter) box.addChild(identBadge(letter, 9, 9, 8));
         }
@@ -3867,11 +3904,7 @@ export function BoardView({
         chip.position.set(c.x - COUNTER / 2 - 2, c.y + COUNTER / 2 - 2);
         L.pieces.addChild(chip);
       }
-      // Malfunctioned weapons the stack does not show: a SW under other counters, and a vehicle's MA or MGs (its
-      // counter never shows them: the MGs are part of it, and a malfunctioned MA leaves its face as it is).
-      const hiddenMalf =
-        stack.slice(0, -1).filter((p) => p.tags['malf'] === true && isWeaponDef(defOf(env, p))).length +
-        stack.filter((p) => vehicleDef(env as never, p)).reduce((n, v) => n + (v.tags['malf'] === true ? 1 : 0) + Object.values(s.pieces).filter((x) => x.loc.kind === 'held' && x.loc.by === v.id && isFixedMg(defOf(env, x)) && x.tags['malf'] === true).length, 0);
+      const hiddenMalf = hiddenMalfunctions(env, stack);
       if (hiddenMalf > 0) {
         const chip = brokenChip(hiddenMalf, MALF_DARK, MALF_AMBER, MALF_AMBER);
         chip.position.set(c.x - COUNTER / 2 - 2 + (hiddenBroken > 0 ? 18 : 0), c.y + COUNTER / 2 - 2);
@@ -3886,8 +3919,10 @@ export function BoardView({
       if (!s58.some((c) => c.marker === 'WP1' || c.marker === 'WP2')) {
         for (const w of wpAt(env as never, hex)) locMarkers.push(w.dispersed ? 'WP1' : 'WP2');
       }
-      if (markers['cc']) locMarkers.push('CC');
-      if (markers['melee']) locMarkers.push('Melee');
+      // Full ASL: a Gurkha Hand-to-Hand CC shows the H-t-H CC and H-t-H Melee counters (ASLRB A25.43, J2.31).
+      const hth = gurkhaHthMarkers(markers);
+      if (markers['cc']) locMarkers.push(hth ? 'H2HCC' : 'CC');
+      if (markers['melee']) locMarkers.push(hth ? 'H2H' : 'Melee');
       if (markers[CAVE_GONE] && caveHexes.has(hex)) locMarkers.push('CaveOG');
       const rfp = markers['residualFp'] as number | undefined;
       if (rfp) locMarkers.push(`RFP${String(Math.min(12, rfp)).padStart(2, '0')}`);
@@ -4095,6 +4130,32 @@ export function BoardView({
         .poly([tip.x, tip.y, tip.x - head * Math.cos(ang - 0.45), tip.y - head * Math.sin(ang - 0.45), tip.x - head * Math.cos(ang + 0.45), tip.y - head * Math.sin(ang + 0.45)])
         .fill({ color: ARROW });
       L.top.circle(pa.x, pa.y, 6).stroke({ color: ARROW, width: 2 });
+    }
+    // Full ASL Human Wave (ASLRB A25.231): each Hex Grain dashed along its hexes, its HW Direction counter turned to point
+    // along it (the arrow of VASL's counter points right at no rotation).
+    const dirTex = o.hwGrains?.length ? texture(markerImage('HumanDir')) : null;
+    for (const gr of o.hwGrains ?? []) {
+      const pts = gr.hexes.map((x) => anyHex(x)).filter((x): x is NonNullable<typeof x> => !!x).map(center);
+      for (let i = 1; i < pts.length; i++) dashedLine(L.top, pts[i - 1]!.x, pts[i - 1]!.y, pts[i]!.x, pts[i]!.y, 9, 7);
+      L.top.stroke({ color: 0xff3b30, width: gr.active ? 3 : 1.5, alpha: gr.active ? 0.95 : 0.45, cap: 'round' });
+      const hm = anyHex(gr.marker);
+      const hf = anyHex(gr.from);
+      if (!dirTex || !hm || !hf) continue;
+      const at = center(hm);
+      const fromAt = center(hf);
+      const size = 46;
+      const counter = new Container();
+      const sp = new Sprite(dirTex);
+      sp.anchor.set(0.5);
+      sp.width = size;
+      sp.height = size;
+      counter.addChild(sp);
+      counter.alpha = gr.active ? 1 : 0.7;
+      if (gr.active) L.top.circle(at.x, at.y, size * 0.62).stroke({ color: 0xffffff, width: 2.5, alpha: 0.9 });
+      counter.position.set(at.x, at.y);
+      counter.rotation = Math.atan2(at.y - fromAt.y, at.x - fromAt.x);
+      counter.zIndex = Number.MAX_SAFE_INTEGER;
+      L.pieces.addChild(counter);
     }
     drawControls();
   }

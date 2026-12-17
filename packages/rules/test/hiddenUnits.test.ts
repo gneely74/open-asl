@@ -91,6 +91,23 @@ describe('Hidden units (S23 SSR 1)', () => {
     expect(f.events.find((e) => e.type === 'sk2.hip.unitRevealed')!.payload).toMatchObject({ unit: 'b1', reason: 'fire' });
   });
 
+  it('an attack with a result on it places it on the map with the SW it holds (ASLRB A12.3)', () => {
+    // Two 4-6-7s at range 2: 8 FP, halved to the 4 column. DR 1+2 +1 woods = 4: a result; its MC 1+1 passes.
+    const { engine, state } = game(
+      [...hiddenSquad, { id: 'e1', def: 'ge.467', side: 'ge', hex: 'yK5' }, { id: 'e2', def: 'ge.467', side: 'ge', hex: 'yK5' }],
+      'PFPh',
+      'ge',
+      [1, 2, 1, 1, 1, 1],
+    );
+    const t = act(engine, state, { type: 'fire', decl: { units: ['e1', 'e2'], sw: [], target: 'yM5' } });
+    expect((t.events.find((e) => e.type === 'sk1.fire.result')!.payload as { result: { kind: string } }).result.kind).not.toBe('none');
+    expect(t.state.pieces['b1']!.tags['hip']).toBeUndefined();
+    expect(t.state.pieces['lmg']!.tags['hip']).toBeUndefined();
+    const env = engine.env(t.state);
+    expect(isVisibleTo(env, t.state.pieces['lmg']!, 'ge')).toBe(true);
+    expect(redactState(engine, t.state, 'ge').pieces['lmg']).toBeDefined();
+  });
+
   it('is placed on the map when it fires', () => {
     const { engine, state } = game([...hiddenSquad, { id: 'e1', def: 'ge.467', side: 'ge', hex: 'yO5' }], 'PFPh', 'br', [6, 6]);
     const t = act(engine, state, { type: 'fire', decl: { units: ['b1'], sw: ['lmg'], target: 'yO5' } });

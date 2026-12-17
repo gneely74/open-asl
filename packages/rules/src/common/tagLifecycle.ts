@@ -22,6 +22,8 @@ export const TAG_LIFECYCLE: Record<string, 'playerTurn' | 'lasting'> = {
   malf: 'lasting',
   firedSw: 'playerTurn',
   firedSwAs: 'playerTurn',
+  /** The SW a unit fired this Player Turn (SK1 4.0, ASLRB A7.351); off with `firedSw`. */
+  swUsed: 'playerTurn',
   mgHelped: 'playerTurn',
   /** Full ASL (asl/swSelfDestruction): weapons a unit deliberately malfunctioned this fire phase (ASLRB A9.73); off as the phase ends. */
   swMalfed: 'playerTurn',
@@ -37,6 +39,10 @@ export const TAG_LIFECYCLE: Record<string, 'playerTurn' | 'lasting'> = {
   heroSw: 'playerTurn',
   /** Full ASL (asl/heroes): the Game Turn a hero fired this Gun > 82mm, once per Game Turn (ASLRB A15.23); keyed by the turn. */
   heroGun: 'lasting',
+  /** Full ASL (asl/humanWave): a Human Wave participant ('active' a HW Unit, 'ended' no longer one; ASLRB A25.23, A25.234); its +1 Morale and Lax last the Player Turn, off as its CCPh ends. */
+  humanWave: 'playerTurn',
+  /** Full ASL (asl/humanWave): the Range counter (ASLRB A25.2321); off when the unit takes its range to the HW Hex Grain back down, or as the MPh ends. */
+  hwRange: 'playerTurn',
   /** Full ASL (asl/berserk): berserk (ASLRB A15.4); off when it returns to normal (A15.46, A15.431, A20.4). */
   berserk: 'lasting',
   /** Full ASL (asl/charge): a berserk unit's charge this MPh (ASLRB A15.43, A15.431); set as its MPh starts or it goes berserk moving, off as the MPh ends. */
@@ -47,6 +53,10 @@ export const TAG_LIFECYCLE: Record<string, 'playerTurn' | 'lasting'> = {
   stealthy: 'lasting',
   /** Full ASL (asl/stealth): Lax by SSR (ASLRB A11.18), for the rest of the game. */
   lax: 'lasting',
+  /** Full ASL (asl/nationality): a Gurkha unit by SSR (ASLRB A25.43), for the rest of the game, through Replacement. */
+  gurkha: 'lasting',
+  /** Full ASL (asl/nationality): an ANZAC unit by SSR (ASLRB A25.44), for the rest of the game, through Replacement. */
+  anzac: 'lasting',
   /** Full ASL (asl/streetFighting): the Location a Street Fighter advanced from (ASLRB A11.8); off when it returns, or as the CCPh ends. */
   streetFrom: 'playerTurn',
   /** Full ASL (asl/fieldOfFire): a MMG/HMG's fixed Covered Arc for the phase, to the DFPh's end with a pinned operator (ASLRB A9.21). */

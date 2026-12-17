@@ -15,8 +15,11 @@ import { openGroundBy } from './rout';
  *   "regardless"); failing a MC by more than it, a squad is Replaced by its two broken HS "(even if its ELR has dropped below
  *   5)" and a HS is Disrupted (A19.13 EXC). The Starter Kit's "not subject to ELR" (SK1/SK4 5.1) stays the Starter Kit's.
  * - A19.12: an unbroken squad/HS/6+1 leader "which cannot be Replaced by a lower quality unit" failing a MC by more than its
- *   ELR "is broken and marked with a Disrupted counter" [EXC: Fanatic units; Partisans, Commissars, Gurkhas, U.S. Marines,
- *   Japanese, SS vs Russians and PRC are not in full ASL play]. Crews are never Replaced (A19.11) nor Disrupted.
+ *   ELR "is broken and marked with a Disrupted counter" [EXC: Fanatic units; a Commissar, never Replaced or Disrupted, is
+ *   `unit.elrExempt` (A25.221, `asl/commissar.ts`); SS opposed by Russians and Gurkhas are only broken
+ *   (`unit.disruptionExempt`, A25.11, A25.43, `asl/nationality.ts`); Partisans, U.S. Marines, Japanese and PRC are not in
+ *   full ASL play]. Crews are
+ *   never Replaced (A19.11) nor Disrupted.
  * - A Disrupted unit: no Self-Rally (a leader may rally it, which ends it: the `disrupted` tag goes with `broken`); it
  *   surrenders at the start of a RtPh it begins ADJACENT to, or in any phase it shares a Location with, a Good Order armed
  *   Known enemy Personnel unit not in Melee: `asl/surrender.ts` (A20.21), unless it faces No Quarter (A20.3).
@@ -32,13 +35,28 @@ import { openGroundBy } from './rout';
  * Not here: Heat of Battle (A15), A19.132's SSR ELR for underlined units.
  */
 
+declare module '@asl/engine' {
+  interface QueryCatalog {
+    /**
+     * Why a unit failing a MC by more than its ELR, with no lower unit to be Replaced by, is only broken and never Disrupted
+     * (A19.12 EXC: SS opposed by Russians, A25.11; Gurkhas, A25.43), or null.
+     */
+    'unit.disruptionExempt': { ctx: { unit: PieceId }; value: string | null };
+  }
+}
+
 export const DISRUPTED = 'disrupted';
 export const DISRUPTED_EVENT = 'asl.disrupted';
+/** A unit that would be Disrupted is only broken (A19.12 EXC); `why` names the rule. */
+export const NOT_DISRUPTED_EVENT = 'asl.notDisrupted';
 export const ELR_SPLIT_EVENT = 'asl.elr.split';
 export interface DisruptedEvent {
   unit: PieceId;
   failedBy: number;
   elr: number;
+}
+export interface NotDisruptedEvent extends DisruptedEvent {
+  why: string;
 }
 export interface ElrSplitEvent {
   unit: PieceId;
@@ -122,6 +140,7 @@ export const aslDisruptionModule: RuleModule = {
   requires: ['sk1.morale', 'sk1.rout', 'sk1.rally', 'asl.fire', 'asl.leaderLoss'],
   install(r) {
     r.event<DisruptedEvent>({ type: DISRUPTED_EVENT, apply() {} });
+    r.event<NotDisruptedEvent>({ type: NOT_DISRUPTED_EVENT, apply() {} });
     // A1.23: an underlined MMC "is given an ELR of 5" (A25.31's 7-4-7 and A25.42's 6-4-8 "regardless").
     r.contribute({
       id: 'asl.elr.underlined',
@@ -142,6 +161,9 @@ export const aslDisruptionModule: RuleModule = {
       const disrupt = (elr: number) => {
         ctx.proc<UnitFn>(MP.breakUnit)(ctx, unit);
         if (fanatic || !ctx.state.pieces[unit]) return;
+        // A19.12 EXC: units "never Disrupted; only broken" (SS opposed by Russians, A25.11; Gurkhas, A25.43).
+        const exempt = ctx.query('unit.disruptionExempt', { unit }, null);
+        if (exempt) return ctx.emit(NOT_DISRUPTED_EVENT, { unit, failedBy, elr, why: exempt } satisfies NotDisruptedEvent);
         setTags(ctx, unit, { [DISRUPTED]: true, [T.dm]: true });
         ctx.emit(DISRUPTED_EVENT, { unit, failedBy, elr } satisfies DisruptedEvent);
       };

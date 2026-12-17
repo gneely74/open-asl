@@ -58,6 +58,11 @@ const MARKERS = [
   'ru/ruqmark=qmark-ru', 'am/amqmark=qmark-am', 'it/itqmark=qmark-it',
   // SK4 Pacific: the Japanese "?" and the Banzai counter (front "Banzai", back "+1 Ambush").
   'ja/jaqmark=qmark-ja', 'MS/Banzai',
+  // Full ASL Human Wave (ASLRB A25.23-A25.2321): the Human Wave counter (its back once a unit is no longer a HW Unit), the
+  // HW Direction arrow along the Hex Grain and the Range counter ("HW Range"); the Lax counter (A11.18).
+  'MS/HumanWave', 'MS/HumanWaveB', 'MS/HumanDir', 'MS/Hexgrain', 'MS/Lax',
+  // Full ASL Hand-to-Hand CC (ASLRB J2.31, A25.43): the H-t-H CC counter, and the H-t-H Melee counter once it continues.
+  'MS/H2HCC', 'MS/H2H',
   // Full ASL concealment (ASLRB A12.1): the owner's own-view mark on his concealed units ("obscured to me").
   'ge/geqmarkme=qmarkme-ge', 'ru/ruqmarkme=qmarkme-ru', 'am/amqmarkme=qmarkme-am', 'br/brqmarkme=qmarkme-br', 'it/itqmarkme=qmarkme-it', 'al/alqmarkme=qmarkme-al', 'ja/jaqmarkme=qmarkme-ja',
   // Full ASL: the 5/8" "?" of a stack holding a vehicle or Gun, and of a 5/8" Dummy stack (ASLRB A12.2, A12.11).

@@ -1,7 +1,7 @@
 import { Engine, buildRuleset, type RuleModule } from '@asl/engine';
-import { BATTLEFIELD_INTEGRITY_MODULE, CAVES_MODULE, battlefieldIntegrityIllegal, type CavesParams, PANZERFAUST_MODULE, PTO_TERRAIN_MODULE, RIVER_MODULE, type RiverParams, SECRET_LENGTH_MODULE, SK4_TERRAIN, aslCoreModules, aslConcealmentModules, scenarioRuleset, type CounterDef, type SecretLengthParams, type SpecialAmmoDef, exitVpCondition, panzerfaustModule, pfDeniedBySsr, piecesModule, sk1CoreModules, sk2CoreModules, sk3CoreModules, sk4CoreModules, turnModule, type ScenarioDef, type Statics } from '@asl/rules';
+import { BATTLEFIELD_INTEGRITY_MODULE, CAVES_MODULE, LATE_WAR_SS_MODULE, battlefieldIntegrityIllegal, type CavesParams, PANZERFAUST_MODULE, PTO_TERRAIN_MODULE, RIVER_MODULE, type RiverParams, SECRET_LENGTH_MODULE, SK4_TERRAIN, aslCoreModules, aslConcealmentModules, scenarioRuleset, type CounterDef, type SecretLengthParams, type SpecialAmmoDef, exitVpCondition, panzerfaustModule, pfDeniedBySsr, piecesModule, sk1CoreModules, sk2CoreModules, sk3CoreModules, sk4CoreModules, turnModule, type ScenarioDef, type Statics } from '@asl/rules';
 import { SSR_MODULES, type RedrawTerrainParams } from './ssr';
-import { ASSETS, COUNTERS, SK1_COUNTER_IDS, aslExtraCounters, sk1Counters, sk2Counters, sk3Counters, sk4Counters } from './counters';
+import { ASSETS, COUNTERS, SK1_COUNTER_IDS, aslExtraCounters, lateWarSsCounters, sk1Counters, sk2Counters, sk3Counters, sk4Counters } from './counters';
 
 const SK1_IDS = new Set(SK1_COUNTER_IDS);
 import { buildMap, type PtoMapOptions } from './maps';
@@ -192,7 +192,7 @@ export function staticsFor(scenario: ScenarioDef, opts: { los?: 'pixel' | 'grid'
       // PTO Terrain is in effect (SK4 8.2): the map is transformed before any redraw.
       ...(scenario.ssr.some((s) => s.module === PTO_TERRAIN_MODULE) ? { pto: { ...(scenario.ssr.find((s) => s.module === PTO_TERRAIN_MODULE)!.params as PtoMapOptions | undefined) } } : {}),
     }),
-    counters: withSpecialAmmo(scenarioRuleset(scenario) === 'full-asl' ? fullAslCounters() : needsSk4(scenario) ? sk4Counters() : needsSk3(scenario) ? sk3Counters() : needsSk2(scenario) ? sk2Counters() : sk1Counters(), scenario),
+    counters: withSpecialAmmo(scenarioRuleset(scenario) === 'full-asl' ? fullAslCounters(scenario) : needsSk4(scenario) ? sk4Counters() : needsSk3(scenario) ? sk3Counters() : needsSk2(scenario) ? sk2Counters() : sk1Counters(), scenario),
     terrain: CONTENT_TERRAIN,
     tables: SK1_TABLES,
     scenario,
@@ -200,9 +200,11 @@ export function staticsFor(scenario: ScenarioDef, opts: { los?: 'pixel' | 'grid'
 }
 
 /** The full ASL counter set: the SK1–SK4 counters (including Japanese/USMC) with the full ASL additions (`aslExtraCounters`). */
-function fullAslCounters(): Record<string, CounterDef> {
+function fullAslCounters(scenario: ScenarioDef): Record<string, CounterDef> {
   const base = sk4Counters();
-  return { ...base, ...aslExtraCounters(base) };
+  const all = { ...base, ...aslExtraCounters(base) };
+  // Late War SS (ASLRB A25.111): the SSR's progression on the scenario's SS counters.
+  return scenario.ssr.some((s) => s.module === LATE_WAR_SS_MODULE) ? lateWarSsCounters(all) : all;
 }
 
 /** @deprecated Older name of `staticsFor`. */

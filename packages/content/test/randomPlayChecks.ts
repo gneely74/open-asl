@@ -28,6 +28,12 @@ export function turnBoundaryCheck(id: string) {
     if (state.phase !== 'RPh' || turn === last) return;
     last = turn;
     expect(unlistedTags(state), `${id}: tags with no lifecycle (add each to TAG_LIFECYCLE in packages/rules/src/common/tagLifecycle.ts)`).toEqual([]);
+    // A Human Wave lasts at most its MPh (ASLRB A25.23): its record is gone by the next Player Turn.
+    expect(state.ext['asl.humanWave'], `${id}: a Human Wave record outlived its MPh`).toBeUndefined();
+    // A Gurkha Hand-to-Hand CC lasts as long as its Melee (ASLRB A25.43, J2.31): its marker never stands without a CC or
+    // Melee in that Location. (The SK4 Japanese marker, `true`, has its own lifecycle.)
+    for (const [hex, m] of Object.entries(state.hexMarkers))
+      if (m?.['hth'] === 'gurkha') expect(!!(m['cc'] || m['melee']), `${id}: a Gurkha Hand-to-Hand marker in ${hex} with no CC or Melee`).toBe(true);
     // A Fire Lane lasts at most its MPh (ASLRB A9.223): its record is gone by the next Player Turn.
     expect(state.ext['asl.fireLanes'], `${id}: a Fire Lane record outlived its MPh`).toBeUndefined();
     // A side's Voluntary Break step belongs to its rout step (ASLRB A10.41): no record of it outlives the RtPh.

@@ -1,9 +1,10 @@
 import type { Action, Ctx, HexId, Piece, PieceId, QueryEnv, RuleModule, SideId } from '@asl/engine';
 import { byId, hexOf, otherSide, personnelAt, statics, swHeldBy, unitsAt } from '../common/pieces';
-import { PHASE_DECISION, askPhaseOwner } from '../common/turn';
+import { PHASE_DECISION } from '../common/turn';
+import { impulseEnd, impulseEnter, impulseReAsk, impulseSwitchWindow, impulseUnitMove, impulseWindowAsked, impulseWindowsPending, type ImpulseDriver, type ImpulseState } from '../common/impulse';
 import { FP, directorIllegal, type FireDeclaration, type ResolveFireFn } from '../sk1/fire';
 import { P as MP, type UnitFn } from '../sk1/morale';
-import { FIRST_FIRE, MOVE_ENTER, firstFireMode, moveInternals, movingInfo, ppCarried, rofChoices, stackLimit, type MoveEnterFn, type MoveState } from '../sk1/movement';
+import { FIRST_FIRE, firstFireMode, moveInternals, movingInfo, ppCarried, stackLimit, type MoveState } from '../sk1/movement';
 import { moveState } from '../sk1/moveState';
 import { T, actionIllegal, isBroken, isGoodOrder, isPinned, mmc, pieceOf, setTags, smc, squadEquivalents, sw, wounds } from '../sk1/status';
 import { isVisibleTo } from '../sk1/known';
@@ -25,10 +26,10 @@ import { resolveVsVehicle } from '../sk3/vehicleCc';
  * need be); Banzai units may fire into their own hex in the AFPh; a unit sharing its hex with an enemy fires only
  * at it. Others advancing into a hex with Banzai units ambush as if the Banzai units were Inexperienced.
  *
- * The charge rides the movement machinery: each step is a one-unit move (`MOVE_ENTER` with a one-unit MoveState,
- * so terrain costs, Bog, Residual FP, HIP and Concealment bounces all apply), with the step's Defensive First Fire
- * held back (`move.firstFireAvailable` false) until the Impulse ends, when each Banzai hex gets its First Fire
- * window as a halted stack. Readings: the target hex stays the target even if its unit leaves or dies; a unit
+ * The charge rides the movement machinery by Impulse Movement (`common/impulse.ts`): each step is a one-unit move
+ * (`MOVE_ENTER` with a one-unit MoveState, so terrain costs, Bog, Residual FP, HIP and Concealment bounces all apply),
+ * with the step's Defensive First Fire held back (`move.firstFireAvailable` false) until the Impulse ends, when each
+ * Banzai hex gets its First Fire window as a halted stack. Readings: the target hex stays the target even if its unit leaves or dies; a unit
  * bounced by a concealed stack (8.3.2) has moved for that Impulse and is out of the charge; the +1 morale and the
  * `banzai` tag last the Player Turn.
  *
@@ -82,28 +83,12 @@ export const BANZAI_MF = 8;
 export const BANZAI_MF_WOUNDED_LEADER = 3;
 export const BANZAI_RANGE = 8;
 
-export interface BanzaiState {
-  side: SideId;
+/** The charge's Impulse state (`ImpulseState`: units, MF, hexes left, the Impulse-end windows) and its own fields. */
+export interface BanzaiState extends ImpulseState {
   leader: PieceId;
   target: HexId;
-  /** Units still charging, in id order. */
-  units: PieceId[];
-  allowance: Record<PieceId, number>;
-  spent: Record<PieceId, number>;
-  /** Hexes each unit has left (it may not re-enter one). */
-  left: Record<PieceId, HexId[]>;
-  impulse: number;
-  /** Units that have made their step this Impulse, and each unit's MF at the Impulse's start. */
-  moved: PieceId[];
-  startSpent: Record<PieceId, number>;
   /** Units that ended their charge next to the target, by choice. */
   ended: PieceId[];
-  /** A step in progress: its Defensive First Fire waits for the Impulse's end. */
-  stepping?: boolean;
-  /** Impulse-end Defensive First Fire windows still to open, one per Banzai hex. */
-  dff?: HexId[];
-  /** This Impulse's First Fire at each Banzai hex whose window the DEFENDER left for another one: who fired there, how often. */
-  dffFired?: Record<HexId, Record<PieceId, number>>;
   /** A DC charge (S71 SSR 2): the AFV it is made at. */
   vehicle?: PieceId;
   /** The charge's number (the `seq` it was declared at), naming its First Fire windows (`banzaiWindowState`). */
@@ -214,28 +199,7 @@ export function declareIllegal(env: QueryEnv, side: SideId, leader: PieceId, tar
 }
 
 /** A one-unit MoveState for a Banzai unit standing in `hex`: the movement machinery's view of its step. */
-function unitMove(env: QueryEnv, st: BanzaiState, unit: PieceId, hex: HexId | null, patch: Partial<MoveState> = {}): MoveState {
-  return {
-    units: [unit],
-    started: [unit],
-    hex,
-    off: null,
-    allowance: { [unit]: st.allowance[unit] ?? 0 },
-    spent: { [unit]: st.spent[unit] ?? 0 },
-    doubleTime: false,
-    assault: false,
-    hexesEntered: hex ? st.left[unit]?.length ?? 0 : 0,
-    roadOnly: false,
-    viaRoad: false,
-    mfHere: 0,
-    firedHere: {},
-    residualDrmHere: null,
-    smokeTried: true,
-    leaderBonus: [],
-    from: null,
-    ...patch,
-  };
-}
+const unitMove = (_env: QueryEnv, st: BanzaiState, unit: PieceId, hex: HexId | null, patch: Partial<MoveState> = {}): MoveState => impulseUnitMove(st, unit, hex, patch);
 
 /** The hexes a charging unit may step into now (SK4 8.1.8.6), or none. */
 export function banzaiSteps(env: QueryEnv, unit: PieceId): HexId[] {
@@ -323,7 +287,8 @@ export const banzaiModule: RuleModule = {
     r.contribute({ id: 'sk4.banzai.no-other-move', query: 'move.cannotStart', when: (_c, env) => !!banzaiState(env), apply: () => 'A Banzai Charge is under way: finish it first' });
     r.contribute({ id: 'sk4.banzai.no-end', query: 'phase.endBlocked', when: (_c, env) => !!banzaiState(env) && env.state.phase === 'MPh', apply: () => 'A Banzai Charge is under way' });
     // A step's own Defensive First Fire waits for the Impulse to end (8.1.8.6).
-    r.contribute({ id: 'sk4.banzai.hold-dff', query: 'move.firstFireAvailable', layer: 200, when: (_c, env) => !!banzaiState(env)?.stepping, apply: () => false });
+    // Applied after every other contribution, the Clamp layer's included (full ASL's public "?" and Set DC offers).
+    r.contribute({ id: 'sk4.banzai.hold-dff', query: 'move.firstFireAvailable', layer: 1000, when: (_c, env) => !!banzaiState(env)?.stepping, apply: () => false });
     // Banzai units: +1 morale for the Player Turn, no pin results (bamboo and collapsing huts set the tag directly).
     r.contribute({ id: 'sk4.banzai.morale', query: 'unit.morale', ref: 'SK4 8.1.8.6', label: '+1 Banzai', when: ({ unit }, env) => pieceOf(env, unit).tags[T4.banzai] !== undefined, apply: (v) => v + 1 });
     r.procedure<UnitFn>(MP.pin, (next) => (ctx, unit, reason) => {
@@ -454,13 +419,8 @@ export const banzaiModule: RuleModule = {
       legal: () => [],
       validate: (env, a) => windowIllegal(env, a.hex),
       resolve(ctx, a) {
-        const st = banzaiState(ctx)!;
-        const ms = moveState(ctx)!;
         // As when passing: a weapon that kept ROF here keeps it (no Residual FP).
-        if (rofChoices(ctx).length) ctx.emit('sk1.rofChoice', { choices: null });
-        setState(ctx, { ...st, dff: [a.hex, ms.hex!, ...st.dff!.filter((h) => h !== a.hex)], dffFired: { ...st.dffFired, [ms.hex!]: { ...ms.firedHere } } });
-        ctx.popDecision();
-        nextWindow(ctx);
+        impulseSwitchWindow(ctx, DRIVER, a.hex, moveState(ctx)!.hex!);
       },
     });
 
@@ -470,10 +430,7 @@ export const banzaiModule: RuleModule = {
       id: 'sk4.banzai.next-window',
       event: 'decision.pushed',
       handler(ctx, ev) {
-        const st = banzaiState(ctx);
-        if (!st?.dff || ev.payload.decision.kind !== PHASE_DECISION || ctx.state.phase !== 'MPh') return;
-        ctx.popDecision(ev.payload.decision.id);
-        nextWindow(ctx);
+        impulseWindowAsked(ctx, DRIVER, ev.payload.decision);
       },
     });
   },
@@ -486,15 +443,8 @@ function stepUnit(ctx: Ctx, unit: PieceId, to: HexId) {
   const from = hexOf(ctx.state, p)!;
   const ms = unitMove(ctx, st, unit, from);
   const cost = moveInternals.stepCost(ctx, ms, to);
-  setState(ctx, { ...st, stepping: true, moved: [...st.moved, unit], left: { ...st.left, [unit]: [...(st.left[unit] ?? []), from] } });
-  ctx.emit('sk1.move.state', { state: ms });
-  ctx.emit('sk4.banzai.step', { unit, from, to, impulse: st.impulse, cost });
-  ctx.proc<MoveEnterFn>(MOVE_ENTER)(ctx, ms, to, cost);
-  // What the move machinery left: the unit's MF (a bounce spends them in place), then the stack is ours again.
-  const after = moveState(ctx);
-  const spent = after?.spent[unit] ?? (st.spent[unit] ?? 0) + cost;
-  const cur = banzaiState(ctx)!;
-  setState(ctx, { ...cur, stepping: false, spent: { ...cur.spent, [unit]: spent } });
+  // What the move machinery leaves: the unit's MF (a bounce spends them in place), then the stack is ours again.
+  impulseEnter(ctx, DRIVER, unit, from, ms, to, cost, () => ctx.emit('sk4.banzai.step', { unit, from, to, impulse: st.impulse, cost }));
   // A MMC entering a hex of Good Order enemy Infantry: they all fire at it at once, as one TPBF group (8.1.8.7).
   const now = ctx.state.pieces[unit];
   if (now && now.loc.kind === 'hex' && now.loc.hex === to && mmc(ctx, now)) mandatoryTpbf(ctx, unit, to);
@@ -517,7 +467,7 @@ function mandatoryTpbf(ctx: Ctx, unit: PieceId, hex: HexId) {
   const base: FireDeclaration = { units, sw: weapons.sort(), target: hex };
   const mode = firstFireMode(ctx, base);
   const director = firers
-    .filter((f) => isLeader(f) && weaponsOf(f).length === 0 && !directorIllegal(ctx, f.id, mode, units))
+    .filter((f) => isLeader(f) && weaponsOf(f).length === 0 && !directorIllegal(ctx, f.id, mode, [...units, ...weapons]))
     .sort((a, b) => (smc(ctx, a)!.leadership ?? 0) - (smc(ctx, b)!.leadership ?? 0) || byId(a, b))[0];
   const decl: FireDeclaration = { ...base, ...(director ? { directors: [director.id] } : {}) };
   const ms = moveState(ctx) ?? unitMove(ctx, st, unit, hex, { mfHere: 1 });
@@ -527,10 +477,7 @@ function mandatoryTpbf(ctx: Ctx, unit: PieceId, hex: HexId) {
 
 /** The Banzai hexes whose Impulse-end First Fire window is still to come, while one is open (8.1.8.6). */
 export function banzaiWindowsPending(env: QueryEnv): HexId[] {
-  const st = banzaiState(env);
-  const ms = moveState(env);
-  if (!st?.dff || !ms?.halted || !ms.hex) return [];
-  return st.dff.filter((h) => h !== ms.hex && st.units.some((u) => hexOf(env.state, pieceOf(env, u)) === h));
+  return impulseWindowsPending(env, DRIVER, (ms) => ms.hex ?? undefined);
 }
 
 /** Why the DEFENDER may not go to `hex`'s First Fire window now, or null. */
@@ -550,11 +497,7 @@ function afterUnitAction(ctx: Ctx) {
   else reAsk(ctx);
 }
 
-function reAsk(ctx: Ctx) {
-  const top = ctx.state.decisions[ctx.state.decisions.length - 1];
-  if (top?.kind === PHASE_DECISION) ctx.popDecision(top.id);
-  if (!ctx.state.result) askPhaseOwner(ctx, ctx.state.attacker);
-}
+const reAsk = (ctx: Ctx) => impulseReAsk(ctx);
 
 /** Prune the charge, then open the next Impulse (or end the charge). */
 function startImpulse(ctx: Ctx) {
@@ -603,13 +546,8 @@ function startImpulse(ctx: Ctx) {
 /** Every unit has stepped: all have spent the Impulse's maximum; the DEFENDER may fire at each Banzai hex. */
 function endImpulse(ctx: Ctx) {
   const st = banzaiState(ctx)!;
-  const max = Math.max(0, ...st.units.map((u) => (st.spent[u] ?? 0) - (st.startSpent[u] ?? 0)));
-  const spent = { ...st.spent };
-  for (const u of st.units) spent[u] = (st.startSpent[u] ?? spent[u] ?? 0) + max;
   const hexes = [...new Set(st.units.map((u) => hexOf(ctx.state, pieceOf(ctx, u))).filter((h): h is HexId => !!h))].sort();
-  ctx.emit('sk4.banzai.impulse', { impulse: st.impulse, mf: max, units: st.units });
-  setState(ctx, { ...st, spent, dff: hexes });
-  nextWindow(ctx);
+  impulseEnd(ctx, DRIVER, hexes);
 }
 
 /**
@@ -639,25 +577,15 @@ export function banzaiWindowState(env: QueryEnv, hex: HexId): MoveState | null {
   };
 }
 
-/** Open the First Fire window for the next Banzai hex, or start the next Impulse. */
-function nextWindow(ctx: Ctx) {
-  const st = banzaiState(ctx);
-  if (!st?.dff) return;
-  const [hex, ...rest] = st.dff;
-  if (!hex) {
-    setState(ctx, { ...st, dff: undefined, dffFired: undefined });
-    startImpulse(ctx);
-    return;
-  }
-  setState(ctx, { ...st, dff: rest });
-  const ms = banzaiWindowState(ctx, hex);
-  if (!ms) {
-    nextWindow(ctx);
-    return;
-  }
-  ctx.emit('sk1.move.state', { state: ms });
-  moveInternals.offerFirstFire(ctx);
-}
+/** The charge on the shared Impulse machinery (`common/impulse.ts`): its windows are per Banzai hex. */
+const DRIVER: ImpulseDriver<BanzaiState> = {
+  get: (env) => banzaiState(env),
+  set: (ctx, st) => setState(ctx, st),
+  where: (env, unit) => hexOf(env.state, pieceOf(env, unit)) ?? undefined,
+  windowState: (env, hex) => banzaiWindowState(env, hex),
+  impulseEnded: (ctx, st, mf) => ctx.emit('sk4.banzai.impulse', { impulse: st.impulse, mf, units: st.units }),
+  next: (ctx) => startImpulse(ctx),
+};
 
 /** The DC charge's CC attack when its unit stands unbroken in the AFV's hex; true when the charge is over. */
 function dcAttack(ctx: Ctx, st: BanzaiState): boolean {

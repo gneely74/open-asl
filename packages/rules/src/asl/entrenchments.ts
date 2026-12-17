@@ -295,6 +295,23 @@ function nextFortId(env: QueryEnv, side: SideId): string {
 // ---------------------------------------------------------------- B27.4: into and out of the entrenchment during the MPh
 
 /** Why the moving stack may not go beneath (`beneath`) or come out from beneath the entrenchment of its hex as a separate MF (B27.4), or null. */
+/** The moving stack goes beneath (or out from beneath) the entrenchment of its hex, a separate MF expenditure (B27.4). */
+export function entrenchmentMove(ctx: Ctx, beneath: boolean) {
+  const ms = moveState(ctx)!;
+  const hex = ms.hex!;
+  const mf = entrenchmentMf(ctx, hex, ctx.state.attacker);
+  // Leaving makes the units more vulnerable, so Residual FP here attacks them again (A8.2); entering never does.
+  spendInPlace(ctx, ms, mf, beneath ? { ent: true } : { residualDrmHere: null });
+  if (!beneath) {
+    const { ent: _was, ...rest } = moveState(ctx)!;
+    void _was;
+    ctx.emit('sk1.move.state', { state: rest });
+  }
+  placeBeneath(ctx, ms.units, hex, beneath);
+  ctx.emit('asl.entrench.move', { units: ms.units, hex, beneath, mf, phase: 'MPh' });
+  afterMfExpenditure(ctx);
+}
+
 export function entrenchmentMoveIllegal(env: QueryEnv, beneath: boolean): string | null {
   const ms = moveState(env);
   if (!ms || !ms.hex || ms.off) return 'No stack is moving on the map';
@@ -446,21 +463,7 @@ export const aslEntrenchmentsModule: RuleModule = {
         return entrenchmentMoveIllegal(env, beneath) ? [] : [{ type: 'move.entrenchment', beneath }];
       },
       validate: (env, a) => entrenchmentMoveIllegal(env, a.beneath),
-      resolve(ctx, a) {
-        const ms = moveState(ctx)!;
-        const hex = ms.hex!;
-        const mf = entrenchmentMf(ctx, hex, ctx.state.attacker);
-        // Leaving makes the units more vulnerable, so Residual FP here attacks them again (A8.2); entering never does.
-        spendInPlace(ctx, ms, mf, a.beneath ? { ent: true } : { residualDrmHere: null });
-        if (!a.beneath) {
-          const { ent: _was, ...rest } = moveState(ctx)!;
-          void _was;
-          ctx.emit('sk1.move.state', { state: rest });
-        }
-        placeBeneath(ctx, ms.units, hex, a.beneath);
-        ctx.emit('asl.entrench.move', { units: ms.units, hex, beneath: a.beneath, mf, phase: 'MPh' });
-        afterMfExpenditure(ctx);
-      },
+      resolve: (ctx, a) => entrenchmentMove(ctx, a.beneath),
     });
 
     // A stack starts beneath the entrenchment when its units are (B27.4: it leaves for the exit MF).

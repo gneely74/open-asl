@@ -130,11 +130,25 @@ function watcherLocs(env: QueryEnv, side: SideId): LocId[] {
   return [...out].sort();
 }
 
-/** Whether `side` may inspect what stands in a Location after play begins: one of its Good Order ground units has a LOS to it. */
+/**
+ * Whether `side` has a ground unit in a Location marked for CC or Melee. Held in Melee, it is not in Good Order (A.7), yet "a
+ * unit in CC must reveal its Strength Factor prior to both sides' declaration of CC attacks in that Location" (A11.19): the
+ * units it fights are shown to it, so that it can name each one it attacks.
+ */
+function inCcThere(env: QueryEnv, side: SideId, loc: LocId): boolean {
+  const m = env.state.hexMarkers[loc];
+  if (m?.['cc'] !== true && m?.['melee'] !== true) return false;
+  return Object.values(env.state.pieces).some((p) => p.side === side && p.loc.kind === 'hex' && locKey(p.loc) === loc && isGroundUnit(env, p));
+}
+
+/**
+ * Whether `side` may inspect what stands in a Location after play begins: one of its Good Order ground units has a LOS to
+ * it, or one of its units is in CC or Melee there (A11.19).
+ */
 export function inspectsLocation(env: QueryEnv, side: SideId, loc: LocId, memo?: ViewMemo): boolean {
   if (env.state.phase === 'setup') return false;
   const scratch = scratchOf(env, memo);
-  return cached(scratch, `insp:${side}:${loc}`, () => cached(scratch, `watchers:${side}`, () => watcherLocs(env, side)).some((from) => losMemo(env, memo, scratch, from, loc)));
+  return cached(scratch, `insp:${side}:${loc}`, () => inCcThere(env, side, loc) || cached(scratch, `watchers:${side}`, () => watcherLocs(env, side)).some((from) => losMemo(env, memo, scratch, from, loc)));
 }
 
 /** Each stack's counters that `viewer` sees, keyed `owner|Location` (see `stackMembers`). */
@@ -201,6 +215,7 @@ function stackView(env: QueryEnv, owner: SideId, loc: LocId, viewer: SideId | nu
     const act = acting(env, scratch);
     const sig = [
       cached(scratch, `watchers:${watcher}`, () => watcherLocs(env, watcher)).join(','),
+      inCcThere(env, watcher, loc) ? 'cc' : '',
       cached(scratch, 'fp', () => losFingerprint(env)),
       // A position within the Location (beneath an entrenchment or Wire) counts too: the stand-in stands where the top counter does.
       members.map((p) => `${p.id}@${p.loc.kind === 'hex' ? `${locKey(p.loc)}${p.loc.pos ? JSON.stringify(p.loc.pos) : ''}` : p.loc.kind === 'held' || p.loc.kind === 'guarded' ? p.loc.by : p.loc.kind}${typeof p.tags[ON_TOP] === 'number' ? `^${p.tags[ON_TOP]}` : ''}${p.tags['stackedOn'] ? `/${String(p.tags['stackedOn'])}` : ''}${act.has(p.id) ? '!' : ''}`).join(','),

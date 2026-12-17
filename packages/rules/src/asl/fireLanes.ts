@@ -41,9 +41,11 @@ import { noteOriginalDr } from '../common/dice';
  *   A9.223 EXC), or the MPh ends; never voluntarily. Meanwhile the MG fires no more and its crew uses no Subsequent First Fire
  *   or FPF (official Q&A [An97] to A9.223: a squad that fired only the MG may still First Fire its own FP).
  * - Pillboxes (B30.34; A8.22): a lane exerts its FP in the non-pillbox Location of a pillbox hex only.
+ * - Impulse movement (A9.222; Q&A [K33]): a lane laid during a Human Wave Impulse's end also attacks that Impulse's other
+ *   Locations in its path whose First Fire window has passed (`asl/humanWave.ts`); those still to come meet it as they open.
  * Not here: a lane from a spray (Q&A [K33] to A8.15, A9.22 & A9.5), Continuous Slopes, Bypass targets at a hexside out of LOS of the
  * centre, intersecting lanes resolved in an order of the firer's choice (letter order here), night, Bore Sighting, Ammunition
- * Shortage, Impulse movement, CC Reaction Fire (no vehicle Overrun), the CE DRM of the facing toward the MG (D5.3).
+ * Shortage, Impulse movement of vehicles (Armored Assault, D14.33), CC Reaction Fire (no vehicle Overrun), the CE DRM of the facing toward the MG (D5.3).
  */
 
 export const FIRE_LANE_EXT = 'asl.fireLanes';
@@ -299,6 +301,9 @@ function laneAttack(ctx: Ctx, laneId: string, loc: LocId, units: PieceId[], snap
   }
   ctx.proc<FlushFn>(MP.flushLeaderLoss)(ctx);
 }
+
+/** A lane's Residual FP attack on `units` in `loc`, the moving stack there (a Human Wave Location's, A9.222). */
+export const fireLaneAttackAt = (ctx: Ctx, laneId: string, loc: LocId, units: PieceId[]) => laneAttack(ctx, laneId, loc, units);
 
 /** Cancel every lane that no longer stands (A9.223). */
 function checkLanes(ctx: Ctx) {

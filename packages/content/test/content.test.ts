@@ -85,7 +85,7 @@ describe('VASL counter import', () => {
     expect(sprayers).toEqual(
       [
         'am.558', 'am.558p', 'am.558r', 'am.747', 'am.747.ae', 'am.768', 'am.768.ae', 'br.648', 'br.648.ae',
-        'ge.436', 'ge.447', 'ge.447.s', 'ge.467', 'ge.468', 'ge.468.ae', 'ge.548', 'ge.548.ae', 'ge.548.p', 'ge.548.s', 'ge.548.sae',
+        'ge.436', 'ge.537', 'ge.447', 'ge.447.s', 'ge.467', 'ge.468', 'ge.468.s', 'ge.468.ae', 'ge.548', 'ge.548.ae', 'ge.548.p', 'ge.548.s', 'ge.548.sae',
         'ge.658.s', 'ge.838', 'ge.838.ae', 'ge.838.s', 'ge.838.sae', 'ru.527', 'ru.628', 'ru.628.ae',
       ].sort(),
     );
@@ -140,7 +140,7 @@ describe('SK3 vehicles (VASL import)', () => {
   });
   it('keeps every existing scenario on its SK1/SK2 ruleset', () => {
     // The free download cards with vehicles (S28) play under the SK3 rules too, as do the armor and jungle demos and the minefield, pillbox, vehicle and Battlefield Integrity test beds (German AFV).
-    const withVehicles = ['sk-s28', 'sk-s30', 'sk-s33', 'sk-s34', 'sk-s35', 'sk-s36', 'lma-10', 'lma-8', 'lma-5', 'lma-4', 'demo-armor', 'demo-jungle', 'asl-testbed-mines', 'asl-testbed-pillbox', 'asl-testbed-vehicles', 'asl-testbed-integrity', 'asl-testbed-concealment', 'asl-testbed-search', 'asl-testbed-concealment-vehicles', 'asl-testbed-flame', 'asl-testbed-demolition'];
+    const withVehicles = ['sk-s28', 'sk-s30', 'sk-s33', 'sk-s34', 'sk-s35', 'sk-s36', 'lma-10', 'lma-8', 'lma-5', 'lma-4', 'demo-armor', 'demo-jungle', 'asl-testbed-mines', 'asl-testbed-pillbox', 'asl-testbed-vehicles', 'asl-testbed-integrity', 'asl-testbed-concealment', 'asl-testbed-search', 'asl-testbed-concealment-vehicles', 'asl-testbed-flame', 'asl-testbed-demolition', 'asl-testbed-chapter-d', 'asl-testbed-chapters-ad', 'asl-testbed-chapters-efg', 'asl-testbed-russians', 'asl-testbed-late-war'];
     const commercial = new Set(COMMERCIAL_SCENARIOS.map((x) => x.id));
     for (const sc of ALL_SCENARIOS.filter((x) => !commercial.has(x.id) && !withVehicles.includes(x.id))) expect(needsSk3(sc), sc.id).toBe(false);
     for (const id of withVehicles) expect(needsSk3(ALL_SCENARIOS.find((x) => x.id === id)!), id).toBe(true);
@@ -258,6 +258,22 @@ describe('SK2 counters (VASL import)', () => {
       // The chart's "AP only" note: no Area Target Type, no Residual FP.
       ammo: { he: false, ap: true },
     });
+  });
+  it('gives Allied Minor MMC their plain broken side, not the "+1 vs Italians" one (ASLRB A25.9 and its chart)', () => {
+    // A25.9: squads break to one below their Morale; the National Capabilities Chart prints crews one below and HS two below.
+    // The Polish eagle counters print one more (A25.9: "increased by one on the counter"; the chart's Polish 2-4-8 breaks to 7).
+    const mmc = Object.values(COUNTERS).filter((d) => d.nationality === 'al' && (d.kind === 'squad' || d.kind === 'hs' || d.kind === 'crew'));
+    expect(mmc.length).toBeGreaterThan(8);
+    for (const d of mmc) {
+      const { morale, brokenMorale } = d as { morale: number; brokenMorale: number };
+      const below = (d.kind === 'hs' ? 2 : 1) - (d.id.endsWith('.po') ? 1 : 0);
+      expect([d.id, brokenMorale]).toEqual([d.id, morale - below]);
+    }
+    expect(COUNTERS['al.457']).toMatchObject({ morale: 7, brokenMorale: 6 });
+    expect(COUNTERS['al.458']).toMatchObject({ morale: 8, brokenMorale: 7 });
+    expect(COUNTERS['al.248h']).toMatchObject({ morale: 8, brokenMorale: 6 });
+    expect(COUNTERS['al.237h']).toMatchObject({ morale: 7, brokenMorale: 5 });
+    expect(COUNTERS['al.228c']).toMatchObject({ morale: 8, brokenMorale: 7 });
   });
   it('reads crews as Elite MMC exempt from ELR', () => {
     expect(COUNTERS['br.228c']).toMatchObject({ kind: 'crew', quality: 'E', fp: 2, range: 2, morale: 8, brokenMorale: 8, selfRally: true, elrExempt: true });

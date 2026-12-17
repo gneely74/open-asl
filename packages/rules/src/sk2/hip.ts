@@ -3,7 +3,7 @@ import { byId, defOf, hexOf, isVehicleDef, otherSide, personnelAt, statics, swHe
 import { hexOfLoc, locOf, type LocId } from '../common/location';
 import { FP, iftColumn, type ApplyResultFn, type FireAttackCtx } from '../sk1/fire';
 import { hasLos, isVisibleTo } from '../sk1/known';
-import { MOVE_ENTER, moveInternals, moveState, type MoveEnterFn } from '../sk1/movement';
+import { MOVE_ENTER, moveInternals, moveState, type MoveEnterFn, type MoveState } from '../sk1/movement';
 import { ROUT_ENTER, type RoutEnterFn } from '../sk1/rout';
 import { gun, isGoodOrder, mmc, pieceOf, setTags, smc } from '../sk1/status';
 import { isSmokeAmmo } from './ammo';
@@ -119,6 +119,12 @@ declare module '@asl/engine' {
     /** Whether an attack on a hidden unit is Area Fire (half FP; SK4 6.4, ASLRB A12.3): yes, unless a rule says otherwise (full ASL: B30.7, in a pillbox). */
     'hip.areaFire': { ctx: { attack: FireAttackCtx; unit: PieceId }; value: boolean };
     /**
+     * Whether the moving stack enters `to` without finding what hides there now (no bounce, no reveal): never in the Starter
+     * Kit. Full ASL's Human Wave enters, and what hides there is revealed at the Impulse's end (A12.15 EXC; Q&A [K33] to
+     * A12.33, D14.3 & E1.16).
+     */
+    'hip.entryHeld': { ctx: { ms: MoveState; to: LocId }; value: boolean };
+    /**
      * Whether a hidden Gun at `loc` must come out now because the enemy sees it: null leaves it to SK4 6.4 (Open Ground within
      * 16 hexes of a Good Order enemy MMC/SMC). Full ASL answers by A12.34.
      */
@@ -228,16 +234,27 @@ export const hipModule: RuleModule = {
       id: 'sk2.hip.hit',
       event: 'sk1.fire.result',
       handler(ctx, ev) {
-        if (ev.payload.result.kind === 'none') return;
-        const u = ctx.state.pieces[ev.payload.unit];
-        if (!u || !isHidden(u)) return;
-        const hex = hexOf(ctx.state, u);
-        for (const g of Object.values(ctx.state.pieces).filter((p) => p.side === u.side && gun(ctx, p) && isHidden(p) && hexOf(ctx.state, p) === hex)) reveal(ctx, g.id, 'hit');
-        if (isHidden(pieceOf(ctx, u.id))) setTags(ctx, u.id, { [T2.hip]: null });
-        // A hidden vehicle's MGs come out with it.
-        if (isVehicleDef(defOf(ctx, u))) for (const w of swHeldBy(ctx.state, u.id)) if (isHidden(w)) setTags(ctx, w.id, { [T2.hip]: null });
+        if (ev.payload.result.kind !== 'none') revealHit(ctx, ev.payload.unit);
       },
     });
+    // A WP hit's NMC affects every unit in the Location: a hidden one among them is revealed (ASLRB A24.31, A12.3).
+    r.on<{ units: PieceId[] }>({
+      id: 'sk2.hip.wp',
+      event: 'sk2.ordnance.wp',
+      handler(ctx, ev) {
+        for (const u of [...ev.payload.units].sort()) revealHit(ctx, u);
+      },
+    });
+    function revealHit(ctx: Ctx, unit: PieceId) {
+      const u = ctx.state.pieces[unit];
+      if (!u || !isHidden(u)) return;
+      const hex = hexOf(ctx.state, u);
+      for (const g of Object.values(ctx.state.pieces).filter((p) => p.side === u.side && gun(ctx, p) && isHidden(p) && hexOf(ctx.state, p) === hex)) reveal(ctx, g.id, 'hit');
+      if (isHidden(pieceOf(ctx, u.id))) setTags(ctx, u.id, { [T2.hip]: null });
+      // What it holds comes out with it: an Infantry unit's SW, a vehicle's MGs (ASLRB A12.3: the revealed unit is placed on
+      // the board with all it possesses).
+      for (const w of swHeldBy(ctx.state, u.id)) if (isHidden(w)) setTags(ctx, w.id, { [T2.hip]: null });
+    }
 
     // ---------------------------------------------------------------- firing on the IFT
     // SK4 6.4 reveals a Gun that fires but says nothing of its crew firing its own FP, or of the Gun's IFE (6.8),
@@ -268,8 +285,9 @@ export const hipModule: RuleModule = {
 
     // ---------------------------------------------------------------- the MPh bounce (SK4 6.4)
     r.procedure<MoveEnterFn>(MOVE_ENTER, (next) => (ctx, ms, to, cost, woods, extra) => {
-      // Full ASL: a stack bypassing the hex does not find what hides in its building or woods (ASLRB A12.151).
-      if (extra?.bypass) {
+      // Full ASL: a stack bypassing the hex does not find what hides in its building or woods (ASLRB A12.151); a Human Wave
+      // finds it at the Impulse's end.
+      if (extra?.bypass || ctx.query('hip.entryHeld', { ms, to }, false)) {
         next?.(ctx, ms, to, cost, woods, extra);
         return;
       }

@@ -26,13 +26,23 @@ export interface SeenEntry {
   counters: SeenCounter[];
 }
 
-/** What a seat has seen of the enemy: each inspected stack under every counter in it, each showing under its Location. */
+/** An enemy counter as the seat last saw it: the log names it so once it is out of sight. */
+export interface SeenPiece {
+  defId: string;
+  side: SideId;
+}
+
+/**
+ * What a seat has seen of the enemy: each inspected stack under every counter in it, each showing under its Location,
+ * and each enemy counter it was shown (`pieces`, a top counter of a stack it may not inspect included).
+ */
 export interface LastSeenBook {
   byPiece: Record<PieceId, SeenEntry>;
   byLoc: Record<string, SeenEntry>;
+  pieces: Record<PieceId, SeenPiece>;
 }
 
-export const emptyBook = (): LastSeenBook => ({ byPiece: {}, byLoc: {} });
+export const emptyBook = (): LastSeenBook => ({ byPiece: {}, byLoc: {}, pieces: {} });
 
 const isStandIn = (p: Piece) => p.defId === UNKNOWN_DEF_ID;
 export const isUninspectedStandIn = (p: Piece | undefined): boolean => !!p && isStandIn(p) && p.tags[UNINSPECTED] === true;
@@ -56,7 +66,12 @@ export function noteView(book: LastSeenBook, view: GameState, viewer: SideId | n
   const at = { turn: view.turn, phase: view.phase, attacker: view.attacker };
   const stacks = new Map<string, Piece[]>();
   const partial = new Set<string>();
+  let pieces = book.pieces;
   for (const p of Object.values(view.pieces)) {
+    if (p.side !== viewer && !isStandIn(p) && (pieces[p.id]?.defId !== p.defId || pieces[p.id]?.side !== p.side)) {
+      if (pieces === book.pieces) pieces = { ...book.pieces };
+      pieces[p.id] = { defId: p.defId, side: p.side };
+    }
     const root = rootOf(view, p);
     if (root.side === viewer || root.loc.kind !== 'hex') continue;
     const key = `${root.side}:${locKey(root.loc)}`;
@@ -78,7 +93,8 @@ export function noteView(book: LastSeenBook, view: GameState, viewer: SideId | n
     if (byPiece === book.byPiece) byPiece = { ...book.byPiece };
     for (const p of pieces) byPiece[p.id] = entry;
   }
-  return noteShown(byPiece === book.byPiece ? book : { ...book, byPiece }, at, events, viewer);
+  const next = byPiece === book.byPiece && pieces === book.pieces ? book : { ...book, byPiece, pieces };
+  return noteShown(next, at, events, viewer);
 }
 
 /** The book after the momentary showings (`asl.cz.shown`) among `events` made to `viewer` (the stack's enemy), dated `at`. */

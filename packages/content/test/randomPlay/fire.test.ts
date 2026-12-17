@@ -126,7 +126,7 @@ describe('Spraying Fire in random play (ASLRB A9.5, A9.52, A8.24)', () => {
       if (a.type === 'endPhase') return state.phase === 'MPh' ? 1 : 4;
       return 1;
     });
-    for (const [id, seeds] of [['asl-testbed', [101, 102]], ['asl-testbed-vehicles', [97, 98]]] as const) {
+    for (const [id, seeds] of [['asl-testbed', [101, 102, 103]], ['asl-testbed-vehicles', [97, 98]]] as const) {
       const scenario = withoutSnipers(scenarioById(id)!);
       for (const seed of seeds) {
         const check = turnBoundaryCheck(`${id} seed ${seed}`);

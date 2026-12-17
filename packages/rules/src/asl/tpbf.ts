@@ -4,6 +4,7 @@ import { byId, defOf, isVehicleDef, otherSide, personnelAt, swHeldBy, unitsAt } 
 import { FP, directorsOf, type FireDeclaration, type ResolveFireFn } from '../sk1/fire';
 import { MOVE_BEFORE_FIRST_FIRE, MOVE_FINISH, finishDefensiveFire, firstFireIllegal, firstFireMode, movingInfo, recordRofChoice, type MoveFinishFn, type MoveHoldFn } from '../sk1/movement';
 import { firstFireTargets, moveLoc, moveState } from '../sk1/moveState';
+import type { MoveState } from '../sk1/movement';
 import { T, fireMarker, inMelee, isBroken, mmc, pieceOf, smc, sw } from '../sk1/status';
 import { heightOf } from '../sk2/elevation';
 import { isHidden } from '../sk2/status';
@@ -51,8 +52,8 @@ const isMg = (env: QueryEnv, id: PieceId) => ['LMG', 'MMG', 'HMG'].includes(sw(e
  * them (`sw`), the SMC that must fire one of their SW (`pickOne`), and the SW that may join (`optional`). Null when it
  * asks nothing (no armed, unbroken, unhidden Infantry there with FP, or the Location is in Melee).
  */
-export function mandatoryTpbfOf(env: QueryEnv, loc: LocId): { units: PieceId[]; sw: PieceId[]; pickOne: Record<PieceId, PieceId[]>; optional: PieceId[] } | null {
-  const ms = moveState(env);
+export function mandatoryTpbfOf(env: QueryEnv, loc: LocId, stack?: MoveState): { units: PieceId[]; sw: PieceId[]; pickOne: Record<PieceId, PieceId[]>; optional: PieceId[] } | null {
+  const ms = stack ?? moveState(env);
   if (!ms?.hex || inMelee(env, loc)) return null;
   const side = otherSide(env.state, env.state.attacker);
   const out = { units: [] as PieceId[], sw: [] as PieceId[], pickOne: {} as Record<PieceId, PieceId[]>, optional: [] as PieceId[] };
@@ -102,6 +103,22 @@ export function mandatoryTpbfIllegal(env: QueryEnv, decl: FireDeclaration): stri
   if (missing.length) return `${missing.join(', ')} must fire in the Mandatory Fire Group (ASLRB A8.312)`;
   for (const [leader, ws] of Object.entries(m.pickOne)) if (!ws.some((w) => decl.sw.includes(w))) return `${leader} is armed and must attack with a SW (ASLRB A8.312)`;
   return firstFireIllegal(env, ms, decl, side);
+}
+
+/**
+ * A8.312 asks a mandatory TPBF of the DEFENDER at `ms`'s Location now: an Infantry MMC of it entered there ("any
+ * Infantry/Cavalry MMC unit that enters its Location") and some DEFENDER unit there is obliged to fire. `ms` defaults to
+ * the moving stack; a stack not yet under way (an Impulse window still to come, D14.32) may be named.
+ */
+export function mandatoryTpbfDue(env: QueryEnv, ms: MoveState | undefined = moveState(env)): boolean {
+  const loc = ms && moveLoc(ms);
+  if (!ms || !loc || ms.vehicle || !justEntered(ms)) return false;
+  if (!firstFireTargets(env, ms).some((u) => !!mmc(env, pieceOf(env, u)))) return false;
+  const m = mandatoryTpbfOf(env, loc, ms);
+  if (!m) return false;
+  // The smallest Mandatory Fire Group (`mandatoryTpbfDecl`) must itself be a legal First Fire.
+  const decl = { units: m.units, sw: [...m.sw, ...Object.values(m.pickOne).map((ws) => ws[0]!)].sort(), target: loc };
+  return !firstFireIllegal(env, ms, decl, otherSide(env.state, env.state.attacker));
 }
 
 /** Opens mandatory TPBF at the moving stack's Location when A8.312 asks for it: true when the decision was pushed. */

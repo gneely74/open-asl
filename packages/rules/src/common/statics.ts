@@ -81,6 +81,11 @@ export interface SmcDef extends CounterBase {
    * Range. Wounded, his counter is flipped to its 1-3-8 side (A17.1). Never in a Starter Kit counter set.
    */
   hero?: { fp: number; range: number };
+  /**
+   * Full ASL: a Commissar (ASLRB A25.22, A25.224), the VASL Commissar layer's 10-0, 9-0 and 8+1. His rules are
+   * `asl/commissar.ts`; never in a Starter Kit counter set (a card's Commissar is a SSR on a plain leader).
+   */
+  commissar?: true;
 }
 
 /** Machine guns, flamethrowers and demolition charges (SK1), light mortars and light anti-tank weapons (SK2 ordnance SW). */
@@ -599,7 +604,15 @@ export interface SideSetup {
   elr: number;
   /** A nationality's own ELR where the card prints one per group (S9: Americans 5, British 3); others use `elr`. */
   elrs?: Record<string, number>;
+  /**
+   * Full ASL: the country the side's Allied Minor counters stand for (ASLRB A25.9: Greek or Yugoslav forces opposing an
+   * all-Italian OB have their broken MMC's Morale one higher).
+   */
+  minorNation?: MinorNation;
 }
+
+/** The minor countries whose forces the Allied Minor counters represent (ASLRB A25.9, footnote 43). */
+export type MinorNation = 'polish' | 'belgian' | 'dutch' | 'norwegian' | 'greek' | 'yugoslav';
 
 export interface Statics {
   map: GameMap;

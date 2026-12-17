@@ -3,17 +3,26 @@ import { leaderName, pieceLabel, type ScenarioDef } from '@asl/rules';
 import { ALL_SCENARIOS, DEMO_SCENARIO, applyBalance, newGame } from '../src';
 
 describe('curated leader names', () => {
-  it('names exactly the first American 8-1 and 9-1 across every scenario and balance option', () => {
+  it('names only the first leader of each listed nationality and rating across every scenario and balance option', () => {
     for (const base of ALL_SCENARIOS) {
       for (const scenario of [base, ...(base.balance ?? []).filter((b) => !b.unavailable).map((b) => applyBalance(base, [b.side]))]) {
         if (!scenario.forces.length) continue;
         const { engine, state } = newGame(scenario, 'leader-names', { los: 'grid' });
         const env = engine.env(state);
         const pieces = Object.values(state.pieces);
-        const expected = [['am.L81', 'Sgt Ulen', '8-1'], ['am.L91', 'Stewart', '9-1']].flatMap(([defId, name, rating]) => {
+        const expected = [
+          ['am.L80', `${scenario.nationalityNames?.am ?? 'American'} 8-0 leader (Franklund)`],
+          ['am.L81', `${scenario.nationalityNames?.am ?? 'American'} 8-1 leader (Sgt Ulen)`],
+          ['am.L91', `${scenario.nationalityNames?.am ?? 'American'} 9-1 leader (Stewart)`],
+          ['br.L80', `${scenario.nationalityNames?.br ?? 'British'} 8-0 leader (Ambrose)`],
+          ['ge.L70', `${scenario.nationalityNames?.ge ?? 'German'} 7-0 leader (Wily)`],
+          ['ge.L91', `${scenario.nationalityNames?.ge ?? 'German'} 9-1 leader (Marell)`],
+          ['ru.L80', `${scenario.nationalityNames?.ru ?? 'Russian'} 8-0 leader (Owlx)`],
+          ['ru.L81', `${scenario.nationalityNames?.ru ?? 'Russian'} 8-1 leader (Kluykov)`],
+        ].flatMap(([defId, label]) => {
           const first = pieces.find((p) => p.defId === defId);
           if (!first) return [];
-          expect(pieceLabel(env, first), scenario.id).toBe(`American ${rating} leader (${name})`);
+          expect(pieceLabel(env, first), scenario.id).toBe(label);
           return [first.id];
         });
         expect(pieces.filter((p) => leaderName(env, p)).map((p) => p.id).sort(), scenario.id).toEqual(expected.sort());

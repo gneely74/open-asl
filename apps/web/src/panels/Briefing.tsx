@@ -41,12 +41,17 @@ function buildingName(id: string, sc: ScenarioDef): string {
 
 /**
  * What the month's conditions do to the map: grain is in season June–September and Open Ground otherwise (SK1 terrain),
- * the one month-dependent terrain. None when the boards have no grain, or an SSR makes the grain another terrain.
+ * the one month-dependent terrain, unless an SSR puts it in or out of season whatever the month ("Grain is in season",
+ * the `season-override` SSR the rules follow). None when the boards have no grain, or an SSR makes the grain another terrain.
  */
 export function monthConditions(sc: Pick<ScenarioDef, 'boards' | 'month' | 'ssr'>): string | null {
   if (sc.ssr.some((s) => s.module === 'terrain-override' && (s.params as { terrain?: Record<string, string> } | undefined)?.terrain?.['grain'])) return null;
   if (!sc.boards.some((b) => availableBoards().includes(b.board) && Object.values(boardHexes(b.board)).some((h) => h.terrain === 'grain'))) return null;
-  return sc.month >= 6 && sc.month <= 9 ? 'grain in season: Hindrance, 1½ MF' : 'grain is Open Ground';
+  let bySsr: boolean | undefined;
+  for (const s of sc.ssr) if (s.module === 'season-override') bySsr = (s.params as { grain?: boolean } | undefined)?.grain ?? bySsr;
+  const inSeason = bySsr ?? (sc.month >= 6 && sc.month <= 9);
+  const why = bySsr === undefined ? '' : ' (SSR)';
+  return inSeason ? `grain in season${why}: Hindrance, 1½ MF` : `grain is Open Ground${why}`;
 }
 
 /**

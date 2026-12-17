@@ -31,7 +31,7 @@ const SSR = { module: 'concealment', params: {}, text: 'Concealment is in effect
 const extra = [...sk2CoreModules, ...sk3CoreModules, concealmentModule, testHooks];
 /** Stone buildings (Concealment Terrain) at K5 and M5; everything else open ground on the bare fixture map. */
 const BUILDINGS = { yK5: { terrain: 'building-stone', buildingId: 'b-K5' }, yM5: { terrain: 'building-stone', buildingId: 'b-M5' }, yP5: { terrain: 'building-stone', buildingId: 'b-P5' }, yO2: { terrain: 'woods' } };
-const game = (pieces: PieceSpec[], startPhase: string, opts: { firstSide?: string; dice?: number[]; ssr?: boolean; terrain?: Record<string, { terrain: string; buildingId?: string }> } = {}) =>
+const game = (pieces: PieceSpec[], startPhase: string, opts: { firstSide?: string; dice?: number[]; ssr?: boolean; terrain?: Record<string, { terrain: string; buildingId?: string; elevation?: number }> } = {}) =>
   makeEngine({ scenario: { ...RU_VS_GE, firstSide: opts.firstSide ?? 'ru', ssr: opts.ssr === false ? [] : [SSR] }, extra, terrain: opts.terrain ?? BUILDINGS, startPhase, pieces, ...(opts.dice ? { dice: opts.dice } : {}) });
 const settle = (engine: Engine, state: GameState) => {
   let s = state;
@@ -378,6 +378,18 @@ describe('Concealment (SK4 8.3): loss in the LOS of a Good Order enemy', () => {
     expect(concealed(s.pieces['d'])).toBe(false);
   });
 
+  it('advancing into Open Ground seen only from below keeps the "?": Height Advantage denies FFMO and Interdiction (SK4 1.1.1, 8.3)', () => {
+    // P5 (a building) and the open P6 are on a level-1 hill; the German in K9 is at level 0, the one in K6 on the hill.
+    const HILL = { ...BUILDINGS, yP5: { terrain: 'building-stone', buildingId: 'b-P5', elevation: 1 }, yP6: { terrain: 'open', elevation: 1 }, yO6: { terrain: 'open', elevation: 1 }, yK6: { terrain: 'open', elevation: 1 } };
+    const below = game([sq('c', 'yP5', { concealed: true }), ge('g', 'yK9')], 'APh', { terrain: HILL });
+    const s = play(below.engine, below.state, { type: 'advance', units: ['c'], to: 'yP6' });
+    expect(concealed(s.pieces['c'])).toBe(true);
+    // A Good Order enemy at the same level sees it in the open: the "?" comes off.
+    const level = game([sq('c', 'yP5', { concealed: true }), ge('g', 'yK9'), ge('h', 'yK6')], 'APh', { terrain: HILL });
+    const t = play(level.engine, level.state, { type: 'advance', units: ['c'], to: 'yP6' });
+    expect(concealed(t.pieces['c'])).toBe(false);
+  });
+
   it('breaking drops the "?" whoever can see; so does a wound', () => {
     // Nobody has a LOS to P5 but a broken German: the loss is unconditional all the same.
     const { engine, state } = game([ge('g', 'yK9', { broken: true }), sq('a', 'yP5', { concealed: true }), { id: 'l', def: 'ru.L91', side: 'ru', hex: 'yP5', tags: { concealed: true } }], 'PFPh', { dice: [2] });
@@ -450,6 +462,39 @@ describe('Concealment (SK4 8.3.2, 8.3.4): entering a "?" hex, routing', () => {
     const dropped = play(engine, state, { type: 'conceal.drop', units: ['a'] });
     expect(concealed(dropped.pieces['a'])).toBe(false);
     expect(engine.currentDecision(dropped)!.kind).not.toBe(CONCEAL_RTPH_DECISION);
+  });
+
+  it('dropping one hex\'s "?" in the RtPh leaves the offer open to the concealed units of another hex (SK4 8.3.4)', () => {
+    const g0 = game([ge('g', 'yK7', { broken: true }), sq('a', 'yK8', { concealed: true }), sq('b', 'yK6', { concealed: true }), sq('k', 'yP9')], 'AFPh', { firstSide: 'ge' });
+    const { engine } = g0;
+    let state = play(engine, g0.state, { type: 'endPhase' });
+    expect(engine.currentDecision(state)!.data?.['units']).toEqual(['a', 'b']);
+    // One hex at a time, as the wheel's "Drop concealment" does: the offer stays, now for b alone.
+    state = play(engine, state, { type: 'conceal.drop', units: ['a'] });
+    expect(concealed(state.pieces['a'])).toBe(false);
+    const d = engine.currentDecision(state)!;
+    expect([d.kind, d.owner, d.data?.['units']]).toEqual([CONCEAL_RTPH_DECISION, 'ru', ['b']]);
+    state = play(engine, state, { type: 'conceal.drop', units: ['b'] });
+    expect(concealed(state.pieces['b'])).toBe(false);
+    expect(engine.currentDecision(state)!.kind).not.toBe(CONCEAL_RTPH_DECISION);
+    // The German rout step follows; the RtPh then ends and the next phase begins with no offer left over.
+    for (let i = 0; i < 20 && state.phase === 'RtPh'; i++) {
+      const dd = engine.currentDecision(state)!;
+      expect(dd.kind).not.toBe(CONCEAL_RTPH_DECISION);
+      const legal = engine.legalActions(state, dd.owner);
+      state = engine.submit(state, legal.find((x) => x.type === 'rout.step') ?? legal.find((x) => x.type === 'endPhase') ?? legal[0]!).state;
+    }
+    expect(state.phase).toBe('APh');
+  });
+
+  it('keeping the "?" after one hex dropped closes the offer for the rest', () => {
+    const g0 = game([ge('g', 'yK7', { broken: true }), sq('a', 'yK8', { concealed: true }), sq('b', 'yK6', { concealed: true }), sq('k', 'yP9')], 'AFPh', { firstSide: 'ge' });
+    const { engine } = g0;
+    let state = play(engine, g0.state, { type: 'endPhase' });
+    state = play(engine, state, { type: 'conceal.drop', units: ['b'] });
+    state = play(engine, state, { type: 'conceal.keep' });
+    expect(concealed(state.pieces['a'])).toBe(true);
+    expect(engine.currentDecision(state)!.kind).not.toBe(CONCEAL_RTPH_DECISION);
   });
 });
 

@@ -168,7 +168,9 @@ describe('every choice offered for a Sniper decision is one the rules accept', (
       ['asl-testbed', 3, 1200],
       ['asl-testbed', 4, 1200],
       ['asl-testbed', 6, 1200],
+      ['asl-testbed', 7, 1200],
       ['asl-testbed-concealment', 5, 400],
+      ['asl-testbed-concealment', 4, 400],
     ] as const) {
       const scenario = scenarioById(id)!;
       playRandom(scenario, `sniper-legal-${id}-${seed}`, {

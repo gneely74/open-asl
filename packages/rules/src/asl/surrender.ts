@@ -9,6 +9,7 @@ import { T, inMelee, isBroken, isGoodOrder, isPinned, mmc, pieceOf, setTags, smc
 import { adjacent, isDisrupted } from './disruption';
 import { isEncircled } from './encirclement';
 import { isFanatic } from './fanatic';
+import { isGurkha, isRussianSide, isSsUnit } from './nationality';
 import { PRISONER_INTERRUPTS, WAS_DEF, capture, facesNoQuarter, guardRoom, invokeNoQuarter, isArmedPersonnel, isUnarmedDef, rearm, unarmedDefFor, usNumber } from './prisoners';
 
 /**
@@ -86,13 +87,13 @@ export interface SurrenderDecisionData {
 // ---------------------------------------------------------------------------------------------------- who surrenders
 
 /** SS counters (A25.11). */
-const isSs = (p: Piece) => /^ge\..*\.s$/.test(p.defId);
-const nationalityOf = (env: QueryEnv, side: SideId) => statics(env).scenario.sides.find((s) => s.side === side)?.nationality;
 
 /** Why `p` never surrenders by the RtPh method to `captor` (A20.21, A19.12), or null. */
 export function surrenderExempt(env: QueryEnv, p: Piece, captor: SideId): string | null {
   if (isFanatic(p)) return 'Fanatic: never surrenders (ASLRB A10.8, A20.21)';
-  if (isSs(p) && nationalityOf(env, captor) === 'ru') return 'SS facing Russians: never surrender (ASLRB A25.11, A20.21)';
+  // Every SS MMC, the SS Assault Engineers included, not a Late War SS Conscript (A25.11, A25.111).
+  if (isSsUnit(env, p) && isRussianSide(env, captor)) return 'SS facing Russians: never surrender (ASLRB A25.11, A20.21)';
+  if (isGurkha(p)) return 'Gurkha: never surrenders by the RtPh method (ASLRB A25.43, A20.21)';
   if (facesNoQuarter(env, p.side)) return 'No Quarter: never surrenders (ASLRB A20.3)';
   return null;
 }

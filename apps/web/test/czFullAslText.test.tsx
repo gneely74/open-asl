@@ -4,7 +4,7 @@ import { act as reactAct, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { LoggedEvent } from '@asl/engine';
 import { ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, fixtureActions, newGame } from '@asl/content';
-import { concealEntryHint, cz58SetupEntries, type CzDraft } from '../src/game/cz58Entries';
+import { concealEntryHint, concealEntryLabel, cz58SetupEntries, type CzDraft } from '../src/game/cz58Entries';
 import { comeOutEntries } from '../src/game/hipEntries';
 import { describeEvents } from '../src/game/describe';
 import { shotAmmo } from '../src/game/ordnance';
@@ -38,6 +38,15 @@ describe('the setup wheel in full ASL (A12.12, A12.2)', () => {
     expect(concealEntryHint(true, { terrainOk: true, left: 2, all: false, total: 8, vehicle: true })).toMatch(/⅝" "\?" with the vehicle's VCA/);
     for (const o of [{ terrainOk: false, left: 1 }, { terrainOk: true, left: 0 }, { terrainOk: true, left: 1 }]) expect(concealEntryHint(false, { ...o, all: false, total: 2, vehicle: false })).not.toMatch(/ASLRB/);
     expect(concealEntryHint(false, { terrainOk: false, left: 1, all: false, total: 2, vehicle: false })).toMatch(/SK4 8\.3/);
+  });
+
+  it('"Conceal" with no OB "?" left says so first, wherever the stack is; a side whose OB gives none is told that (A12.12; SK4 8.3)', () => {
+    expect(concealEntryLabel(0, 0)).toBe('Conceal (none left)');
+    expect(concealEntryLabel(-1, 4)).toBe('Conceal (none left)');
+    expect(concealEntryLabel(2, 4)).toBe('Conceal (2 of 4 "?" left)');
+    expect(concealEntryHint(true, { terrainOk: false, left: 0, all: false, total: 0, vehicle: false })).toBe('No "?" to place: this side\'s OB gives none (ASLRB A12.12)');
+    expect(concealEntryHint(true, { terrainOk: false, left: 0, all: false, total: 8, vehicle: false })).toBe('No "?" left: the OB gives 8 (ASLRB A12.12)');
+    expect(concealEntryHint(false, { terrainOk: false, left: 0, all: false, total: 0, vehicle: false })).toBe('No "?" counters: this side\'s OB gives none');
   });
 
   it('"Make this "?" ⅝"" over Infantry alone adds a facing entry and starts the draft with a Covered Arc; over a Gun or vehicle it is greyed', () => {

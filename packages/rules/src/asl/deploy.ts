@@ -4,6 +4,7 @@ import { byId, personnelAt, statics, swHeldBy } from '../common/pieces';
 import { locOf } from '../common/location';
 import { PHASE_DECISION, askPhaseOwner } from '../common/turn';
 import { RP, type RphActedFn, type RphActionKind } from '../sk1/rally';
+import { commissarMustRally } from './commissar';
 import { DEPLOYED_FROM, mergeHalfSquads, splitSquad, type DeployQuota } from '../sk1/setupDeploy';
 import { T, isGoodOrder, isPinned, mmc, pieceOf, setTags, smc, squadEquivalents } from '../sk1/status';
 import { hiddenActs } from '../sk2/hip';
@@ -168,7 +169,7 @@ export function rphDeployIllegal(env: QueryEnv, side: SideId, squad: PieceId, le
   const l = env.state.pieces[leader];
   if (!l || !leaders.some((x) => x.id === leader)) return 'That leader is not a Good Order leader in the squad’s Location (A1.31)';
   if (l.tags[T.rphAction] !== undefined) return `The leader already ${didWhat(l.tags[T.rphAction], true)}: he may direct one Deployment and do nothing else that RPh (A1.31, A10.7)`;
-  return null;
+  return commissarMustRally(env, leader);
 }
 
 /** Why `units` may not Recombine under `leader` now (A1.3, A1.32, A2.8, A10.7), or null. */
@@ -203,7 +204,7 @@ export function recombineIllegal(env: QueryEnv, side: SideId, units: PieceId[], 
   if (terrainDiffers(a, l, '')) return `That leader is not in their terrain (A1.32, A2.8)`;
   const done = l.tags[T.rphAction];
   if (done !== undefined && done !== 'recombine') return `The leader already ${didWhat(done, true)}: permitting Recombination must be his sole activity in the RPh (A1.32, A10.7)`;
-  return null;
+  return commissarMustRally(env, leader);
 }
 
 /** The default weapons split of a Deployment: one each in turn, the first HS first (A1.31). */
@@ -381,7 +382,8 @@ export const aslDeployModule: RuleModule = {
         if (concealmentActive(ctx) && p.loc.kind === 'hex') dropConcealment(ctx, [a.unit, a.leader], 'deploy', [locOf(ctx.state, p)!]);
         const m = mmc(ctx, p)!;
         const morale = ctx.query('unit.morale', { unit: a.unit }, m.morale);
-        const drm = ctx.query('unit.leadership', { unit: a.leader, for: a.unit }, smc(ctx, pieceOf(ctx, a.leader))!.leadership);
+        // No other leader's DRM to a morale activity in an unpinned, unbroken Commissar's Location (A25.221).
+        const drm = ctx.query('leadership.moraleBarred', { leader: a.leader, unit: a.unit }, false) ? 0 : ctx.query('unit.leadership', { unit: a.leader, for: a.unit }, smc(ctx, pieceOf(ctx, a.leader))!.leadership);
         const roll = ctx.roll(`NTC to Deploy ${a.unit}`);
         const passed = roll.total + drm <= morale;
         // Pass or fail, neither may attempt any other action this RPh (A1.31); the HS inherit the squad's tag.

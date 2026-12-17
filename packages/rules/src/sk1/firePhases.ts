@@ -223,6 +223,7 @@ export const firePhasesModule: RuleModule = {
             clear((p) => p.side !== ctx.state.attacker && (p.tags[T.firedSw] === true || p.tags[T.swDestroyed] !== undefined), {
               [T.firedSw]: null,
               [T.firedSwAs]: null,
+              [T.swUsed]: null,
               [T.swDestroyed]: null,
             });
             clear((p) => p.side !== ctx.state.attacker && p.tags[T.mgHelped] !== undefined, { [T.mgHelped]: null });
@@ -237,6 +238,7 @@ export const firePhasesModule: RuleModule = {
             clear((p) => p.side === ctx.state.attacker && (p.tags[T.firedSw] === true || p.tags[T.swDestroyed] !== undefined), {
               [T.firedSw]: null,
               [T.firedSwAs]: null,
+              [T.swUsed]: null,
               [T.swDestroyed]: null,
             });
             clear((p) => p.side === ctx.state.attacker && p.tags[T.mgHelped] !== undefined, { [T.mgHelped]: null });

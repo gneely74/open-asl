@@ -162,7 +162,8 @@ export function dmStaysOn(env: QueryEnv, unit: PieceId): boolean {
   return !dmChoiceIllegal(env, p.side, unit) && p.tags[T.dmRemove] !== true;
 }
 
-function selfRallyIllegal(env: QueryEnv, side: string, unit: PieceId): string | null {
+/** Why `unit` of `side` may not attempt Self-Rally now, or null. */
+export function selfRallyIllegal(env: QueryEnv, side: string, unit: PieceId): string | null {
   const p = env.state.pieces[unit];
   if (!p || p.side !== side || p.loc.kind !== 'hex') return 'Not your unit on the map';
   if (!isBroken(p)) return 'Unit is not broken';
@@ -196,7 +197,8 @@ function leaderCannotRally(env: QueryEnv, l: Piece): string | null {
   return null;
 }
 
-function rallyIllegal(env: QueryEnv, side: string, leader: PieceId, unit: PieceId): string | null {
+/** Why `leader` of `side` may not attempt to rally `unit` now, or null. */
+export function rallyIllegal(env: QueryEnv, side: string, leader: PieceId, unit: PieceId): string | null {
   const l = env.state.pieces[leader];
   const u = env.state.pieces[unit];
   if (!l || !u || l.side !== side || u.side !== side) return 'Not your units';
@@ -210,7 +212,7 @@ function rallyIllegal(env: QueryEnv, side: string, leader: PieceId, unit: PieceI
 }
 
 /** The broken units in the leader's Location he may still attempt to rally. */
-const rallyableBy = (env: QueryEnv, side: string, leader: PieceId): PieceId[] => {
+export const rallyableBy = (env: QueryEnv, side: string, leader: PieceId): PieceId[] => {
   const loc = locOf(env.state, pieceOf(env, leader));
   if (!loc) return [];
   return personnelAt(env, loc, side)
@@ -271,7 +273,7 @@ export const rallyModule: RuleModule = {
       query: 'rally.drm',
       ref: 'SK1 3.1',
       label: 'leadership',
-      when: ({ leader, self }) => !!leader && !self,
+      when: ({ leader, self, unit }, env) => !!leader && !self && !env.query('leadership.moraleBarred', { leader, unit }, false),
       apply: (v, { leader, unit }, env) => v + env.query('unit.leadership', { unit: leader!, for: unit, morale: true }, smc(env, pieceOf(env, leader!))!.leadership),
     });
 
@@ -384,12 +386,7 @@ export const rallyModule: RuleModule = {
               .map((p) => ({ type: 'rally.selfRally' as const, unit: p.id })),
       validate: (env, a) => (env.state.phase !== 'RPh' ? 'Not the Rally Phase' : selfRallyIllegal(env, rallySide(env), a.unit)),
       resolve(ctx, a) {
-        const p = pieceOf(ctx, a.unit);
-        const boxed = selfRallyCapable(ctx, a.unit);
-        const st = rph(ctx);
-        const firstSelfRally = !!mmc(ctx, p) && ctx.query('rally.promotes', { unit: a.unit }, firstSelfRallyOfSide(ctx, p.side));
-        ctx.emit('sk1.rph.state', { state: { ...st, selfRallied: [...(st.selfRallied ?? []), a.unit], ...(!boxed ? { attackerMmcSelfRally: true } : {}) } });
-        attemptRally(ctx, a.unit, null, true, firstSelfRally);
+        selfRally(ctx, a.unit);
         reAsk(ctx, a.side);
       },
     });
@@ -563,6 +560,16 @@ export const rallyModule: RuleModule = {
   },
 };
 
+/** A Self-Rally attempt by `unit` (`rally.selfRally`), recorded for Field Promotion and the ATTACKER's one MMC Self-Rally. */
+export function selfRally(ctx: Ctx, unit: PieceId) {
+  const p = pieceOf(ctx, unit);
+  const boxed = selfRallyCapable(ctx, unit);
+  const st = rph(ctx);
+  const firstSelfRally = !!mmc(ctx, p) && ctx.query('rally.promotes', { unit }, firstSelfRallyOfSide(ctx, p.side));
+  ctx.emit('sk1.rph.state', { state: { ...st, selfRallied: [...(st.selfRallied ?? []), unit], ...(!boxed ? { attackerMmcSelfRally: true } : {}) } });
+  attemptRally(ctx, unit, null, true, firstSelfRally);
+}
+
 /** One rally attempt (SK1 3.1): the unit rallies on a final DR ≤ its broken side morale; an original 12 Casualty Reduces it. */
 export function attemptRally(ctx: Ctx, unit: PieceId, leader: PieceId | null, self: boolean, firstSelfRally: boolean) {
   const wasBroken = isBroken(pieceOf(ctx, unit));
@@ -575,12 +582,22 @@ export function attemptRally(ctx: Ctx, unit: PieceId, leader: PieceId | null, se
 function rallyOne(ctx: Ctx, unit: PieceId, leader: PieceId | null, self: boolean, firstSelfRally: boolean): number {
   const p = pieceOf(ctx, unit);
   const d = mmc(ctx, p) ?? smc(ctx, p)!;
-  const morale = ctx.query('unit.morale', { unit }, d.brokenMorale);
+  const moraleRes = ctx.explain('unit.morale', { unit }, d.brokenMorale);
+  const morale = moraleRes.value;
   const drmRes = ctx.explain('rally.drm', { unit, leader, self }, 0);
+  // Full ASL modules' say on the roll, for the log: what raised the Morale (a Commissar's +1, ASLRB A25.221) and the DRM
+  // they cancelled (his "no DM", A25.222). The Starter Kit's own notes are left as they were.
+  const aslMorale = drmNotes(moraleRes).filter((n) => n.id.startsWith('asl.'));
+  const aslCancelled = drmRes.trace
+    .filter((t) => t.suppressedBy?.startsWith('asl.'))
+    .map((t) => ({ id: t.suppressedBy!, label: t.id === 'sk1.rally.dm' ? 'no DM' : `no ${t.label ?? t.id}` }));
   const drm = drmRes.value;
   const roll = ctx.roll(`Rally ${unit}`);
   const final = roll.total + drm;
-  setTags(ctx, unit, { [T.rallyTried]: true, [T.rphAction]: true });
+  // A leader's rallying, himself included, is not his one RPh action (SK1 3.1: "Other than leaders rallying (themselves
+  // and other units)"), so a leader who self-rallies may still Recover a SW (Q&A to A4.44).
+  const leaderSelf = self && smc(ctx, p)?.kind === 'leader';
+  setTags(ctx, unit, { [T.rallyTried]: true, ...(leaderSelf ? {} : { [T.rphAction]: true }) });
   if (leader && !self) ctx.proc<RphActedFn>(RP.acted)(ctx, leader, 'rally');
   const outcome: RallyOutcome = roll.total === 12 ? 'reduced' : final <= morale ? 'rallied' : 'failed';
   ctx.emit('sk1.check', {
@@ -592,7 +609,8 @@ function rallyOne(ctx: Ctx, unit: PieceId, leader: PieceId | null, self: boolean
     outcome,
     reason: self ? 'self-rally' : `rally by ${leader}`,
     drm,
-    explain: drmNotes(drmRes),
+    explain: [...drmNotes(drmRes), ...aslCancelled],
+    ...(aslMorale.length ? { targetExplain: aslMorale } : {}),
     leader: self ? null : leader,
   });
   if (roll.total === 12) {

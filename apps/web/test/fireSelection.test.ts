@@ -104,6 +104,20 @@ describe('fire selection (what a click on an own stack picks up)', () => {
     expect(t2.events.find((e) => e.type === 'sk1.fire.attack')!.payload).toMatchObject({ explain: expect.arrayContaining([expect.objectContaining({ id: 'sk1.drm.leadership' })]) });
     // The MG alone is already the ROF shot: nothing extra to offer.
     expect(rofRepeat(env, ['aMMG'])).toBeNull();
+    // The second shot lost its ROF (the colored die 3 > ROF 2): the MG is marked Prep Fire and is not offered again, though
+    // its record of the earlier ROF stays until the phase ends (SK1 1.2.4).
+    expect(t2.state.pieces['aMMG']!.tags['fire']).toBe('prep');
+    expect(rofRepeat(engine.env(t2.state), selection(engine, t2.state, 'am', 'yP5'))).toBeNull();
+    expect(rofRepeat(engine.env(t2.state), ['a1', 'aMMG'])).toBeNull();
+  });
+
+  it('a weapon marked Final Fire has no ROF left: not offered to fire again (SK1 3.3.1, SK4 1.2.4.1; ASLRB A9.2)', () => {
+    const { engine, state } = makeEngine({ pieces, terrain: opts.terrain, startPhase: 'DFPh' }) as { engine: Engine; state: GameState };
+    const s = { ...state, pieces: { ...state.pieces, aMMG: { ...state.pieces['aMMG']!, tags: { fire: 'final', rofFired: 'first' } } } };
+    expect(rofRepeat(engine.env(s), ['a1', 'aMMG'])).toBeNull();
+    // Marked First Fire in the MPh and keeping ROF on its DFPh shot, it fires again (SK4 3.2.2).
+    const k = { ...state, pieces: { ...state.pieces, aMMG: { ...state.pieces['aMMG']!, tags: { fire: 'first', rofFired: 'final' } } } };
+    expect(rofRepeat(engine.env(k), ['a1', 'aMMG'])).toEqual(['aMMG']);
   });
 
   it('a marked leader is not offered for a shot that is not a kept-ROF weapon firing alone', () => {

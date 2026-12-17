@@ -966,6 +966,10 @@ input[type='checkbox'] { accent-color: var(--brass); width: 16px; height: 16px; 
   border-radius: 6px; padding: 14px 16px 12px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 40px color-mix(in srgb, var(--side) 25%, transparent);
   animation: rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; scrollbar-width: thin; user-select: none; -webkit-user-select: none;
 }
+/* Every part keeps its full height: on a short screen the panel scrolls instead of squeezing the body, whose attack
+   cards would otherwise spill over the footer and take the taps meant for its buttons. */
+.cc-panel > * { flex: none; }
+.cc-panel > .cc-body { flex: 1 0 auto; }
 .cc-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .cc-head .kicker { font-family: var(--font-head); letter-spacing: 0.3em; text-transform: uppercase; color: var(--brass); font-size: 12px; }
 .cc-head .cc-title { font-family: var(--font-display); font-size: 26px; line-height: 1; color: var(--side); }
@@ -2265,6 +2269,8 @@ button.google:hover:not(:disabled) { filter: none; background: #f2f2f2; }
 
 /* ================================================================== full ASL Withdrawal from Melee (ASLRB A11.2) */
 .cc-banner { border-left: 3px solid var(--brass); padding-left: 8px; }
+.cc-hth { display: flex; align-items: center; gap: 8px; }
+.cc-hth-counter { width: 40px; height: 40px; flex: none; }
 .cc-wd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cc-wd-side { display: grid; gap: 6px; align-content: start; }
 .cc-zone.wd, .cc-zone.solo { border-color: var(--line); background: rgba(0, 0, 0, 0.25); align-items: flex-start; }

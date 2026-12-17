@@ -1230,5 +1230,242 @@ export const ASL_TESTBED_CHAPTERS_EFG_SCENARIO: ScenarioDef = {
   ],
 };
 
+/**
+ * The test bed for the Russian Nationality Distinctions (full ASL A25.2–A25.234) and the SS facing them (A25.11): September
+ * 1942, inside A25.22's window, so the Russian player may exchange an 8-0 for a 9-0 Commissar or an 8-1 for a 10-0 Commissar
+ * at setup (five leaders: one exchange is legal, both are not, as the scenario may not begin with more Commissars than other
+ * leaders); the 8+1 Commissar comes in the OB (A25.224). Germans defend the stone village west of hexrow R; the Russians set up
+ * east of it and attack across the open ground, where a chain of three or more hexes with two MMC a hex may go in as a
+ * Human Wave (A25.23). A T-34 M41 under Early War Doctrine (A25.212) must move before any Russian Infantry. The Germans: a
+ * 9-1 and a lone 8-0 (an automatic Infantry OVR, A25.232), two SS 6-5-8 and a SS 3-4-8 (never Disrupted or surrendering
+ * facing Russians, A25.11; no Assault Fire before 1944), two 4-6-7 with the MMG and the LMG, a 8-3-8 (ELR 5, A1.23), OB "?"
+ * counters and one squad hidden. ELR 2 both sides, so Replacement comes up; broken Russians set up in DD4 (and the 8+1 in
+ * EE4) begin play broken, for the Commissar's rally.
+ */
+export const ASL_TESTBED_RUSSIANS_SCENARIO: ScenarioDef = {
+  ...ASL_TESTBED_SCENARIO,
+  id: 'asl-testbed-russians',
+  number: 'T24',
+  title: 'T24 Full ASL Test Bed: Russians',
+  place: 'Training ground, Eastern Front',
+  date: '20 September 1942',
+  month: 9,
+  turns: 5,
+  firstSide: 'ru',
+  sides: [
+    { side: 'ge', name: 'German', nationality: 'ge', elr: 2, san: 3, setupFirst: true },
+    { side: 'ru', name: 'Russian', nationality: 'ru', elr: 2, san: 3 },
+  ],
+  notes: [
+    'Development test bed for the Full ASL rules: not a historical scenario, and not balanced.',
+    'Russians (A25.2-A25.234): at setup the Russian player may exchange one 8-0 for a 9-0 Commissar and/or one 8-1 for a 10-0 Commissar, as long as the Commissars do not outnumber the other leaders (A25.22); the 8+1 is a Commissar from the start (A25.224). A Commissar raises the Morale of the Infantry in his Location, checks first, must rally the broken units there (a failure is Replaced or eliminated) and must Self-Rally when broken (A25.221, A25.222). In the Russian MPh a leader with a chain of three or more ADJACENT hexes of two MMC a hex may declare a Human Wave at an enemy in LOS within eight hexes (A25.23). Early War Doctrine: a Russian AFV that is to move must do so before any Russian Infantry moves (A25.212). The SS are never Disrupted and never surrender in the RtPh facing Russians (A25.11).',
+  ],
+  forces: [
+    {
+      id: 'ge',
+      side: 'ge',
+      units: [
+        { def: 'ge.L91', count: 1 },
+        { def: 'ge.L80', count: 1 },
+        { def: 'ge.658.s', count: 2 },
+        { def: 'ge.348h.s', count: 1 },
+        { def: 'ge.467', count: 1, withSw: ['ge.MMG'] },
+        { def: 'ge.467', count: 1, withSw: ['ge.LMG'] },
+        { def: 'ge.838', count: 1 },
+      ],
+      concealment: 4,
+      setup: { kind: 'area', description: 'set up on/between hexrows C and Q', hexes: hexesWhere('u', { rows: ['C', 'Q'] }) },
+    },
+    {
+      id: 'ru',
+      side: 'ru',
+      units: [
+        { def: 'ru.L91', count: 1 },
+        { def: 'ru.L81', count: 1 },
+        { def: 'ru.L80', count: 2 },
+        { def: 'ru.L8p1c', count: 1 },
+        { def: 'ru.447', count: 1, withSw: ['ru.MMG'] },
+        { def: 'ru.447', count: 1, withSw: ['ru.LMG'] },
+        { def: 'ru.447', count: 5 },
+        { def: 'ru.426', count: 3 },
+        { def: 'ru.226h', count: 2 },
+        { def: 'ru.228c', count: 1 },
+        { def: 'ru.T34M41', count: 1 },
+      ],
+      setup: { kind: 'area', description: 'set up on/between hexrows R and GG', hexes: hexesWhere('u', { rows: ['R', 'GG'] }) },
+    },
+  ],
+  victoryText: 'The Russians win at game end if they Control at least three of the seven multi-hex stone buildings on/between hexrows I and P.',
+  victory: [{ kind: 'controlBuildings', side: 'ru', buildings: TESTBED_VC_BUILDINGS, atLeast: 3 }],
+  ssr: [
+    { module: 'early-war-doctrine', params: { side: 'ru', rule: 'SSR 1' }, text: 'Russian Early War Doctrine (A25.212) is in effect.' },
+    {
+      module: 'hidden-units',
+      params: { side: 'ge', quota: 1, notOpenGround: true, rule: 'SSR 2' },
+      text: 'One German squad (or its equivalent) may set up using HIP (A12.3) in a hex that is not Open Ground.',
+    },
+    {
+      module: 'set-up-broken',
+      params: { side: 'ru', hexes: ['uDD4'], defs: ['ru.447', 'ru.426', 'ru.226h', 'ru.228c', 'ru.L80'] },
+      text: 'Russian MMC and 8-0 leaders set up in DD4 begin play broken, under DM.',
+    },
+    {
+      module: 'set-up-broken',
+      params: { side: 'ru', hexes: ['uEE4'], defs: ['ru.L8p1c'] },
+      text: 'The Russian 8+1 Commissar begins play broken, under DM, if set up in EE4.',
+    },
+  ],
+};
+
+/**
+ * The test bed for the British, Italian and Allied Minor Nationality Distinctions (full ASL A25.43, A25.44, A25.6–A25.64,
+ * A25.9): 1943, British with a Greek contingent (one side, British and Allied Minor counters, `minorNation` Greek) against an
+ * all-Italian OB. The British 4-5-7s are Gurkhas (Hand-to-Hand CC at their option, Commandos: ELR 5 and Stealthy, never
+ * Disrupted or surrendering in the RtPh, A25.43), the 4-4-7s ANZAC (Stealthy unless Green, A25.44), the 4-3-6 Green; the
+ * Greek squads' broken Morale is one higher against the all-Italian OB (A25.9). The Italians: an elite 4-4-7 (neither Lax
+ * nor spared the capture +1), and non-elite 3-4-7s, 3-4-6s and 3-3-6 Conscripts, always Lax (A25.64), never escaping once
+ * captured and without the capture +1 against them (A25.63). The setup areas touch, so CC comes in the first APh; British
+ * and Greek units set up in X3 begin play broken.
+ */
+export const ASL_TESTBED_COMMONWEALTH_SCENARIO: ScenarioDef = {
+  ...ASL_TESTBED_SCENARIO,
+  id: 'asl-testbed-commonwealth',
+  number: 'T25',
+  title: 'T25 Full ASL Test Bed: British and Italians',
+  place: 'Training ground, Sicily',
+  date: '20 July 1943',
+  month: 7,
+  turns: 5,
+  firstSide: 'br',
+  sides: [
+    { side: 'it', name: 'Italian', nationality: 'it', elr: 2, san: 3, setupFirst: true },
+    { side: 'br', name: 'British', nationality: 'br', nationalities: ['br', 'al'], minorNation: 'greek', elr: 3, san: 3 },
+  ],
+  notes: [
+    'Development test bed for the Full ASL rules: not a historical scenario, and not balanced.',
+    'British, Greeks and Italians (A25.43, A25.44, A25.6-A25.64, A25.9): the British 4-5-7s are Gurkhas: a CC in which they ATTACK or Ambush may be made Hand-to-Hand at the British player\'s option, with -1 to their attacks; they are Commandos (ELR 5, Stealthy) and never Disrupted or surrendering in the RtPh. The 4-4-7s are ANZAC: Stealthy unless Green. The Greek squads fight an all-Italian OB, so their broken Morale is one higher (A25.9). Non-elite Italians are always Lax (A25.64); a capture attempt against them has no +1 and, once captured, they never escape (A25.63).',
+  ],
+  forces: [
+    {
+      id: 'it',
+      side: 'it',
+      units: [
+        { def: 'it.L91', count: 1 },
+        { def: 'it.L80', count: 1 },
+        { def: 'it.447', count: 1, withSw: ['it.LMG'] },
+        { def: 'it.347', count: 2 },
+        { def: 'it.346', count: 2 },
+        { def: 'it.336', count: 2 },
+      ],
+      setup: { kind: 'area', description: 'set up on/between hexrows Q and GG', hexes: hexesWhere('u', { rows: ['Q', 'GG'] }) },
+    },
+    {
+      id: 'br',
+      side: 'br',
+      units: [
+        { def: 'br.L91', count: 1 },
+        { def: 'br.L81', count: 1 },
+        { def: 'br.457', count: 2, withSw: ['br.LMG'] },
+        { def: 'br.447', count: 2 },
+        { def: 'br.436', count: 1 },
+        { def: 'al.L81', count: 1 },
+        { def: 'al.458', count: 1 },
+        { def: 'al.457', count: 1 },
+      ],
+      setup: { kind: 'area', description: 'set up on/between hexrows C and P', hexes: hexesWhere('u', { rows: ['C', 'P'] }) },
+    },
+  ],
+  victoryText: 'The British win at game end if they have amassed at least 10 Casualty VP (A26.2).',
+  victory: [{ kind: 'eliminateCvp', side: 'br', cvp: 10 }],
+  ssr: [
+    { module: 'gurkha', params: { side: 'br', defs: ['br.457'], rule: 'SSR 1' }, text: 'The British 4-5-7s are Gurkhas (A25.43).' },
+    { module: 'anzac', params: { side: 'br', defs: ['br.447'], rule: 'SSR 2' }, text: 'The British 4-4-7s are ANZAC (A25.44).' },
+    {
+      module: 'set-up-broken',
+      params: { side: 'br', hexes: ['uE3'] },
+      text: 'British and Greek units set up in E3 begin play broken, under DM.',
+    },
+  ],
+};
+
+/**
+ * The test bed for the Late War German Nationality Distinctions and the Americans facing them (full ASL A25.01, A25.1–A25.13,
+ * A25.3, A25.31, A25.9): January 1945. The Germans are Late War SS by SSR (A25.111: the SS progression both ways, never
+ * underscored, a SS Conscript no longer SS) with a SS 6-5-8, 5-4-8, 4-6-8 and 4-4-7, a SS 8-3-8 Assault Engineer (keeps its
+ * underscore), two Volksgrenadier 5-3-7 (A25.13: Battle Harden to Fanatic, Replaced by a 4-3-6) and a 8-3-8 (ELR 5); the SS
+ * squads have Assault Fire in 1945 (A25.11), and their PzKpfw IVJ belongs to a SS formation (Depletion Numbers +1, A25.11).
+ * German ELR 1. The Americans: 7-4-7 Paratroops (ELR 5 at the side's ELR 2, A25.31), a 7-4-7 Assault Engineer (its printed
+ * SMOKE exponent not raised, A25.01), 6-6-6s, every American squad's SMOKE exponent raised by one by SSR; a Polish 4-5-8 (the
+ * eagle: broken Morale and Assault Fire on the counter, A25.9) on their side. The Germans hold the village and the hill west of
+ * hexrow Q; the Americans attack from the east.
+ */
+export const ASL_TESTBED_LATE_WAR_SCENARIO: ScenarioDef = {
+  ...ASL_TESTBED_SCENARIO,
+  id: 'asl-testbed-late-war',
+  number: 'T26',
+  title: 'T26 Full ASL Test Bed: Late War',
+  place: 'Training ground, Ardennes',
+  date: '10 January 1945',
+  month: 1,
+  turns: 5,
+  firstSide: 'am',
+  sides: [
+    { side: 'ge', name: 'German', nationality: 'ge', elr: 1, san: 3, setupFirst: true },
+    { side: 'am', name: 'American', nationality: 'am', nationalities: ['am', 'al'], minorNation: 'polish', elr: 2, san: 3 },
+  ],
+  notes: [
+    'Development test bed for the Full ASL rules: not a historical scenario, and not balanced.',
+    'Late War (A25.01, A25.11-A25.13, A25.31, A25.9): the German SS are Late War SS: Replaced down 6-5-8 to 5-4-8 to 4-4-7 to 4-3-6 (4-6-8 to 4-4-7), never underscored, Battle Hardening up the same chain (a 4-4-7 to a 4-6-8); a SS Conscript is no longer SS (A25.111). The SS squads have Assault Fire in 1945 (A25.11). Volksgrenadiers Battle Harden to Fanatic and are Replaced by Conscripts (A25.13). The SS PzKpfw IVJ belongs to a SS formation: its Depletion Numbers are one higher (A25.11). American 7-4-7s have ELR 5 (A25.31); the Assault Engineer\'s SMOKE exponent stays at its printed 5 while the SSR raises the other squads\' by one (A25.01). The Polish 4-5-8 prints its broken Morale and Assault Fire (A25.9).',
+  ],
+  forces: [
+    {
+      id: 'ge',
+      side: 'ge',
+      units: [
+        { def: 'ge.L91', count: 1 },
+        { def: 'ge.L81', count: 1 },
+        { def: 'ge.658.s', count: 1 },
+        { def: 'ge.548.s', count: 1 },
+        { def: 'ge.468.s', count: 1, withSw: ['ge.LMG'] },
+        { def: 'ge.447.s', count: 1 },
+        { def: 'ge.838.sae', count: 1 },
+        { def: 'ge.537', count: 2 },
+        { def: 'ge.838', count: 1 },
+        { def: 'ge.pzivj', count: 1 },
+      ],
+      setup: { kind: 'area', description: 'set up on/between hexrows C and P', hexes: hexesWhere('u', { rows: ['C', 'P'] }) },
+    },
+    {
+      id: 'am',
+      side: 'am',
+      units: [
+        { def: 'am.L91', count: 1 },
+        { def: 'am.L81', count: 1 },
+        { def: 'am.747', count: 2, withSw: ['am.MMG'] },
+        { def: 'am.747.ae', count: 1 },
+        { def: 'am.666', count: 2, withSw: ['am.BAZ44'] },
+        { def: 'al.458.po', count: 1 },
+      ],
+      setup: { kind: 'area', description: 'set up on/between hexrows Q and GG', hexes: hexesWhere('u', { rows: ['Q', 'GG'] }) },
+    },
+  ],
+  victoryText: 'The Americans win at game end if they Control at least two Level 1 hill hexes and have amassed at least 8 Casualty VP.',
+  victory: [
+    {
+      kind: 'all',
+      side: 'am',
+      of: [
+        { kind: 'controlHexes', side: 'am', hexes: TESTBED_HILL_HEXES, atLeast: 2, hexesLabel: 'Level 1 hill hexes' },
+        { kind: 'eliminateCvp', side: 'am', cvp: 8 },
+      ],
+    },
+  ],
+  ssr: [
+    { module: 'late-war-ss', params: { side: 'ge', rule: 'SSR 1' }, text: 'The German SS are Late War SS (A25.111).' },
+    { module: 'elite-formation', params: { side: 'ge', defs: ['ge.pzivj'], formation: 'SS Panzer formation', rule: 'SSR 2' }, text: 'The PzKpfw IVJ belongs to a SS formation: its Depletion Numbers are one higher (A25.11, C8.2).' },
+    { module: 'smoke-exponent', params: { def: ['am.747', 'am.747.ae', 'am.666'], add: 1 }, text: 'Every American squad has its SMOKE Placement Exponent increased by one (an Assault Engineer\'s stays as printed, A25.01).' },
+  ],
+};
+
 /** The scenarios that play under the Full ASL ruleset. */
-export const ASL_SCENARIOS: ScenarioDef[] = [ASL_TESTBED_SCENARIO, ASL_TESTBED_FIRE_SCENARIO, ASL_TESTBED_MINES_SCENARIO, ASL_TESTBED_PILLBOX_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, ASL_TESTBED_DEPLOY_SCENARIO, ASL_TESTBED_MOVEMENT_SCENARIO, ASL_TESTBED_STACKING_SCENARIO, ASL_TESTBED_BRITISH_SCENARIO, ASL_TESTBED_MORALE_SCENARIO, ASL_TESTBED_CC_SCENARIO, ASL_TESTBED_PRISONERS_SCENARIO, ASL_TESTBED_HOB_SCENARIO, ASL_TESTBED_INTEGRITY_SCENARIO, ASL_TESTBED_CONCEALMENT_SCENARIO, ASL_TESTBED_SEARCH_SCENARIO, ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, ASL_TESTBED_FLAME_SCENARIO, ASL_TESTBED_DEMOLITION_SCENARIO, ASL_TESTBED_CHAPTERS_BC_SCENARIO, ASL_TESTBED_CHAPTER_D_SCENARIO, ASL_TESTBED_CHAPTERS_AD_SCENARIO, ASL_TESTBED_CHAPTERS_EFG_SCENARIO];
+export const ASL_SCENARIOS: ScenarioDef[] = [ASL_TESTBED_SCENARIO, ASL_TESTBED_FIRE_SCENARIO, ASL_TESTBED_MINES_SCENARIO, ASL_TESTBED_PILLBOX_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, ASL_TESTBED_DEPLOY_SCENARIO, ASL_TESTBED_MOVEMENT_SCENARIO, ASL_TESTBED_STACKING_SCENARIO, ASL_TESTBED_BRITISH_SCENARIO, ASL_TESTBED_MORALE_SCENARIO, ASL_TESTBED_CC_SCENARIO, ASL_TESTBED_PRISONERS_SCENARIO, ASL_TESTBED_HOB_SCENARIO, ASL_TESTBED_INTEGRITY_SCENARIO, ASL_TESTBED_CONCEALMENT_SCENARIO, ASL_TESTBED_SEARCH_SCENARIO, ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, ASL_TESTBED_FLAME_SCENARIO, ASL_TESTBED_DEMOLITION_SCENARIO, ASL_TESTBED_CHAPTERS_BC_SCENARIO, ASL_TESTBED_CHAPTER_D_SCENARIO, ASL_TESTBED_CHAPTERS_AD_SCENARIO, ASL_TESTBED_CHAPTERS_EFG_SCENARIO, ASL_TESTBED_RUSSIANS_SCENARIO, ASL_TESTBED_COMMONWEALTH_SCENARIO, ASL_TESTBED_LATE_WAR_SCENARIO];

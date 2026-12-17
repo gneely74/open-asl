@@ -1058,6 +1058,11 @@ function fireOrdnance(ctx: Ctx, shot: OrdnanceShot, mode: FireMode, opts: { movi
     setTags(ctx, g.id, { [T2.acq]: type, [T2.acqHex]: shot.target, [T2.acqUnits]: units.join(','), [T2.acqLevel]: acqLevel });
     ctx.emit('sk2.acquired', { weapon: g.id, hex: shot.target, type, units, level: acqLevel });
   } else setTags(ctx, g.id, ACQ_CLEAR);
+  // Its manning Infantry has attacked this target: any other weapon it holds loses an acquisition of a different one
+  // (SK4 6.10 "until the Weapon or its manning Infantry ... attacks a different target"). A squad with two mortars
+  // never keeps acquisitions on two targets.
+  for (const other of allOrdnanceHeldBy(ctx, sc.firer))
+    if (other.id !== g.id && other.tags[T2.acq] !== undefined && other.tags[T2.acqHex] !== shot.target) setTags(ctx, other.id, ACQ_CLEAR);
 
   // Markers and the Gun's state.
   // A leader who directed the shot is marked as having fired too (ASL A7.531).
@@ -1628,17 +1633,23 @@ export const ordnanceModule: RuleModule = {
     });
 
     // Acquisition is lost (SK4 6.10) when the Gun fires its IFE or its manning unit fires inherent FP...
-    r.on<{ attack: { parts: PieceId[] } }>({
+    r.on<{ attack: { parts: PieceId[]; target: string } }>({
       id: 'sk2.ordnance.acq.ife',
       event: 'sk1.fire.attack',
       handler(ctx, ev) {
-        for (const id of ev.payload.attack.parts) {
+        const { parts, target } = ev.payload.attack;
+        for (const id of parts) {
           const p = ctx.state.pieces[id];
           if (!p) continue;
           if (ordnanceOf(ctx, p) && p.tags[T2.acq] !== undefined) setTags(ctx, id, ACQ_CLEAR);
           // Each weapon the firer holds that is not in the attack: its manning unit fired its inherent FP (SK4 6.10).
           for (const held of allOrdnanceHeldBy(ctx, id))
-            if (held.tags[T2.acq] !== undefined && !ev.payload.attack.parts.includes(held.id)) setTags(ctx, held.id, ACQ_CLEAR);
+            if (held.tags[T2.acq] !== undefined && !parts.includes(held.id)) setTags(ctx, held.id, ACQ_CLEAR);
+          // A SW the unit fires (its MG) at a different target: its manning Infantry "attacks a different target", and
+          // the Ordnance it holds loses that acquisition (SK4 6.10).
+          if (p.loc.kind === 'held' && !ordnanceOf(ctx, p))
+            for (const held of allOrdnanceHeldBy(ctx, p.loc.by))
+              if (held.tags[T2.acq] !== undefined && !parts.includes(held.id) && held.tags[T2.acqHex] !== target) setTags(ctx, held.id, ACQ_CLEAR);
         }
       },
     });

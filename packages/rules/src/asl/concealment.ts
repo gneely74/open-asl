@@ -2435,8 +2435,8 @@ function detectAt(ctx: Ctx, ms: MoveState, to: LocId, cost = 0): 'on' | 'gone' |
   const enemy = otherSide(ctx.state, ctx.state.attacker)!;
   const hidden = Object.values(ctx.state.pieces).some((p) => p.side === enemy && p.loc.kind === 'hex' && locKey(p.loc) === to && isHidden(p) && isCzUnit(ctx, p));
   if (!czAt(ctx, to, enemy).length && !hidden) return 'on';
-  // A unit allowed to enter an enemy Location in the MPh (berserk, A4.14) is not stopped.
-  if (ms.units.some((u) => ctx.state.pieces[u]?.tags['berserk'] === true)) return 'on';
+  // A unit allowed to enter an enemy Location in the MPh (berserk, a Human Wave Unit: A4.14, A25.232) is not stopped.
+  if (ms.units.some((u) => ctx.state.pieces[u]?.tags['berserk'] === true || ctx.state.pieces[u]?.tags['humanWave'] === 'active')) return 'on';
   // A Known enemy unit there already: the entry is no attempt on a concealed Location alone.
   if (Object.values(ctx.state.pieces).some((p) => p.side === enemy && p.loc.kind === 'hex' && locKey(p.loc) === to && isInfantry(ctx, p) && !isConcealed(p) && !isHidden(p))) return 'on';
   if (hidden) hiddenBeneathCz(ctx, to, enemy);

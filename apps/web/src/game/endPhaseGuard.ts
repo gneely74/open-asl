@@ -1,11 +1,13 @@
 import type { Action, PieceId, QueryEnv } from '@asl/engine';
 import { moveState } from '@asl/rules';
 import { unfiredOpportunityFirers } from './opportunityFire';
+import { commissarDuties } from './commissar';
 
 /**
  * A "are you sure?" raised before the phase owner ends a phase with something still open.
  * None of these are rule violations: rally attempts are optional (SK1 3.1 e/f "may attempt")
- * and units need not move, so the engine allows the end and the UI merely asks first.
+ * and units need not move, so the engine allows the end and the UI merely asks first. A Commissar's rallies are the
+ * exception (full ASL, A25.221, A25.222): they are not optional, and ending the RPh rolls for them.
  */
 export interface EndPhaseWarning {
   title: string;
@@ -29,14 +31,28 @@ export function endPhaseWarning(env: QueryEnv, legal: Omit<Action, 'side' | 'dec
   const phase = state.phase;
 
   if (phase === 'RPh') {
+    // A Commissar's Self-Rally and the rallies he owes his Location are not optional (A25.221, A25.222).
+    // The side ending its part of the RPh: the owner of the decision on top (each side rallies in turn).
+    const duty = commissarDuties(env, state.decisions[state.decisions.length - 1]?.owner ?? state.attacker);
+    const owed = new Set<PieceId>([...duty.selfRally, ...duty.rallyAll.flatMap((r) => r.units)]);
     const units = new Set<PieceId>();
     for (const a of legal) {
-      if (a.type === 'rally.selfRally' || a.type === 'rally.rally') units.add(a['unit'] as PieceId);
+      if ((a.type === 'rally.selfRally' || a.type === 'rally.rally') && !owed.has(a['unit'] as PieceId)) units.add(a['unit'] as PieceId);
     }
     // Units keeping their DM, which their owner could still have removed (SK1 3.1 g).
     const dm = new Set(legal.filter((a) => a.type === 'rally.dmRemove').map((a) => a['unit'] as PieceId));
-    if (units.size === 0 && dm.size === 0) return null;
+    if (units.size === 0 && dm.size === 0 && owed.size === 0) return null;
     const lines: string[] = [];
+    if (duty.selfRally.length)
+      lines.push(
+        `${n(duty.selfRally.length, 'broken Commissar')} must Self-Rally (ASLRB A25.221). It is not optional: ending the Rally Phase rolls for ${duty.selfRally.length === 1 ? 'him' : 'them'} now.`,
+      );
+    if (duty.rallyAll.length) {
+      const k = duty.rallyAll.reduce((x, r) => x + r.units.length, 0);
+      lines.push(
+        `A Commissar must rally ${n(k, 'broken unit')} of his Location ("Rally all", ASLRB A25.222). It is not optional: ending the Rally Phase rolls for ${k === 1 ? 'it' : 'them'} now, with no DM; one that fails is Replaced, Reduced or eliminated.`,
+      );
+    }
     if (units.size)
       lines.push(
         `${n(units.size, 'broken unit')} ${units.size === 1 ? 'has' : 'have'} not attempted to rally this turn. A rally attempt is optional (SK1 3.1), but a unit that stays broken cannot fire, move or advance and must rout away from the enemy.`,
@@ -45,11 +61,17 @@ export function endPhaseWarning(env: QueryEnv, legal: Omit<Action, 'side' | 'dec
       lines.push(
         `${n(dm.size, 'broken unit')} ${dm.size === 1 ? 'keeps its' : 'keep their'} DM counter. Out of woods and buildings a broken unit may keep DM (SK1 3.1 g), so it may still rout in this turn's Rout Phase, but its next rally attempt is at +4. To take it off, right-click ${dm.size === 1 ? "the unit's hex" : 'the hex of any of them'} and choose "Remove DM" (also on the unit's own menu in the stack).`,
       );
-    lines.push('End the Rally Phase anyway?');
+    lines.push(owed.size ? 'End the Rally Phase and roll for them?' : 'End the Rally Phase anyway?');
     return {
-      title: units.size && dm.size ? 'Broken units could still rally, and some keep DM' : units.size ? 'Broken units could still rally' : `Broken ${dm.size === 1 ? 'unit keeps its' : 'units keep their'} DM`,
+      title: owed.size
+        ? 'A Commissar must rally'
+        : units.size && dm.size
+          ? 'Broken units could still rally, and some keep DM'
+          : units.size
+            ? 'Broken units could still rally'
+            : `Broken ${dm.size === 1 ? 'unit keeps its' : 'units keep their'} DM`,
       lines,
-      units: [...new Set([...units, ...dm])],
+      units: [...new Set([...owed, ...units, ...dm])],
     };
   }
 

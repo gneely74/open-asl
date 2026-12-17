@@ -7,7 +7,8 @@ import { interdicted } from '../src/sk1/rout';
 import { sk2CoreModules } from '../src/sk2';
 import { sk3CoreModules } from '../src/sk3';
 import { T3 } from '../src/sk3/status';
-import { RU_VS_GE, act, makeEngine, type PieceSpec } from './fixtures';
+import { COUNTERS, RU_VS_GE, act, makeEngine, type PieceSpec } from './fixtures';
+import type { VehicleDef } from '../src';
 
 /*
  * Infantry against vehicles (SK4 3.7, 3.8, 3.3.4, 3.2.2.1, 4.2, 4.3, 7.13): the PAATC, Close Combat
@@ -166,6 +167,35 @@ describe('Close Combat with a vehicle (SK4 3.8)', () => {
     const drm = env.explain('cc.drm', { hex: 'yM5', attackers: ['b'], targets: ['pziv'], side: 'ru' }, 0);
     expect(drm.value).toBe(-1);
     expect(drm.trace.filter((t) => !t.suppressedBy && t.label).map((t) => t.label)).toEqual(expect.arrayContaining(['-1 vs immobile AFV']));
+  });
+
+  it('the -1 for a vehicle without manned MG armament: a Stunned or Shocked crew mans none, a BU AAMG is unmanned (ASLRB A11.51)', () => {
+    const labels = (state: GameState, target: string) =>
+      engine0(state)
+        .explain('cc.drm', { hex: 'yM5', attackers: ['b'], targets: [target], side: 'ru' }, 0)
+        .trace.filter((t) => !t.suppressedBy && t.label)
+        .map((t) => t.label);
+    const engine0 = (state: GameState) => setup([]).engine.env(state);
+    const noMg = '-1 vs vehicle without a usable MG';
+    expect(labels(setup([]).state, 'pziv')).not.toContain(noMg);
+    expect(labels(setup([], { stun: 'fresh' }).state, 'pziv')).toContain(noMg);
+    expect(labels(setup([], { shock: 1 }).state, 'pziv')).toContain(noMg);
+    const stug = (tags: Record<string, string | number | boolean>) => {
+      const g = makeEngine({
+        pieces: [sq('a', 'yM5', 'ru', { advancedInto: 'yM5' }), sq('b', 'yM5', 'ru', { advancedInto: 'yM5' }), { id: 'stug', def: 'ge.aaonly', side: 'ge', hex: 'yM5', tags: { vca: 3, ...tags } }],
+        // A StuG IIIG: its only MG is an AAMG.
+        counters: {
+          'ge.aaonly': { ...(COUNTERS['ge.stgiiigl'] as VehicleDef), id: 'ge.aaonly', mg: { aamg: 2 } },
+          'ge.aaonly.aamg': { ...COUNTERS['ge.stgiiigl.aamg']!, id: 'ge.aaonly.aamg' },
+        },
+        scenario: RU_VS_GE,
+        extra,
+        startPhase: 'CCPh',
+      });
+      return g.engine.env(chooseHex(g.engine, g.state, 'yM5')).explain('cc.drm', { hex: 'yM5', attackers: ['b'], targets: ['stug'], side: 'ru' }, 0).trace.filter((t) => !t.suppressedBy && t.label).map((t) => t.label);
+    };
+    expect(stug({})).toContain(noMg);
+    expect(stug({ ce: true })).not.toContain(noMg);
   });
 });
 

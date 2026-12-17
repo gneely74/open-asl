@@ -216,6 +216,29 @@ function settle(ctx: Ctx) {
   afterMfExpenditure(ctx);
 }
 
+/** The moving stack's Wire Exit (B26.4): its units on top get beneath, each by its own dr (`move.wire`). */
+export function wireExit(ctx: Ctx) {
+  const ms = moveState(ctx)!;
+  const hex = ms.hex!;
+  const c = wireAt(ctx, hex)!;
+  if (ownHiddenWire(c, ctx.state.attacker)) {
+    // Its own hidden Wire: beneath for no MF and no dr, and no expenditure for the other side to see (A12.33).
+    const top = ms.units.filter((u) => onWire(pieceOf(ctx, u))).sort();
+    setWirePos(ctx, top, hex, 'beneath');
+    ctx.emit('asl.wire.exit', { hex, phase: 'MPh', units: top.map((unit) => ({ unit, dr: 0, mf: 0, outcome: 'beneath' as const })), free: true });
+    moveInternals.reAskMover(ctx);
+    return;
+  }
+  // One dr per unit on top, made at once (∆: no leadership or other DRM, A.10).
+  const rolls = stackOnTop(ctx, ms).map((unit) => ({ unit, dr: ctx.roll(`Wire Exit dr: ${unit} (ASLRB B26.4)`, 1).total }));
+  // A unit that started the turn on the Wire (it has entered no hex this MPh) and whose excess PP made the dr too
+  // high may now leave PP on top (B26.4).
+  const drop = ms.hexesEntered === 0 ? rolls.filter((x) => x.dr > remaining(ctx, ms, x.unit) && droppable(ctx, x.unit).length > 0 && x.dr <= remaining(ctx, ms, x.unit) + ppCarried(ctx, x.unit)).map((x) => x.unit) : [];
+  ctx.emit('asl.wire.state', { state: { hex, rolls, drop } });
+  if (drop.length) askDrop(ctx);
+  else settle(ctx);
+}
+
 function askDrop(ctx: Ctx) {
   const st = wireState(ctx)!;
   const ms = moveState(ctx)!;
@@ -299,27 +322,7 @@ export const aslWireModule: RuleModule = {
       decisionKinds: [PHASE_DECISION],
       legal: (env) => (moveState(env) && !wireExitIllegal(env) ? [{ type: 'move.wire' }] : []),
       validate: (env) => wireExitIllegal(env),
-      resolve(ctx) {
-        const ms = moveState(ctx)!;
-        const hex = ms.hex!;
-        const c = wireAt(ctx, hex)!;
-        if (ownHiddenWire(c, ctx.state.attacker)) {
-          // Its own hidden Wire: beneath for no MF and no dr, and no expenditure for the other side to see (A12.33).
-          const top = ms.units.filter((u) => onWire(pieceOf(ctx, u))).sort();
-          setWirePos(ctx, top, hex, 'beneath');
-          ctx.emit('asl.wire.exit', { hex, phase: 'MPh', units: top.map((unit) => ({ unit, dr: 0, mf: 0, outcome: 'beneath' as const })), free: true });
-          moveInternals.reAskMover(ctx);
-          return;
-        }
-        // One dr per unit on top, made at once (∆: no leadership or other DRM, A.10).
-        const rolls = stackOnTop(ctx, ms).map((unit) => ({ unit, dr: ctx.roll(`Wire Exit dr: ${unit} (ASLRB B26.4)`, 1).total }));
-        // A unit that started the turn on the Wire (it has entered no hex this MPh) and whose excess PP made the dr too
-        // high may now leave PP on top (B26.4).
-        const drop = ms.hexesEntered === 0 ? rolls.filter((x) => x.dr > remaining(ctx, ms, x.unit) && droppable(ctx, x.unit).length > 0 && x.dr <= remaining(ctx, ms, x.unit) + ppCarried(ctx, x.unit)).map((x) => x.unit) : [];
-        ctx.emit('asl.wire.state', { state: { hex, rolls, drop } });
-        if (drop.length) askDrop(ctx);
-        else settle(ctx);
-      },
+      resolve: (ctx) => wireExit(ctx),
     });
     const dropDef = {
       decisionKinds: [WIRE_DROP_DECISION],

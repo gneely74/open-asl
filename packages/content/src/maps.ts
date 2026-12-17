@@ -99,6 +99,16 @@ const SSR_PATH = 'path:ssr';
 const RASTERS: Record<string, RasterSource> = { '1': LOS_1, '2': LOS_2, '3': LOS_3, '4': LOS_4, '5': LOS_5, '6': LOS_6, '7': LOS_7, '8': LOS_8, '9': LOS_9, '10': LOS_10, '11': LOS_11, '12': LOS_12, '13': LOS_13, '14': LOS_14, '15': LOS_15, '16': LOS_16, '17': LOS_17, '18': LOS_18, '19': LOS_19, '20': LOS_20, '21': LOS_21, '22': LOS_22, '23': LOS_23, '24': LOS_24, '25': LOS_25, '26': LOS_26, '27': LOS_27, '28': LOS_28, '29': LOS_29, '30': LOS_30, '31': LOS_31, '32': LOS_32, '33': LOS_33, '34': LOS_34, '35': LOS_35, '36': LOS_36, '37': LOS_37, '38': LOS_38, '39': LOS_39, '40': LOS_40, '41': LOS_41, '42': LOS_42, '43': LOS_43, '44': LOS_44, '45': LOS_45, '46': LOS_46, '47': LOS_47, '48': LOS_48, '49': LOS_49, '50': LOS_50, '51': LOS_51, '52': LOS_52, '53': LOS_53, '54': LOS_54, '63': LOS_63, '66': LOS_66, '72': LOS_72, '75': LOS_75, '86': LOS_86, a: LOS_A, b: LOS_B, c: LOS_C, d: LOS_D, e: LOS_E, f: LOS_F, g: LOS_G, h: LOS_H, i: LOS_I, j: LOS_J, k: LOS_K, l: LOS_L, m: LOS_M, n: LOS_N, o: LOS_O, p: LOS_P, q: LOS_Q, r: LOS_R, s: LOS_S, t: LOS_T, u: LOS_U, v: LOS_V, w: LOS_W, x: LOS_X, y: LOS_Y, z: LOS_Z };
 const decoded = new Map<string, BoardRaster>();
 
+/**
+ * Pixels where VASL's LOS raster misses terrain the board art shows: [x, y, terrain code]. The raster is half the art's
+ * resolution, so a building corner can come out a pixel short.
+ * - Board y N5: the stone building's south-east roof corner reaches one raster pixel further than VASL records, so the
+ *   yL7–yP4 line crosses roof on both sides of it and is blocked (A6.1), as on the printed board art.
+ */
+const RASTER_CORRECTIONS: Record<string, [x: number, y: number, code: number][]> = {
+  y: [[749, 341, 40]],
+};
+
 export const availableBoards = () => Object.keys(BOARDS).sort();
 
 /** A board's hexes as recorded: id (with board letter) → terrain spec. For scenario data helpers. */
@@ -114,6 +124,7 @@ function raster(board: string): BoardRaster {
     const src = RASTERS[board];
     if (!src) throw new Error(`No LOS raster for board ${board}`);
     r = decodeRaster(board, src);
+    for (const [x, y, code] of RASTER_CORRECTIONS[board] ?? []) r.terrain[y * r.w + x] = code;
     decoded.set(board, r);
   }
   return r;

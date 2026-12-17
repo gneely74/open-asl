@@ -30,7 +30,7 @@ export function paatcDrm(ctx: Ctx, unit: PieceId): { drm: number; explain: { id:
   const loc = locOf(ctx.state, p)!;
   const explain: { id: string; label: string }[] = [];
   let drm = 0;
-  const leaders = personnelAt(ctx, loc, p.side).filter((l) => l.id !== unit && smc(ctx, l) && isGoodOrder(ctx, l) && !isPinned(l) && !isBroken(l));
+  const leaders = personnelAt(ctx, loc, p.side).filter((l) => l.id !== unit && smc(ctx, l) && isGoodOrder(ctx, l) && !isPinned(l) && !isBroken(l) && !ctx.query('leadership.moraleBarred', { leader: l.id, unit }, false));
   if (leaders.length) {
     const best = Math.min(...leaders.map((l) => ctx.query('unit.leadership', { unit: l.id, for: unit, morale: true }, smc(ctx, l)!.leadership)));
     if (best !== 0) {

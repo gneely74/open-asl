@@ -3,9 +3,9 @@ import { guardLine, prisonerLines } from '../game/prisoners';
 import { hobLines, woundMarker, woundedHeroFace } from '../game/heatOfBattle';
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { HexId, Piece, PieceId, QueryEnv } from '@asl/engine';
-import { CAPTURED_TAG, DARE_DEATH_TAG, HW_TAG, LIMBERED_TAG, TH_HERO_TAG, crestCaOf, cycleKindOf, hasGunflash, hasNoMove, inArmoredAssault, inCrest, inPlatoon, inVbm, isAbandoned, isBeached, isClimbing, isCloaked, isCz, isDdScreenUp, isGalloping, isMounted, isRampDown, isSwimming, onSkis, czAt, locKey, prcOf, realConcealedAt, towedBy, bunkerTrenches, controlState, hexName, laborLoc, pillboxLoc, entrenchmentAt, entrenchmentName, haltedUnits, isEntrenched, lastMineAttacks, roadblockObstacles, sewerLoc, sewerState, stunLabel, wpAt } from '@asl/rules';
+import { CAPTURED_TAG, DARE_DEATH_TAG, LIMBERED_TAG, TH_HERO_TAG, crestCaOf, cycleKindOf, hasGunflash, hasNoMove, inArmoredAssault, inCrest, inPlatoon, inVbm, isAbandoned, isBeached, isClimbing, isCloaked, isCz, isDdScreenUp, isGalloping, isLax, isMounted, isRampDown, isSwimming, onSkis, czAt, locKey, prcOf, realConcealedAt, towedBy, bunkerTrenches, controlState, hexName, laborLoc, pillboxLoc, entrenchmentAt, entrenchmentName, haltedUnits, isEntrenched, lastMineAttacks, roadblockObstacles, sewerLoc, sewerState, stunLabel, wpAt } from '@asl/rules';
 import { obaMarkersAt } from '../game/chaptersBcEntries';
-import { AMMO_NAME, smokeDispenserLabel, acquisitionsAt, ammoOut, defOf, fireAt, fireMarker, fireNumbers, fortCounters, fortKindName, gunIdent, isWeaponDef, locationsOf, moveState, parseLabor, rubbleAt, shownFireMarker, smokeDrm, smokeGrenades, stackOrder, swHeldBy, terrainOf, windOf, type Statics, type VehicleDef } from '@asl/rules';
+import { statics, AMMO_NAME, smokeDispenserLabel, acquisitionsAt, ammoOut, defOf, fireAt, fireMarker, fireNumbers, fortCounters, fortKindName, gunIdent, isWeaponDef, locationsOf, moveState, parseLabor, rubbleAt, shownFireMarker, smokeDrm, smokeGrenades, stackOrder, swHeldBy, terrainOf, windOf, type Statics, type VehicleDef } from '@asl/rules';
 import { counterImage, cxMarker, markerImage } from '../game/assets';
 import { ownCzNote, qmarkArt, standInNote } from '../game/cz58Entries';
 import { fortMarker } from '../panels/FortTray';
@@ -19,6 +19,13 @@ import { molCardLine } from '../game/molotov';
 import { setDcCardLine } from '../game/demolition';
 import { isUninspectedStandIn, type LastSeenBook } from '../game/lastSeen';
 import { UninspectedRow } from '../panels/UninspectedCard';
+import { hwCardLines } from '../game/humanWave';
+import { commissarCardLines } from '../game/commissar';
+import { elrCardLines, nationalityCardLines } from '../game/nationality';
+import { alliedCardLines, gurkhaHthMarkers } from '../game/gurkha';
+
+/** A counter that is not Infantry (a weapon, a vehicle): no Lax status. */
+const mmcLess = (env: QueryEnv, p: Piece) => { const k = defOf(env, p).kind; return k !== 'squad' && k !== 'hs' && k !== 'crew' && k !== 'leader'; };
 
 interface Props {
   env: QueryEnv;
@@ -77,8 +84,11 @@ type Status = { label: string; marker?: string };
 /** A Labor task's kind as the peek words it, before its Location (`flame:uK4` → "the Flame in K4"). */
 const LABOR_TASK: Record<string, string> = { flame: 'the Flame in ', entrench: 'entrenching in ', manhandle: 'pushing the Gun out of ' };
 
-function statusOf(env: QueryEnv, p: Piece): Status[] {
+export function statusOf(env: QueryEnv, p: Piece): Status[] {
   const t = p.tags;
+  // A wreck is an eliminated vehicle (SK4 7.4): what it had as a vehicle (Motion, a malfunctioned MA or MG...) went
+  // with it.
+  if (t['vca'] !== undefined && t['wreck']) return [{ label: 'wreck' }];
   const out: Status[] = [];
   if (t['broken']) out.push({ label: 'broken' });
   // Removed at its owner's choice at the end of the Rally Phase (SK1 3.1 g).
@@ -150,7 +160,12 @@ function statusOf(env: QueryEnv, p: Piece): Status[] {
   if (t['hip']) out.push({ label: 'hidden (HIP): the enemy cannot see it' });
   if (t['concealed']) out.push({ label: 'concealed' });
   if (t['banzai'] !== undefined) out.push({ label: t['banzai'] === 'charging' ? 'Banzai Charge' : 'Banzai (charged)', marker: 'Banzai' });
-  if (t[HW_TAG] === true) out.push({ label: 'HW · Human Wave (+1 morale, Lax)' });
+  // Full ASL: the Human Wave and its Range counter (ASLRB A25.23, A25.2321), Lax (A11.18), a Commissar and his +1 (A25.221).
+  out.push(...hwCardLines(p));
+  if (statics(env).scenario.ruleset === 'full-asl' && isLax(env, p) && !mmcLess(env, p)) out.push({ label: 'Lax: +1 to its Ambush dr, Concealment Growth and Search drs (ASLRB A11.18)', marker: 'Lax' });
+  out.push(...commissarCardLines(env, p));
+  // Full ASL: German and Russian distinctions the counter does not print (ASLRB A25.01, A25.11, A25.111, A25.13, A25.2).
+  out.push(...nationalityCardLines(env, p), ...alliedCardLines(env, p), ...elrCardLines(env, p));
   if (t['sewerConcealed'] === true) out.push({ label: 'Sewer concealed' });
   if (inCrest(env, p.id)) {
     const caDir = ['N', 'NE', 'SE', 'S', 'SW', 'NW'][crestCaOf(env, p.id) ?? 0];
@@ -179,7 +194,6 @@ function statusOf(env: QueryEnv, p: Piece): Status[] {
   if (p.loc.kind === 'hex' && t['prepared'] === p.loc.hex) out.push({ label: 'dug in (+TEM)' });
   // SK3 vehicles.
   if (t['vca'] !== undefined) {
-    if (t['wreck']) out.push({ label: 'wreck' });
     if (t['motion']) out.push({ label: 'in Motion', marker: 'Motion' });
     if (t['movingTarget'] && !t['motion']) out.push({ label: 'moving target' });
     if (t['bog'] === 'bogged') out.push({ label: 'bogged', marker: 'Bog' });
@@ -396,8 +410,10 @@ function locationMarkers(env: QueryEnv, hex: HexId): { marker: string; label: st
   const wps = hasWp58 ? [] : wpAt(env, hex).map((w) => (w.dispersed ? { marker: 'WP1', label: 'Dispersed WP (+1)' } : { marker: 'WP2', label: 'WP (+2)' }));
   const several = grenades + s58.length + wps.length > 1;
   for (const c of [...s58, ...wps]) out.push(several ? { ...c, label: `${c.label}: +${smokeDrm(env, hex)} in all, at most +3` } : c);
-  if (m['cc']) out.push({ marker: 'CC', label: 'Close Combat' });
-  if (m['melee']) out.push({ marker: 'Melee', label: 'Melee' });
+  // Full ASL: a Gurkha Hand-to-Hand CC shows the H-t-H CC and H-t-H Melee counters (ASLRB A25.43, J2.31).
+  const hth = gurkhaHthMarkers(m);
+  if (m['cc']) out.push(hth ? { marker: 'H2HCC', label: 'Hand-to-Hand Close Combat: red Kill Numbers (ASLRB J2.31)' } : { marker: 'CC', label: 'Close Combat' });
+  if (m['melee']) out.push(hth ? { marker: 'H2H', label: 'Hand-to-Hand Melee: red Kill Numbers (ASLRB J2.31)' } : { marker: 'Melee', label: 'Melee' });
   const rfp = m['residualFp'] as number | undefined;
   if (rfp) out.push({ marker: `RFP${String(Math.min(12, rfp)).padStart(2, '0')}`, label: `Residual ${rfp} FP` });
   return out.filter((x) => markerImage(x.marker));

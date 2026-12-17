@@ -24,6 +24,12 @@ export async function rasterizeCounter(svg: string, dir: string, src: SvgSource,
   // would draw nothing, so it is drawn as a plain asterisk, as the counter prints it.
   cleaned = cleaned.replace(/&#x273D;|✽/g, '&#x002A;');
   if (opts.transformSvg) cleaned = opts.transformSvg(cleaned);
+  // The module's fonts have no condensed faces: resvg would set "font-stretch:ultra-condensed" text (the Human Wave and
+  // HW Range counters) at full width, off the counter's edges. It is narrowed to CSS's 50% about its centred x instead.
+  cleaned = cleaned.replace(/<text x="50%"([^>]*font-stretch:ultra-condensed[^>]*)>/g, (_m, rest: string) => {
+    const w = Number(/<svg[^>]*\swidth="([\d.]+)"/.exec(cleaned)?.[1] ?? 48);
+    return `<text x="50%" transform="matrix(0.5 0 0 1 ${w / 4} 0)"${rest}>`;
+  });
   // Inline the silhouettes. VASL counter SVGs reference them by relative path
   // (`<image href="svg/ge467S.png">`), which resvg cannot resolve from an in-memory
   // string and silently skips, leaving a counter with numbers but no artwork.
