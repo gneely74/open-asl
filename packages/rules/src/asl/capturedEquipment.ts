@@ -16,6 +16,7 @@ import {
 import { locOf } from '../common/location';
 import { PHASE_DECISION, askPhaseOwner } from '../common/turn';
 import { CC_HEX } from '../sk1/closeCombat';
+import { isHidden } from '../sk2/status';
 import { capturedUseExempt } from '../sk1/forceRules';
 import {
   T,
@@ -207,7 +208,7 @@ export function captureEquipmentIllegal(
   if (!isGoodOrder(env, u)) return 'Only a Good Order unit may capture equipment (ASLRB A21.1)';
 
   const t = env.state.pieces[targetId];
-  if (!t) return 'No such target equipment';
+  if (!t || (isHidden(t) && t.side !== side)) return 'No such target equipment';
   const td = defOf(env, t);
   if (!isWeaponDef(td) && !isVehicleDef(td)) {
     return 'Target is not capturable equipment (ASLRB A21.1–A21.2)';
