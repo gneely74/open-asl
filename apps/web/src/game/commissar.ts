@@ -1,5 +1,6 @@
 import type { Action, Piece, PieceId, QueryEnv, SideId } from '@asl/engine';
 import { COMMISSAR_SUBSTITUTES, commissarDue, commissarSubIllegal, humanize, isCommissarCounter, pieceLabel, presidingCommissar } from '@asl/rules';
+import { t } from '../i18n';
 
 /*
  * The full ASL Commissar on the wheel and the hover card (ASLRB A25.22–A25.224).
@@ -36,15 +37,13 @@ export function commissarSetupEntries(env: QueryEnv, side: SideId, pieces: Piece
       const was = p.defId === 'ru.L80' ? '8-0' : '8-1';
       const now = to === 'ru.L90c' ? '9-0' : '10-0';
       if (on)
-        return { unit: p.id, on, label: `Make ${was} again`, hint: `Keeps the ${was} leader: the ${now} Commissar exchange is taken back (ASLRB A25.22)`, action: null, disabled: null };
+        return { unit: p.id, on, label: t('game.commissar.makeAgain', { was }), hint: t('game.commissar.makeAgainHint', { was, now }), action: null, disabled: null };
       const why = plain(env, commissarSubIllegal(env, side, p.id, [...chosen, p.id]));
       return {
         unit: p.id,
         on,
-        label: `Make ${now} Commissar`,
-        hint:
-          why ??
-          `The ${was} becomes a ${now} Commissar when you confirm the setup: first to check, +1 Morale to the Infantry with him, no other leader's DRM there, rallies them with no DM and Replacement on failure (ASLRB A25.22-A25.222)`,
+        label: t('game.commissar.make', { now }),
+        hint: why ?? t('game.commissar.makeHint', { was, now }),
         action: null,
         disabled: why,
       };
@@ -64,8 +63,8 @@ export function commissarRallyEntries(env: QueryEnv, side: SideId, unitsHere: Pi
       const a = legal.find((x) => x.type === 'rally.selfRally' && x['unit'] === c.id) ?? null;
       const why = a ? null : plain(env, check({ type: 'rally.selfRally', unit: c.id }));
       out.push({
-        label: `Self-Rally ${name} (must)`,
-        hint: why ?? 'A broken Commissar must always try to Self-Rally, even with another leader: rolled for at the end of your RPh if not taken (ASLRB A25.221); no DM immunity or Replacement for his own roll',
+        label: t('game.commissar.selfRally', { name }),
+        hint: why ?? t('game.commissar.selfRallyHint'),
         action: a,
         disabled: why,
       });
@@ -76,10 +75,8 @@ export function commissarRallyEntries(env: QueryEnv, side: SideId, unitsHere: Pi
     const a = legal.find((x) => x.type === 'commissar.rallyAll' && x['leader'] === c.id) ?? null;
     const why = a ? null : plain(env, check({ type: 'commissar.rallyAll', leader: c.id }));
     out.push({
-      label: `Rally all (Commissar ${name})`,
-      hint:
-        why ??
-        `Must: rolled for at the end of your RPh if not taken. ${due.length} broken unit${due.length === 1 ? '' : 's'} here, each its own DR, no DM; one failing is Replaced by the next lower unit, else Reduced or eliminated (ASLRB A25.222)`,
+      label: t('game.commissar.rallyAll', { name }),
+      hint: why ?? t('game.commissar.rallyAllHint', { count: due.length }),
       action: a,
       disabled: why,
     });
@@ -116,11 +113,8 @@ export const commissarOwes = (env: QueryEnv, side: SideId, unit: PieceId): boole
 export const commissarDutyLines = (env: QueryEnv, side: SideId): string[] => {
   const d = commissarDuties(env, side);
   return [
-    ...d.selfRally.map((c) => `${short(env, env.state.pieces[c])} (Commissar) must Self-Rally: rolled for as your RPh ends if not taken (ASLRB A25.221)`),
-    ...d.rallyAll.map(
-      (r) =>
-        `${short(env, env.state.pieces[r.leader])} (Commissar) must rally ${r.units.length} broken unit${r.units.length === 1 ? '' : 's'} of his Location ("Rally all"): rolled for as your RPh ends if not taken, no DM (ASLRB A25.222)`,
-    ),
+    ...d.selfRally.map((c) => t('game.commissar.dutySelfRally', { name: short(env, env.state.pieces[c]) })),
+    ...d.rallyAll.map((r) => t('game.commissar.dutyRallyAll', { name: short(env, env.state.pieces[r.leader]), count: r.units.length })),
   ];
 };
 
@@ -131,11 +125,11 @@ export const isCommissarRallyAll = (env: QueryEnv, a: Action): boolean => a.type
 export function commissarCardLines(env: QueryEnv, p: Piece): { label: string }[] {
   if (p.loc.kind !== 'hex') return [];
   if (isCommissarCounter(env, p as Piece | undefined))
-    return [{ label: 'Commissar: checks first; no Leader Loss check for him, his loss checks all here; +1 Morale to the Infantry with him; no other leader’s DRM to morale here; must rally them (ASLRB A25.221, A25.222)' }];
+    return [{ label: t('game.commissar.card') }];
   const c = presidingCommissar(env, p);
   if (!c) return [];
   const morale = env.query('unit.morale', { unit: p.id }, 0);
   // His +1 applies (not to a Commissar, a Morale 10 unit, or beside a card's Commissar already giving it).
   if (!env.explain('unit.morale', { unit: p.id }, 0).trace.some((t) => t.id === 'asl.commissar.morale' && t.before !== t.after)) return [];
-  return [{ label: `Morale ${morale} (+1 Commissar: ${short(env, c)} in this Location)` }];
+  return [{ label: t('game.commissar.cardMorale', { morale, name: short(env, c) }) }];
 }

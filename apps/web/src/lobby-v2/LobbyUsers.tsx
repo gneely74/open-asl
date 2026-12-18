@@ -10,10 +10,11 @@ import { useMutes } from '../chat/mutes';
 import { RECHECK_MS, presentUids, type PresenceTree } from './presenceRules';
 import { useLobbyRuleset } from './ruleset';
 import { NOT_AVAILABLE } from './Availability';
+import { t } from '../i18n';
 
 const PRESENCE_GRACE_MS = 8000;
 /** Why the roster cannot be shown, for the empty state; `reason` is the database error code or what timed out. */
-export const presenceUnavailable = (reason: string) => `Presence is unavailable right now (${reason}); the roster cannot be shown.`;
+export const presenceUnavailable = (reason: string) => t('lobby.lobbyUsers.unavailable', { reason });
 
 /** Who is in the Lobby right now, derived from connection presence; public identity stays authoritative in Firestore. */
 export function useLobbyUsers(): { players: PublicProfileDoc[]; ready: boolean; unavailable: string | null } {
@@ -27,7 +28,7 @@ export function useLobbyUsers(): { players: PublicProfileDoc[]; ready: boolean; 
   const tree = useRef<PresenceTree>({});
   const offset = useRef(0);
   useEffect(() => {
-    const stall = window.setTimeout(() => setUnavailable('no answer from the presence server'), PRESENCE_GRACE_MS);
+    const stall = window.setTimeout(() => setUnavailable(t('lobby.lobbyUsers.noAnswer')), PRESENCE_GRACE_MS);
     const apply = () => setUids(presentUids(tree.current, Date.now() + offset.current));
     const stopOffset = onValue(ref(realtime, '.info/serverTimeOffset'), (snapshot) => { offset.current = Number(snapshot.val() ?? 0); apply(); });
     const stop = onValue(ref(realtime, 'presence'), (snapshot) => {
@@ -36,7 +37,7 @@ export function useLobbyUsers(): { players: PublicProfileDoc[]; ready: boolean; 
       apply();
       setUnavailable(null);
       setReady(true);
-    }, (error) => { window.clearTimeout(stall); console.error('presence read failed', error); setUnavailable(error.message.replace(/^.*?: /, '') || 'read failed'); setReady(true); });
+    }, (error) => { window.clearTimeout(stall); console.error('presence read failed', error); setUnavailable(error.message.replace(/^.*?: /, '') || t('lobby.lobbyUsers.readFailed')); setReady(true); });
     const recheck = window.setInterval(apply, RECHECK_MS);
     return () => { window.clearTimeout(stall); window.clearInterval(recheck); stopOffset(); stop(); };
   }, []);
@@ -67,20 +68,20 @@ export function LobbyUsers() {
   const mutes = useMutes();
 
   return <section className="command-card lobby-users">
-    <header><h2>In the Lobby</h2><span>{players.length} online</span></header>
+    <header><h2>{t('lobby.lobbyUsers.title')}</h2><span>{t('lobby.lobbyUsers.online', { n: players.length })}</span></header>
     <div className="lobby-user-list">
       {players.map((profile) => {
         const own = profile.uid === user.uid;
         const muted = mutes.isMuted(profile.uid);
         const unavailable = !!profile.notAvailable;
         return <article key={profile.uid} className={muted ? 'muted' : ''}>
-          <span className={`presence-dot ${unavailable ? 'not-available' : ''}`} aria-label={unavailable ? 'Online, not available' : 'Online'} title={unavailable ? NOT_AVAILABLE : undefined} />
+          <span className={`presence-dot ${unavailable ? 'not-available' : ''}`} aria-label={unavailable ? t('lobby.lobbyUsers.dotNotAvailable') : t('lobby.lobbyUsers.dotOnline')} title={unavailable ? t(NOT_AVAILABLE) : undefined} />
           <Avatar profile={{ ...profile, displayName: profile.nickname, gravatarHash: '' }} size={42} xp={profile.xp} />
-          <div><Link to={`/profile/${profile.nicknameNormalized}`}>{profile.nickname}</Link><small title={`${rankFor(profile.xp).title} · ${profile.elo} Elo`}>{rankFor(profile.xp).title} · {profile.elo}{muted ? ' · muted' : ''}</small></div>
-          {own ? <span className="lobby-user-you">You</span> : <span className="lobby-user-actions"><button type="button" className="text-button" onClick={() => mutes.toggle(profile.uid)} title={muted ? 'Show their chat messages again' : 'Hide their chat messages'}>{muted ? 'Unmute' : 'Mute'}</button>{unavailable ? <span className="lobby-user-unavailable" title={NOT_AVAILABLE}>Not available</span> : <Link className="btn" to={`/app/${ruleset}/games?challenge=${profile.uid}`}>Challenge</Link>}</span>}
+          <div><Link to={`/profile/${profile.nicknameNormalized}`}>{profile.nickname}</Link><small title={t('lobby.lobbyUsers.rating', { rank: rankFor(profile.xp).title, elo: profile.elo })}>{muted ? t('lobby.lobbyUsers.rankMuted', { rank: rankFor(profile.xp).title, elo: profile.elo }) : <>{rankFor(profile.xp).title} · {profile.elo}</>}</small></div>
+          {own ? <span className="lobby-user-you">{t('lobby.lobbyUsers.you')}</span> : <span className="lobby-user-actions"><button type="button" className="text-button" onClick={() => mutes.toggle(profile.uid)} title={muted ? t('lobby.lobbyUsers.unmuteTip') : t('lobby.lobbyUsers.muteTip')}>{muted ? t('lobby.lobbyUsers.unmute') : t('lobby.lobbyUsers.mute')}</button>{unavailable ? <span className="lobby-user-unavailable" title={t(NOT_AVAILABLE)}>{t('lobby.availability.off')}</span> : <Link className="btn" to={`/app/${ruleset}/games?challenge=${profile.uid}`}>{t('lobby.lobbyUsers.challenge')}</Link>}</span>}
         </article>;
       })}
-      {!players.length && <p className="empty-state">{unavailable ? presenceUnavailable(unavailable) : ready ? 'The Lobby is quiet.' : 'Checking who is here…'}</p>}
+      {!players.length && <p className="empty-state">{unavailable ? presenceUnavailable(unavailable) : ready ? t('lobby.lobbyUsers.quiet') : t('lobby.lobbyUsers.checking')}</p>}
     </div>
   </section>;
 }

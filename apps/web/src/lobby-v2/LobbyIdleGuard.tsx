@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { signOut } from '../auth/AuthProvider';
 import { Modal } from '../ui/Modal';
 import { ACTIVITY_CHANNEL } from './presenceRules';
+import { t } from '../i18n';
 
 const IDLE_LIMIT_MS = 30 * 60_000;
 const WARNING_MS = 28 * 60_000;
@@ -60,12 +61,12 @@ export function LobbyIdleGuard() {
       channel.close();
     }
   };
-  return <Modal kicker="Idle timeout" title="Still in the Lobby?">
+  return <Modal kicker={t('lobby.lobbyIdleGuard.kicker')} title={t('lobby.lobbyIdleGuard.title')}>
     <div className="idle-warning">
-      <p>You have been inactive for 28 minutes. Your Lobby seat will close in two minutes so the online roster stays accurate.</p>
+      <p>{t('lobby.lobbyIdleGuard.text')}</p>
       <div className="buttons">
-        <button className="primary" autoFocus onClick={keep}>Keep me in</button>
-        <button className="ghost" onClick={() => void signOut()}>Sign out now</button>
+        <button className="primary" autoFocus onClick={keep}>{t('lobby.lobbyIdleGuard.keep')}</button>
+        <button className="ghost" onClick={() => void signOut()}>{t('lobby.lobbyIdleGuard.signOut')}</button>
       </div>
     </div>
   </Modal>;

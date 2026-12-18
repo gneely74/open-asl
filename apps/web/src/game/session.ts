@@ -3,6 +3,7 @@ import { RuleError, type Action, type Engine, type GameState, type LoggedEvent }
 import { newSk1Game } from '@asl/content';
 import type { CzChoice, ScenarioDef } from '@asl/rules';
 import type { LastSeenBook } from './lastSeen';
+import { t } from '../i18n';
 
 export interface Session {
   engine: Engine;
@@ -117,21 +118,21 @@ export function useLocalGame(scenario: ScenarioDef, seed: string, opts: LocalGam
     const g = newSk1Game(scenario, seed);
     if (opts.restore) {
       try { return opts.restore(); }
-      catch (error) { return { engine: g.engine, state: g.state, events: g.events, count: 0, error: `Could not restore the saved game: ${(error as Error).message}` }; }
+      catch (error) { return { engine: g.engine, state: g.state, events: g.events, count: 0, error: t('game.session.restoreFailed', { error: (error as Error).message }) }; }
     }
     let state = g.state;
     const events = [...g.events];
     let count = 0;
     try {
       for (const a of initialActions ?? []) {
-        const t = g.engine.submit(state, a);
-        state = t.state;
-        events.push(...t.events);
+        const step = g.engine.submit(state, a);
+        state = step.state;
+        events.push(...step.events);
         count++;
       }
       return { engine: g.engine, state, events, count, error: null as string | null };
     } catch (e) {
-      return { engine: g.engine, state, events, count, error: `The recorded game does not replay under the current rules: ${(e as Error).message}` };
+      return { engine: g.engine, state, events, count, error: t('game.session.replayFailed', { error: (e as Error).message }) };
     }
     // The recording is replayed once, when the game is opened.
   }, [scenario, seed]);
@@ -152,7 +153,7 @@ export function useLocalGame(scenario: ScenarioDef, seed: string, opts: LocalGam
   const check = useCallback(
     (a: Omit<Action, 'side' | 'decisionId'>) => {
       const full = withSide(a, state);
-      return full ? engine.validate(state, full) : 'No decision pending';
+      return full ? engine.validate(state, full) : t('game.session.noDecision');
     },
     [engine, state, withSide],
   );
@@ -160,19 +161,19 @@ export function useLocalGame(scenario: ScenarioDef, seed: string, opts: LocalGam
   const act = useCallback(
     (a: Omit<Action, 'side' | 'decisionId'>) => {
       const full = withSide(a, state);
-      if (!full) return 'No decision pending';
+      if (!full) return t('game.session.noDecision');
       try {
-        const t = engine.submit(state, full);
+        const step = engine.submit(state, full);
         history.current.push({ state, logLen: log.length });
-        setState(t.state);
-        setLog((l) => [...l, ...t.events]);
+        setState(step.state);
+        setLog((l) => [...l, ...step.events]);
         setCount(count + 1);
-        onAct?.(count + 1, full, t.state);
+        onAct?.(count + 1, full, step.state);
         return null;
       } catch (e) {
         if (e instanceof RuleError) return e.message;
         console.error(e);
-        return `Engine error: ${(e as Error).message}`;
+        return t('game.session.engineError', { error: (e as Error).message });
       }
     },
     [engine, state, log.length, withSide, count, onAct],

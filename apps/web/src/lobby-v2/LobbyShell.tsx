@@ -14,14 +14,15 @@ import { AvailabilityToggle } from './Availability';
 import { LobbyChatDock } from './LobbyChatDock';
 import { rulesetName, useFullAslGate } from './ruleset';
 import { SeasonNavLink, SeasonStrip } from '../deployment';
+import { t, type MessageKey } from '../i18n';
 
 const NAV = [
-  ['home', 'Home'],
-  ['scenarios', 'Scenarios'],
-  ['games', 'Games'],
-  ['chat', 'Chat'],
+  ['home', 'lobby.lobbyShell.home'],
+  ['scenarios', 'lobby.lobbyShell.scenarios'],
+  ['games', 'lobby.lobbyShell.games'],
+  ['chat', 'lobby.lobbyShell.chat'],
   // News is held back for now: `NewsPage` and the home news card return when the desk is ready.
-] as const;
+] as const satisfies ReadonlyArray<readonly [string, MessageKey]>;
 
 export function LobbyShell() {
   const { ruleset = 'starter-kit' } = useParams<{ ruleset: string }>();
@@ -42,12 +43,12 @@ export function LobbyShell() {
     <div className="command-shell">
       <LobbyIdleGuard />
       <header className="command-topbar">
-        <Link to={`/app/${ruleset}/home`} className="command-brand" aria-label="Open ASL Lobby">
+        <Link to={`/app/${ruleset}/home`} className="command-brand" aria-label={t('lobby.lobbyShell.brand')}>
           <Emblem />
-          <span><b>OPEN ASL</b><small>Lobby</small></span>
+          <span><b>OPEN ASL</b><small>{t('lobby.lobbyShell.lobby')}</small></span>
         </Link>
-        <nav className="command-nav" aria-label="Lobby">
-          {NAV.map(([path, label]) => <NavLink key={path} to={`/app/${ruleset}/${path}`}>{label}</NavLink>)}
+        <nav className="command-nav" aria-label={t('lobby.lobbyShell.lobby')}>
+          {NAV.map(([path, label]) => <NavLink key={path} to={`/app/${ruleset}/${path}`}>{t(label)}</NavLink>)}
           <SeasonNavLink ruleset={ruleset} />
         </nav>
         <div className="command-account">
@@ -56,13 +57,13 @@ export function LobbyShell() {
             <span><b>{publicRecord?.nickname ?? profile.displayName}</b><small>{rank.title} · {profile.elo}</small></span>
           </Link>
           {publicRecord && <AvailabilityToggle notAvailable={!!publicRecord.notAvailable} />}
-          <button className="icon-button" onClick={() => setSettings(true)} aria-label="Settings"><GearIcon /></button>
-          <button className="text-button" onClick={() => signOut()}>Sign out</button>
+          <button className="icon-button" onClick={() => setSettings(true)} aria-label={t('lobby.lobbyShell.settings')}><GearIcon /></button>
+          <button className="text-button" onClick={() => signOut()}>{t('lobby.lobbyShell.signOut')}</button>
         </div>
       </header>
       <div className="ruleset-ribbon">
-        <span>Ruleset</span><b>{rulesetName(ruleset)}</b>{ruleset === 'full-asl' && <small className="ruleset-dev">In development</small>}
-        <Link to="/app?change=1">Change</Link>
+        <span>{t('lobby.lobbyShell.ruleset')}</span><b>{rulesetName(ruleset)}</b>{ruleset === 'full-asl' && <small className="ruleset-dev">{t('lobby.lobbyShell.inDevelopment')}</small>}
+        <Link to="/app?change=1">{t('lobby.lobbyShell.change')}</Link>
       </div>
       {settings && <SettingsPanel fx={fx} onFx={setFx} weatherFx={weatherFx} onWeatherFx={setWeatherFx} callStrip={callStrip} onCallStrip={setCallStrip} stackCard={stackCard} onStackCard={setStackCard} followAction={followAction} onFollowAction={setFollowAction} onClose={() => setSettings(false)} />}
       <div className="shell-notices"><OutgoingInvites /><SeasonStrip ruleset={ruleset} /></div>

@@ -1,4 +1,5 @@
 import type { HexId, PieceId } from '@asl/engine';
+import { t, tx } from '../i18n';
 
 export interface RofChoiceItem {
   sw: PieceId;
@@ -17,9 +18,35 @@ export interface RofChoiceItem {
   also?: { name: string; residual: number };
 }
 
-/** "2 Residual FP", or for a spray "2 Residual FP in K5 and 1 in K6" (ASLRB A8.24). */
-const residualWords = (c: RofChoiceItem) =>
-  c.also && c.also.residual > 0 ? (c.residual > 0 ? `${c.residual} Residual FP in ${c.targetName} and ${c.also.residual} in ${c.also.name}` : `${c.also.residual} Residual FP in ${c.also.name}`) : `${c.residual} Residual FP`;
+/** Where a spray leaves Residual FP (ASLRB A8.24): in both Locations, in the second only, or (none) as a single attack. */
+const sprayCase = (c: RofChoiceItem) => (c.also && c.also.residual > 0 ? (c.residual > 0 ? 'both' : 'second') : 'none');
+
+/** The decline button: "Leave 2 Residual FP instead", or for a spray "Leave 2 Residual FP in K5 and 1 in K6 instead". */
+const leaveText = (c: RofChoiceItem) => {
+  const also = c.also;
+  switch (sprayCase(c)) {
+    case 'both':
+      return t('panels.rofChoice.leaveBoth', { residual: c.residual, hex: c.targetName, alsoResidual: also!.residual, alsoHex: also!.name });
+    case 'second':
+      return t('panels.rofChoice.leaveIn', { residual: also!.residual, hex: also!.name });
+    default:
+      return t('panels.rofChoice.leave', { residual: c.residual });
+  }
+};
+
+/** The decline button's tooltip: what giving up the ROF leaves, and where. */
+const declineTitle = (c: RofChoiceItem) => {
+  const also = c.also;
+  if (!also) return t('panels.rofChoice.declineTitle', { weapon: c.label, residual: c.residual, hex: c.targetName });
+  switch (sprayCase(c)) {
+    case 'both':
+      return t('panels.rofChoice.declineTitleBoth', { weapon: c.label, residual: c.residual, hex: c.targetName, alsoResidual: also.residual, alsoHex: also.name });
+    case 'second':
+      return t('panels.rofChoice.declineTitleIn', { weapon: c.label, residual: also.residual, hex: also.name });
+    default:
+      return t('panels.rofChoice.declineTitleSpray', { weapon: c.label, residual: c.residual });
+  }
+};
 
 /**
  * A weapon that kept its Rate of Fire in Defensive First Fire may give it up and leave the attack's
@@ -29,29 +56,29 @@ const residualWords = (c: RofChoiceItem) =>
  */
 export function RofChoice({ choices, onDecline, onFire, onKeep }: { choices: RofChoiceItem[]; onDecline(sw: PieceId): void; onFire(c: RofChoiceItem): void; onKeep: (() => void) | null }) {
   return (
-    <div className="rof-choice" role="group" aria-label="Rate of Fire kept">
+    <div className="rof-choice" role="group" aria-label={t('panels.rofChoice.group')}>
       {choices.map((c) => (
         <div key={c.sw} className="rof-choice-row">
           <span className="rof-choice-text">
-            <b>{c.label}</b> kept ROF
+            {tx('panels.rofChoice.kept', { weapon: <b>{c.label}</b> })}
           </span>
           {c.canFire && (
-            <button onClick={() => onFire(c)} title={`Line the ${c.label} up for another shot at ${c.targetName} (it keeps its ROF)`}>
-              Fire again
+            <button onClick={() => onFire(c)} title={t('panels.rofChoice.fireAgainTitle', { weapon: c.label, hex: c.targetName })}>
+              {t('panels.rofChoice.fireAgain')}
             </button>
           )}
           <button
             className="rof-choice-decline"
             onClick={() => onDecline(c.sw)}
-            title={`Give up the Rate of Fire: the ${c.label} is marked as having fired and ${c.also ? residualWords(c) : `${c.residual} Residual FP`} is left${c.also ? '' : ` in ${c.targetName}`} (SK1 3.3.1${c.also ? '; ASLRB A8.24' : ''})`}
+            title={declineTitle(c)}
           >
-            Leave {residualWords(c)} instead
+            {leaveText(c)}
           </button>
         </div>
       ))}
       {onKeep && (
-        <button className="rof-choice-keep" onClick={onKeep} title="Keep the Rate of Fire: the weapon stays unmarked and may fire again this phase (P)">
-          Keep ROF <span aria-hidden="true">—</span>
+        <button className="rof-choice-keep" onClick={onKeep} title={t('panels.rofChoice.keepTitle')}>
+          {t('panels.rofChoice.keep')} <span aria-hidden="true">—</span>
         </button>
       )}
     </div>

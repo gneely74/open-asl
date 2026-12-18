@@ -4,25 +4,29 @@ import { signInWithEmailAndPassword, signInWithPopup } from 'firebase/auth';
 import { signOut, useAuth } from '../auth/AuthProvider';
 import { api, auth, errorOf, googleProvider } from '../firebase';
 import { Emblem } from '../ui/Emblem';
+import { t, tx, type MessageKey } from '../i18n';
 
-const GOOGLE_BLOCKED =
-  'Google sign-in could not load. An extension or privacy setting may be blocking it: try a private window with extensions off, or another browser or network.';
+const GOOGLE_BLOCKED = 'pages.login.googleBlocked';
 
-const MESSAGES: Record<string, string> = {
-  'invalid-credential': 'Wrong email or password.',
-  'user-not-found': 'Wrong email or password.',
-  'wrong-password': 'Wrong email or password.',
-  'invalid-email': 'That is not an email address.',
-  'too-many-requests': 'Too many attempts. Try again in a few minutes.',
-  'popup-closed-by-user': 'The sign-in window was closed.',
-  'popup-blocked': 'The browser blocked the sign-in window.',
+const MESSAGES = {
+  'invalid-credential': 'pages.login.wrongCredentials',
+  'user-not-found': 'pages.login.wrongCredentials',
+  'wrong-password': 'pages.login.wrongCredentials',
+  'invalid-email': 'pages.login.invalidEmail',
+  'too-many-requests': 'pages.login.tooManyRequests',
+  'popup-closed-by-user': 'pages.login.popupClosed',
+  'popup-blocked': 'pages.login.popupBlocked',
   // Firebase reports these when the Google sign-in window cannot load or hand back to this page: an ad or
   // privacy blocker, strict cookie settings, an in-app browser, or a network that filters Google.
   'internal-error': GOOGLE_BLOCKED,
-  'network-request-failed': 'Could not reach the sign-in service. Check your connection, or try another browser or network.',
+  'network-request-failed': 'pages.login.networkFailed',
   'web-storage-unsupported': GOOGLE_BLOCKED,
   'operation-not-supported-in-this-environment': GOOGLE_BLOCKED,
-};
+} as const satisfies Record<string, MessageKey>;
+
+/** The message for a sign-in error code, if it has one of its own. */
+const messageFor = (code: string) =>
+  (MESSAGES as Partial<Record<string, (typeof MESSAGES)[keyof typeof MESSAGES]>>)[code];
 
 /** Sign in. There is no sign-up: the game is invite-only, and claimProfile decides who gets through. */
 export function Login() {
@@ -48,7 +52,8 @@ export function Login() {
       await fn();
     } catch (e) {
       const { code, message } = errorOf(e);
-      setError(MESSAGES[code] ?? message);
+      const known = messageFor(code);
+      setError(known ? t(known) : message);
     } finally {
       setBusy(false);
     }
@@ -71,52 +76,52 @@ export function Login() {
 
         {state.status === 'unverified' ? (
           <>
-            <h1>Verify your email</h1>
+            <h1>{t('pages.login.verifyTitle')}</h1>
             <p>
-              A verification link was sent to <b>{state.user.email}</b>. Follow it, then come back here.
+              {tx('pages.login.verifySent', { email: <b>{state.user.email}</b> })}
             </p>
             <div className="buttons">
-              <button className="primary" disabled={busy} onClick={() => attempt(async () => { await api('requestEmailVerification', undefined); setNote('Sent again. Check your inbox.'); })}>
-                Resend the link
+              <button className="primary" disabled={busy} onClick={() => attempt(async () => { await api('requestEmailVerification', undefined); setNote(t('pages.login.sentAgain')); })}>
+                {t('pages.login.resend')}
               </button>
               <button disabled={busy} onClick={() => attempt(() => state.user.reload().then(() => location.reload()))}>
-                I have verified it
+                {t('pages.login.verified')}
               </button>
               <button className="ghost" onClick={() => signOut()}>
-                Sign out
+                {t('pages.login.signOut')}
               </button>
             </div>
           </>
         ) : (
           <>
-            <h1>Report for duty</h1>
-            <p className="muted">The game is invite-only for now. Sign in with the address your invitation went to.</p>
+            <h1>{t('pages.login.title')}</h1>
+            <p className="muted">{t('pages.login.inviteOnly')}</p>
             <button className="google" disabled={busy || state.status === 'loading'} onClick={() => attempt(() => signInWithPopup(auth, googleProvider))}>
-              <GoogleMark /> Continue with Google
+              <GoogleMark /> {t('pages.login.google')}
             </button>
             <div className="or">
-              <span>or</span>
+              <span>{t('pages.login.or')}</span>
             </div>
             <form onSubmit={withPassword} className="gate-form">
-              <input type="email" required autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email" />
-              <input type="password" required autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Password" />
+              <input type="email" required autoComplete="email" placeholder={t('pages.login.email')} value={email} onChange={(e) => setEmail(e.target.value)} aria-label={t('pages.login.email')} />
+              <input type="password" required autoComplete="current-password" placeholder={t('pages.login.password')} value={password} onChange={(e) => setPassword(e.target.value)} aria-label={t('pages.login.password')} />
               <button className="primary" disabled={busy || state.status === 'loading'}>
-                {busy ? 'Signing in…' : 'Sign in'}
+                {busy ? t('pages.login.signingIn') : t('pages.login.signIn')}
               </button>
             </form>
             <button
               className="link"
               disabled={busy || !email}
-              onClick={() => attempt(async () => { await api('requestPasswordReset', { email: email.trim() }); setNote('If that address has an account, a reset link is on its way. It can take a few minutes: check your Spam or Junk folder too.'); })}
+              onClick={() => attempt(async () => { await api('requestPasswordReset', { email: email.trim() }); setNote(t('pages.login.resetSent')); })}
             >
-              Forgot your password?
+              {t('pages.login.forgot')}
             </button>
           </>
         )}
         {error && <p className="warn">{error}</p>}
         {note && <p className="muted small">{note}</p>}
         <p className="muted small">
-          No invitation yet? <Link to="/#notify">Sign up for the beta</Link>.
+          {tx('pages.login.noInvitation', { link: <Link to="/#notify">{t('pages.login.signUp')}</Link> })}
         </p>
       </div>
     </div>

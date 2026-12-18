@@ -1,22 +1,37 @@
 import { COUNTERS } from '@asl/content';
 import { smokeDispenserLabel, type CounterDef, type SpecialAmmoDef, type VehicleDef } from '@asl/rules';
 import { defLabel } from './describe';
+import { t, type MessageKey } from '../i18n';
 
-const QUALITY: Record<string, string> = { E: 'Elite', '1': 'First Line', '2': 'Second Line', G: 'Green', C: 'Conscript' };
+/** The key `table` gives an id from the counter data, if any. */
+const keyIn = <K extends MessageKey>(table: Readonly<Record<string, K>>, id: string): K | undefined => table[id];
 
-const AMMO_WORDS: Record<string, string> = { HE: 'limited HE', AP: 'limited AP', HEAT: 'HEAT', APCR: 'APCR', APDS: 'APDS', SMOKE: 'Smoke', WP: 'WP' };
-const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const QUALITY = { E: 'game.counterNotes.elite', '1': 'game.counterNotes.firstLine', '2': 'game.counterNotes.secondLine', G: 'game.counterNotes.green', C: 'game.counterNotes.conscript' } as const satisfies Record<string, MessageKey>;
+
+const AMMO_WORDS = { HE: 'game.counterNotes.ammoHe', AP: 'game.counterNotes.ammoAp', HEAT: 'game.counterNotes.ammoHeat', APCR: 'game.counterNotes.ammoApcr', APDS: 'game.counterNotes.ammoApds', SMOKE: 'game.counterNotes.ammoSmoke', WP: 'game.counterNotes.ammoWp' } as const satisfies Record<string, MessageKey>;
+const MONTHS = ['game.counterNotes.jan', 'game.counterNotes.feb', 'game.counterNotes.mar', 'game.counterNotes.apr', 'game.counterNotes.may', 'game.counterNotes.jun', 'game.counterNotes.jul', 'game.counterNotes.aug', 'game.counterNotes.sep', 'game.counterNotes.oct', 'game.counterNotes.nov', 'game.counterNotes.dec'] as const satisfies readonly MessageKey[];
 
 /** "Smoke, depletion 7"; "APCR, depletion 5 from 1942, 4 from 1943, 3 from 1944" (SK4 6.2). */
 function specialAmmoNote(s: SpecialAmmoDef): string {
-  const steps = s.steps.map((t) => `${t.n}${t.from ? ` from ${t.from.month ? `${MONTHS[t.from.month]} ` : ''}${t.from.year}` : ''}`).join(', ');
-  return `${AMMO_WORDS[s.kind] ?? s.kind}, depletion ${steps}${s.theater === 'PTO' ? ' (Pacific only)' : s.theater === 'ETO' ? ' (Europe)' : ''}`;
+  const steps = s.steps
+    .map((step) => {
+      if (!step.from) return `${step.n}`;
+      const month = step.from.month ? MONTHS[step.from.month - 1] : undefined;
+      return month ? t('game.counterNotes.depletionFromMonth', { n: step.n, month: t(month), year: step.from.year }) : t('game.counterNotes.depletionFrom', { n: step.n, year: step.from.year });
+    })
+    .join(', ');
+  const kind = keyIn(AMMO_WORDS, s.kind);
+  const ammo = kind ? t(kind) : s.kind;
+  return t(s.theater === 'PTO' ? 'game.counterNotes.specialAmmoPto' : s.theater === 'ETO' ? 'game.counterNotes.specialAmmoEto' : 'game.counterNotes.specialAmmo', { ammo, steps });
 }
 
 /** A LATW's To Hit Table, as printed on the back of its counter (SK4 4.4): "TH 11/9/8/7/4 at range 0–4". */
 export function latwToHit(th: number[]): string {
-  return `TH ${th.join('/')} at range 0–${th.length - 1}`;
+  return t('game.counterNotes.latwToHit', { th: th.join('/'), max: th.length - 1 });
 }
+
+/** The printed repair number: "repair on a dr of 1", "repair on a dr of ≤ 2". */
+const repairNote = (repair: number) => (repair === 1 ? t('game.counterNotes.repairOne') : t('game.counterNotes.repair', { repair }));
 
 /** What a counter's printed values and markings mean, in the words of the rules. */
 export function counterNotes(d: CounterDef): string[] {
@@ -24,100 +39,110 @@ export function counterNotes(d: CounterDef): string[] {
   if (d.kind === 'sw' && d.type === 'MTR' && d.ordnance) {
     // Light Mortar (SK4 4.5): fires on the To Hit Table, Area Target Type only.
     const o = d.ordnance;
-    const n = [`${o.caliber}mm${o.barrel ? ` (${o.barrel})` : ''} Light Mortar`, `range ${o.minRange}–${o.maxRange}`, `${d.pp} PP`];
-    if (d.rof) n.push(`ROF ${d.rof}`);
+    const n = [o.barrel ? t('game.counterNotes.lightMortarBarrel', { caliber: o.caliber, barrel: o.barrel }) : t('game.counterNotes.lightMortar', { caliber: o.caliber }), t('game.counterNotes.rangeSpan', { min: o.minRange!, max: o.maxRange! }), t('game.counterNotes.pp', { pp: d.pp })];
+    if (d.rof) n.push(t('game.counterNotes.rof', { rof: d.rof }));
     for (const s of o.specialAmmo ?? []) n.push(specialAmmoNote(s));
     // The Type 89 knee mortar's counter note (SK4 Japanese Ordnance Notes).
-    if (d.nationality === 'ja' && o.caliber === 50) n.push('HE at 1–2 hexes: ROF 1, no Air Burst', 'WP only at 1–5 hexes: ROF 1, Dispersed, no Air Burst', 'Smoke only at 3–10 hexes');
-    n.push(`breakdown B${d.b ?? 12}`);
-    if (d.repair !== undefined) n.push(`repair on a dr of ${d.repair === 1 ? '1' : `≤ ${d.repair}`}`);
-    if (d.removeOnRepair6) n.push('removed on a repair dr of 6');
+    if (d.nationality === 'ja' && o.caliber === 50) n.push(t('game.counterNotes.kneeMortarHe'), t('game.counterNotes.kneeMortarWp'), t('game.counterNotes.kneeMortarSmoke'));
+    n.push(t('game.counterNotes.breakdown', { b: d.b ?? 12 }));
+    if (d.repair !== undefined) n.push(repairNote(d.repair));
+    if (d.removeOnRepair6) n.push(t('game.counterNotes.removedOnRepair6'));
     return n;
   }
   if (d.kind === 'sw' && d.latw) {
     // A LATW (SK4 4.4): HEAT on its own To Hit Table, only at Infantry in a building or a Gun.
-    const n = [`${d.type} To Hit Table ${d.latw.th.map((th, r) => `${r}:${th}`).join(' ')}`, `a hit on Infantry in a building on the ${d.fp} FP column`, `range ${d.range}`, `${d.pp} PP`];
-    if (d.x) n.push(`X${d.x}: removed on an original TH DR ≥ ${d.x}`);
+    const n = [t('game.counterNotes.latwTable', { type: d.type, table: d.latw.th.map((th, r) => `${r}:${th}`).join(' ') }), t('game.counterNotes.latwInfantry', { fp: d.fp }), t('game.counterNotes.range', { range: d.range }), t('game.counterNotes.pp', { pp: d.pp })];
+    if (d.x) n.push(t('game.counterNotes.latwX', { x: d.x }));
     // A PIAT breaks down instead (B10 on the counter) and is repaired like any SW.
-    if (d.b) n.push(`breakdown B${d.b}`);
-    if (d.repair !== undefined) n.push(`repair on a dr of ${d.repair === 1 ? '1' : `≤ ${d.repair}`}`);
-    if (d.removeOnRepair6) n.push('removed on a repair dr of 6');
-    if (d.latw.tk) n.push(`HEAT To Kill ${d.latw.tk}`);
+    if (d.b) n.push(t('game.counterNotes.breakdown', { b: d.b }));
+    if (d.repair !== undefined) n.push(repairNote(d.repair));
+    if (d.removeOnRepair6) n.push(t('game.counterNotes.removedOnRepair6'));
+    if (d.latw.tk) n.push(t('game.counterNotes.heatToKill', { tk: d.latw.tk }));
     // A BAZ, PSK or PF brings Backblast (SK4 4.4.3): a PIAT fires from inside a building with no penalty.
-    n.push(d.type === 'PIAT' ? 'No Backblast: fires from inside a building with no penalty' : 'Backblast from inside a building: +2 To Hit or a 1 FP attack on the hex');
+    n.push(d.type === 'PIAT' ? t('game.counterNotes.noBackblast') : t('game.counterNotes.backblast'));
     return n;
   }
   if (d.kind === 'sw') {
-    const n = [`${d.fp} FP`, `range ${d.range}`, `${d.pp} PP`];
-    if (d.rof) n.push(`ROF ${d.rof}`);
-    if (d.b) n.push(`breakdown B${d.b}`);
-    else if (d.x) n.push(`X${d.x}: removed when it malfunctions`);
-    else n.push('breakdown B12');
-    if (d.repair !== undefined) n.push(`repair on a dr of ${d.repair === 1 ? '1' : `≤ ${d.repair}`}`);
-    if (d.removeOnRepair6) n.push('removed on a repair dr of 6');
+    const n = [t('game.counterNotes.fp', { fp: d.fp }), t('game.counterNotes.range', { range: d.range }), t('game.counterNotes.pp', { pp: d.pp })];
+    if (d.rof) n.push(t('game.counterNotes.rof', { rof: d.rof }));
+    if (d.b) n.push(t('game.counterNotes.breakdown', { b: d.b }));
+    else if (d.x) n.push(t('game.counterNotes.swX', { x: d.x }));
+    else n.push(t('game.counterNotes.breakdown', { b: 12 }));
+    if (d.repair !== undefined) n.push(repairNote(d.repair));
+    if (d.removeOnRepair6) n.push(t('game.counterNotes.removedOnRepair6'));
     return n;
   }
   if (d.kind === 'gun') {
-    const n = [`${d.caliber}mm${d.barrel ? ` (${d.barrel})` : ''} ${d.type} Gun`];
-    if (d.ife) n.push(`IFE ${d.ife} FP (fires on the IFT like a MG)`);
-    if (d.rof) n.push(`ROF ${d.rof}`);
+    const n = [d.barrel ? t('game.counterNotes.gunBarrel', { caliber: d.caliber, barrel: d.barrel, type: d.type }) : t('game.counterNotes.gun', { caliber: d.caliber, type: d.type })];
+    if (d.ife) n.push(t('game.counterNotes.gunIfe', { ife: d.ife }));
+    if (d.rof) n.push(t('game.counterNotes.rof', { rof: d.rof }));
     // Ammunition (SK4 6.0, 6.2): scoring, then Special Ammo with its Depletion Number and dates.
-    if (!d.ammo.he && !d.specialAmmo?.some((s) => s.kind === 'HE')) n.push('no HE (AP only)');
-    if (!d.ammo.ap && d.type !== 'MTR' && !d.specialAmmo?.some((s) => s.kind === 'AP')) n.push('no AP');
+    if (!d.ammo.he && !d.specialAmmo?.some((s) => s.kind === 'HE')) n.push(t('game.counterNotes.noHe'));
+    if (!d.ammo.ap && d.type !== 'MTR' && !d.specialAmmo?.some((s) => s.kind === 'AP')) n.push(t('game.counterNotes.noAp'));
     for (const s of d.specialAmmo ?? []) n.push(specialAmmoNote(s));
-    if (d.noIntensive) n.push('no Intensive Fire');
-    if (d.minRange !== undefined) n.push(`range ${d.minRange}–${d.maxRange}`);
-    n.push(`M${d.m} manhandling`, d.mount === '360' ? '360° mount' : 'non-turreted', d.qsu ? 'Quick Set Up' : 'cannot move (limbered)');
-    if (d.targetSize !== 'normal') n.push(`${d.targetSize} target`);
-    if (d.gunshield) n.push('gunshield');
-    n.push(`breakdown B${d.b ?? 12}`);
-    if (d.repair !== undefined) n.push(`repair on a dr of ${d.repair === 1 ? '1' : `≤ ${d.repair}`}`);
-    if (d.removeOnRepair6) n.push('removed on a repair dr of 6');
+    if (d.noIntensive) n.push(t('game.counterNotes.noIntensive'));
+    if (d.minRange !== undefined) n.push(t('game.counterNotes.rangeSpan', { min: d.minRange, max: d.maxRange! }));
+    n.push(t('game.counterNotes.manhandling', { m: d.m }), d.mount === '360' ? t('game.counterNotes.mount360') : t('game.counterNotes.nonTurreted'), d.qsu ? t('game.counterNotes.qsu') : t('game.counterNotes.limbered'));
+    if (d.targetSize !== 'normal') n.push(t(GUN_SIZE[d.targetSize]));
+    if (d.gunshield) n.push(t('game.counterNotes.gunshield'));
+    n.push(t('game.counterNotes.breakdown', { b: d.b ?? 12 }));
+    if (d.repair !== undefined) n.push(repairNote(d.repair));
+    if (d.removeOnRepair6) n.push(t('game.counterNotes.removedOnRepair6'));
     return n;
   }
   if (d.kind === 'vehicle') return vehicleNotes(d);
-  if (d.kind === 'unknown') return ['a concealed enemy stack: its counters cannot be inspected (SK4 8.3.2)'];
+  if (d.kind === 'unknown') return [t('game.counterNotes.unknown')];
   if (d.kind === 'leader') {
-    const n = [`morale ${d.morale}`, `${d.leadership > 0 ? '+' : ''}${d.leadership} leadership DRM`, 'self-rallies'];
+    const n = [t('game.counterNotes.morale', { morale: d.morale }), t('game.counterNotes.leadership', { drm: `${d.leadership > 0 ? '+' : ''}${d.leadership}` }), t('game.counterNotes.selfRallies')];
     // The broken side's Morale is always given, equal or not: a broken unit rallies and takes MC on it (SK1 3.1).
-    n.push(`broken morale ${d.brokenMorale}`);
-    if (d.elrReplacement) n.push(`ELR replacement ${label(d.elrReplacement)}`);
+    n.push(t('game.counterNotes.brokenMorale', { morale: d.brokenMorale }));
+    if (d.elrReplacement) n.push(t('game.counterNotes.elrReplacement', { unit: label(d.elrReplacement) }));
     return n;
   }
-  const n = [QUALITY[d.quality] ?? d.quality, `${d.fp} FP`, `range ${d.range}`, `morale ${d.morale} (${d.brokenMorale} broken)`];
-  if (d.assaultFire) n.push('Assault Fire (underlined FP)');
-  if (d.smoke) n.push(`Smoke exponent ${d.smoke}`);
-  if (d.selfRally) n.push('self-rallies (boxed morale)');
-  if (d.elrExempt) n.push('not subject to ELR replacement (underlined morale)');
-  else if (d.elrReplacement) n.push(`ELR replacement ${label(d.elrReplacement)}`);
-  if (d.reducesTo) n.push(`reduces to ${label(d.reducesTo)}`);
+  const quality = keyIn(QUALITY, d.quality);
+  const n = [quality ? t(quality) : d.quality, t('game.counterNotes.fp', { fp: d.fp }), t('game.counterNotes.range', { range: d.range }), t('game.counterNotes.moraleBroken', { morale: d.morale, broken: d.brokenMorale })];
+  if (d.assaultFire) n.push(t('game.counterNotes.assaultFire'));
+  if (d.smoke) n.push(t('game.counterNotes.smokeExponent', { smoke: d.smoke }));
+  if (d.selfRally) n.push(t('game.counterNotes.selfRalliesBoxed'));
+  if (d.elrExempt) n.push(t('game.counterNotes.elrExempt'));
+  else if (d.elrReplacement) n.push(t('game.counterNotes.elrReplacement', { unit: label(d.elrReplacement) }));
+  if (d.reducesTo) n.push(t('game.counterNotes.reducesTo', { unit: label(d.reducesTo) }));
   return n;
 }
 
-const TURRET_NAME: Record<VehicleDef['turret'], string> = { T: 'Fast Turret', ST: 'Slow Turret', RST: 'Restricted Slow Turret', '1MT': 'One Man Turret', NT: 'non-turreted (bow-mounted MA)' };
-const SIZE_NAME: Record<VehicleDef['targetSize'], string> = { veryLarge: 'very large target (-2 To Hit)', large: 'large target (-1 To Hit)', normal: '', small: 'small target (+1 To Hit)', verySmall: 'very small target (+2 To Hit)' };
+const GUN_SIZE = { small: 'game.counterNotes.gunSmall', large: 'game.counterNotes.gunLarge' } as const satisfies Record<string, MessageKey>;
+const TURRET_NAME = { T: 'game.counterNotes.turretFast', ST: 'game.counterNotes.turretSlow', RST: 'game.counterNotes.turretRestricted', '1MT': 'game.counterNotes.turretOneMan', NT: 'game.counterNotes.turretNone' } as const satisfies Record<VehicleDef['turret'], MessageKey>;
+const SIZE_NAME = { veryLarge: 'game.counterNotes.sizeVeryLarge', large: 'game.counterNotes.sizeLarge', small: 'game.counterNotes.sizeSmall', verySmall: 'game.counterNotes.sizeVerySmall' } as const satisfies Record<Exclude<VehicleDef['targetSize'], 'normal'>, MessageKey>;
+const GROUND_PRESSURE = { low: 'game.counterNotes.groundPressureLow', high: 'game.counterNotes.groundPressureHigh' } as const satisfies Record<Exclude<VehicleDef['groundPressure'], 'normal'>, MessageKey>;
 
 /** A vehicle's printed values in the words of SK4 7.0–7.8. */
 function vehicleNotes(d: VehicleDef): string[] {
-  const n = [d.tracked ? 'Fully Tracked AFV' : 'Armored Car', `${d.mp} MP${d.redMp ? ' (red: Mechanical Reliability DR on each start' + (d.stallOn11 ? ', stalls on 11' : '') + ')' : ''}`];
-  if (d.groundPressure !== 'normal') n.push(`${d.groundPressure} ground pressure`);
-  const t = d.af.turret;
+  const n = [d.tracked ? t('game.counterNotes.tracked') : t('game.counterNotes.armoredCar'), d.redMp ? t(d.stallOn11 ? 'game.counterNotes.mpRedStall' : 'game.counterNotes.mpRed', { mp: d.mp }) : t('game.counterNotes.mp', { mp: d.mp })];
+  if (d.groundPressure !== 'normal') n.push(t(GROUND_PRESSURE[d.groundPressure]));
+  const tu = d.af.turret;
   const h = d.af.hull;
-  n.push(`armor front ${h.front} / side ${h.side} / rear ${h.rear}${d.turret !== 'NT' && (t.front !== h.front || t.side !== h.side || t.rear !== h.rear) ? ` (turret ${t.front} / ${t.side} / ${t.rear})` : ''}`);
+  const hull = { front: h.front, side: h.side, rear: h.rear };
+  n.push(d.turret !== 'NT' && (tu.front !== h.front || tu.side !== h.side || tu.rear !== h.rear) ? t('game.counterNotes.armorTurret', { ...hull, turretFront: tu.front, turretSide: tu.side, turretRear: tu.rear }) : t('game.counterNotes.armor', hull));
   if (d.ma) {
-    n.push(`${d.ma.caliber}${d.ma.barrel ?? ''} Main Armament${d.ma.rof ? `, ROF ${d.ma.rof}` : ''}`, TURRET_NAME[d.turret]);
-    if (d.ma.ife) n.push(`IFE ${d.ma.ife} FP`);
-    if (!d.ma.ammo.he) n.push('no HE (AP only)');
-    if (!d.ma.ammo.ap) n.push('no AP');
+    const gun = `${d.ma.caliber}${d.ma.barrel ?? ''}`;
+    n.push(d.ma.rof ? t('game.counterNotes.mainArmamentRof', { gun, rof: d.ma.rof }) : t('game.counterNotes.mainArmament', { gun }), t(TURRET_NAME[d.turret]));
+    if (d.ma.ife) n.push(t('game.counterNotes.ife', { ife: d.ma.ife }));
+    if (!d.ma.ammo.he) n.push(t('game.counterNotes.noHe'));
+    if (!d.ma.ammo.ap) n.push(t('game.counterNotes.noAp'));
     for (const s of d.ma.specialAmmo ?? []) n.push(specialAmmoNote(s));
-    n.push(`breakdown B${d.ma.b ?? 12}${d.ma.lowAmmo ? ' (circled: Low Ammo)' : ''}`);
-    if (d.ma.noIntensive) n.push('no Intensive Fire');
+    n.push(d.ma.lowAmmo ? t('game.counterNotes.breakdownLowAmmo', { b: d.ma.b ?? 12 }) : t('game.counterNotes.breakdown', { b: d.ma.b ?? 12 }));
+    if (d.ma.noIntensive) n.push(t('game.counterNotes.noIntensive'));
   }
-  const mgs = [d.mg.bmg !== undefined ? `BMG ${d.mg.bmg}${d.mg.bmgFixed ? ' (fixed mount)' : ''}` : null, d.mg.cmg !== undefined ? `CMG ${d.mg.cmg}` : null, d.mg.aamg !== undefined ? `AAMG ${d.mg.aamg}` : null, d.mg.rmg !== undefined ? `RMG ${d.mg.rmg}${d.mg.rmgClock !== undefined ? ` (${d.mg.rmgClock}:00 from MA)` : ''}` : null].filter(Boolean);
-  if (mgs.length) n.push(`machine guns ${mgs.join(', ')}`);
-  for (const s of d.smoke ?? []) n.push(`${smokeDispenserLabel(s)} smoke dispenser`);
-  if (d.targetSize !== 'normal') n.push(SIZE_NAME[d.targetSize]);
-  if (d.openTopped) n.push('Open-Topped');
-  n.push(`crew morale ${d.crewMorale}`, `CE +${d.ceDrm} DRM`);
+  const mgs = [
+    d.mg.bmg !== undefined ? t(d.mg.bmgFixed ? 'game.counterNotes.bmgFixed' : 'game.counterNotes.bmg', { fp: d.mg.bmg }) : null,
+    d.mg.cmg !== undefined ? t('game.counterNotes.cmg', { fp: d.mg.cmg }) : null,
+    d.mg.aamg !== undefined ? t('game.counterNotes.aamg', { fp: d.mg.aamg }) : null,
+    d.mg.rmg !== undefined ? (d.mg.rmgClock !== undefined ? t('game.counterNotes.rmgClock', { fp: d.mg.rmg, clock: d.mg.rmgClock }) : t('game.counterNotes.rmg', { fp: d.mg.rmg })) : null,
+  ].filter(Boolean);
+  if (mgs.length) n.push(t('game.counterNotes.machineGuns', { mgs: mgs.join(', ') }));
+  for (const s of d.smoke ?? []) n.push(t('game.counterNotes.smokeDispenser', { dispenser: smokeDispenserLabel(s) }));
+  if (d.targetSize !== 'normal') n.push(t(SIZE_NAME[d.targetSize]));
+  if (d.openTopped) n.push(t('game.counterNotes.openTopped'));
+  n.push(t('game.counterNotes.crewMorale', { morale: d.crewMorale }), t('game.counterNotes.ce', { drm: d.ceDrm }));
   return n;
 }

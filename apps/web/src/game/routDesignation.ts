@@ -1,5 +1,6 @@
 import type { HexId, PieceId, QueryEnv } from '@asl/engine';
 import { hexNamer, hexOfLoc, levelOfLoc, refusedDestinations, routDesignations, routPreview } from '@asl/rules';
+import { t } from '../i18n';
 
 /*
  * Full ASL: a routing unit designates its destination at the start of its rout, and again after a re-figure (ASLRB
@@ -30,8 +31,8 @@ export function destinationMarks(env: QueryEnv, unit: PieceId): Map<HexId, Desti
     marks.set(hex, m);
   }
   for (const m of marks.values()) {
-    const parts = [...(m.ground ? [`${m.ground.mf} MF`] : []), ...m.levels.map((l) => `level ${l.level} · ${l.mf} MF`)];
-    m.text = `rout end · ${parts.join(' / ')}`;
+    const parts = [...(m.ground ? [t('game.routDesignation.groundMf', { mf: m.ground.mf })] : []), ...m.levels.map((l) => t('game.routDesignation.levelMf', { level: l.level, mf: l.mf }))];
+    m.text = t('game.routDesignation.badge', { parts: parts.join(' / ') });
   }
   return marks;
 }
@@ -55,12 +56,12 @@ export function destinationEntries(env: QueryEnv, unit: PieceId, limit = 4): Des
   const name = hexNamer(env);
   const legal = routDesignations(env, unit).map((d) => ({
     to: d.to,
-    label: `Rout toward ${name(d.to)} · ${d.mf} MF (A10.51)`,
+    label: t('game.routDesignation.toward', { to: name(d.to), mf: d.mf }),
     disabled: false,
-    hint: `Designate ${name(d.to)} as its destination: it must attempt to reach it this Rout Phase (ASLRB A10.51)`,
+    hint: t('game.routDesignation.towardHint', { to: name(d.to) }),
   }));
   if (!legal.length) return [];
-  const refused = refusedDestinations(env, unit, limit).map((r) => ({ to: r.to, label: `Rout toward ${name(r.to)} (A10.51)`, disabled: true, hint: r.why }));
+  const refused = refusedDestinations(env, unit, limit).map((r) => ({ to: r.to, label: t('game.routDesignation.towardRefused', { to: name(r.to) }), disabled: true, hint: r.why }));
   return [...legal, ...refused];
 }
 
@@ -77,6 +78,9 @@ export function destinationPreview(env: QueryEnv, unit: PieceId, to: string): { 
   }
   const interdiction = [...new Set(p.interdiction.map((l) => hexOfLoc(l)))];
   const via = p.path.slice(1, -1).map(name);
-  const text = `Rout toward ${name(to)}: ${p.mf} MF${via.length ? ` via ${via.join(', ')}` : ''}${interdiction.length ? `; Interdiction could fall in ${interdiction.map(name).join(', ')}` : '; no Interdiction on the way'}. Click to designate it (ASLRB A10.51).`;
+  const params = { to: name(to), mf: p.mf, via: via.join(', '), hexes: interdiction.map(name).join(', ') };
+  const text = via.length
+    ? interdiction.length ? t('game.routDesignation.previewViaInterdiction', params) : t('game.routDesignation.previewVia', params)
+    : interdiction.length ? t('game.routDesignation.previewInterdiction', params) : t('game.routDesignation.preview', params);
   return { arrows, interdiction, text };
 }

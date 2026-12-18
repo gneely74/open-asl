@@ -10,6 +10,7 @@ import { PHASE_NAME, phaseSide, sideNameOf } from '../game/describe';
 import { nextTurnStep, prevTurnStep, turnMarks, type TurnMark } from './replayTimeline';
 import { useReplay } from './useReplay';
 import { SsSettings } from '../superSpectator/SsSettings';
+import { t } from '../i18n';
 
 /** Autoplay: the pause after each step has finished playing, by speed. */
 export const SPEEDS = [
@@ -135,8 +136,8 @@ export function ReplayBoard({ matchId, match, scenario, actions }: { matchId: st
       engine: frame.engine ?? replay.engine,
       state: frame.state,
       log: replay.log.slice(0, frame.logLen),
-      act: () => 'Replay is read-only',
-      check: () => 'Replay is read-only',
+      act: () => t('match.replayBoard.readOnly'),
+      check: () => t('match.replayBoard.readOnly'),
       undo: () => {},
       canUndo: false,
       actionCount: step,
@@ -149,13 +150,13 @@ export function ReplayBoard({ matchId, match, scenario, actions }: { matchId: st
 
   const state = frame.state;
   const env = useMemo(() => (frame.engine ?? replay.engine).env(state), [replay.engine, frame.engine, state]);
-  const where = state.phase === 'setup' ? 'Setup' : `Turn ${state.turn} · ${sideNameOf(env, phaseSide(state.phase, state.attacker, state.sides))} ${PHASE_NAME[state.phase] ?? state.phase}`;
-  const outcome = match.result ? (match.result.winner ? `${sideNameOf(env, match.result.winner)} victory · ${match.result.reason}` : `Draw · ${match.result.reason}`) : 'Live recording';
+  const where = state.phase === 'setup' ? t('match.replayBoard.setup') : t('match.replayBoard.where', { turn: state.turn, side: sideNameOf(env, phaseSide(state.phase, state.attacker, state.sides)), phase: PHASE_NAME[state.phase] ?? state.phase });
+  const outcome = match.result ? `${match.result.winner ? t('match.waitingRoom.victory', { side: sideNameOf(env, match.result.winner) }) : t('match.waitingRoom.draw')} · ${match.result.reason}` : t('match.replayBoard.live');
 
   return (
     <>
       <GameScreen scenario={scenario} players={seatNames(match)} session={session} matchId={undefined} viewKey={`watch.${matchId}`} onQuit={() => navigate(-1)} onResolvingChange={setBusy} settingsExtra={<SsSettings matchId={matchId} match={match} on={false} />} />
-      <div className="replay-controls" role="toolbar" aria-label="Replay">
+      <div className="replay-controls" role="toolbar" aria-label={t('match.replayBoard.toolbar')}>
         <div className="replay-head">
           <div className="replay-title">
             <b>{match.scenarioTitle}</b>
@@ -163,22 +164,22 @@ export function ReplayBoard({ matchId, match, scenario, actions }: { matchId: st
           </div>
           <div className="replay-where" aria-live="polite">
             <b>{where}</b>
-            <span>Step {step} of {last}</span>
-            {replay.error && <span className="replay-warn" title={replay.error}>· the rest of the recording needs older rules</span>}
+            <span>{t('match.replayBoard.step', { step, last })}</span>
+            {replay.error && <span className="replay-warn" title={replay.error}>· {t('match.replayBoard.olderRules')}</span>}
           </div>
         </div>
         <div className="replay-row">
           <div className="replay-buttons">
-            <button onClick={() => jump(0)} disabled={step === 0} title="Start (Home)" aria-label="Start"><Icon d="M6 5v14M19 5 9 12l10 7z" /></button>
-            <button onClick={prevTurn} disabled={step === 0} title="Previous Player Turn (Shift+←)" aria-label="Previous Player Turn">«</button>
-            <button onClick={back} disabled={step === 0} title="Step back (←)" aria-label="Step back">‹</button>
-            <button className="replay-play" onClick={togglePlay} disabled={last === 0} title={playing ? 'Pause (Space)' : 'Play (Space)'} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Icon d="M8 5v14M16 5v14" /> : <Icon d="M7 5l12 7-12 7z" />}</button>
-            <button onClick={forward} disabled={step >= last} title="Step forward (→)" aria-label="Step forward">›</button>
-            <button onClick={nextTurn} disabled={step >= last} title="Next Player Turn (Shift+→)" aria-label="Next Player Turn">»</button>
-            <button onClick={() => jump(last)} disabled={step >= last} title="End (End)" aria-label="End"><Icon d="M18 5v14M5 5l10 7-10 7z" /></button>
+            <button onClick={() => jump(0)} disabled={step === 0} title={t('match.replayBoard.startTip')} aria-label={t('match.replayBoard.start')}><Icon d="M6 5v14M19 5 9 12l10 7z" /></button>
+            <button onClick={prevTurn} disabled={step === 0} title={t('match.replayBoard.prevTurnTip')} aria-label={t('match.replayBoard.prevTurn')}>«</button>
+            <button onClick={back} disabled={step === 0} title={t('match.replayBoard.backTip')} aria-label={t('match.replayBoard.back')}>‹</button>
+            <button className="replay-play" onClick={togglePlay} disabled={last === 0} title={playing ? t('match.replayBoard.pauseTip') : t('match.replayBoard.playTip')} aria-label={playing ? t('match.replayBoard.pause') : t('match.replayBoard.play')}>{playing ? <Icon d="M8 5v14M16 5v14" /> : <Icon d="M7 5l12 7-12 7z" />}</button>
+            <button onClick={forward} disabled={step >= last} title={t('match.replayBoard.forwardTip')} aria-label={t('match.replayBoard.forward')}>›</button>
+            <button onClick={nextTurn} disabled={step >= last} title={t('match.replayBoard.nextTurnTip')} aria-label={t('match.replayBoard.nextTurn')}>»</button>
+            <button onClick={() => jump(last)} disabled={step >= last} title={t('match.replayBoard.endTip')} aria-label={t('match.replayBoard.end')}><Icon d="M18 5v14M5 5l10 7-10 7z" /></button>
           </div>
           <Timeline step={step} last={last} marks={marks} onJump={jump} sideName={(s) => sideNameOf(env, s)} />
-          <div className="replay-speed" role="group" aria-label="Autoplay speed">
+          <div className="replay-speed" role="group" aria-label={t('match.replayBoard.speed')}>
             {SPEEDS.map((s, i) => (
               <button key={s.label} className={i === speed ? 'on' : ''} onClick={() => setSpeed(i)} aria-pressed={i === speed}>{s.label}</button>
             ))}
@@ -204,10 +205,10 @@ export function Timeline({ step, last, marks, onJump, sideName }: { step: number
           <span key={m.step} className={`replay-tick${m.gameTurn ? ' turn' : ''}`} style={{ left: at(m.step) }} />
         ))}
       </div>
-      <input aria-label="Replay position" type="range" min={0} max={last} value={step} onChange={(e) => onJump(Number(e.target.value))} />
+      <input aria-label={t('match.replayBoard.position')} type="range" min={0} max={last} value={step} onChange={(e) => onJump(Number(e.target.value))} />
       <div className="replay-turns">
         {marks.filter((m) => m.gameTurn).map((m) => (
-          <button key={m.step} style={{ left: at(m.step) }} onClick={() => onJump(m.step)} title={`Turn ${m.turn} · ${sideName(m.side)}`}>{m.turn}</button>
+          <button key={m.step} style={{ left: at(m.step) }} onClick={() => onJump(m.step)} title={t('match.replayBoard.turnTip', { turn: m.turn, side: sideName(m.side) })}>{m.turn}</button>
         ))}
       </div>
     </div>

@@ -1,6 +1,7 @@
 import type { QueryEnv } from '@asl/engine';
 import { withoutSecrets, type FireAttackCtx } from '@asl/rules';
 import { pieceLabel } from './describe';
+import { t } from '../i18n';
 
 /**
  * Each target's own DRM, as lines for the shot preview: "4-4-7: -1 vs FT possessor (DRM +1 vs it)". A unit's own
@@ -16,7 +17,7 @@ export function targetOwnDrms(env: QueryEnv, attack: FireAttackCtx, shared: numb
     const labels = own.trace.filter((t) => !t.suppressedBy && t.label && t.after !== t.before).map((t) => t.label!);
     if (!own.value || !labels.length) return [];
     const total = shared + own.value;
-    return [`${pieceLabel(env, p)}: ${labels.join(', ')} (DRM ${total >= 0 ? '+' : ''}${total} vs it)`];
+    return [t('game.targetDrm.ownDrm', { unit: pieceLabel(env, p), modifiers: labels.join(', '), drm: `${total >= 0 ? '+' : ''}${total}` })];
   });
 }
 
@@ -40,4 +41,4 @@ export function targetDrmRange(env: QueryEnv, attack: FireAttackCtx, shared: num
 export const signedDrm = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
 
 /** The headline's DRM: one value when every target takes the same, else "-1 to +0" (see `targetDrmRange`). */
-export const drmHeadline = (r: { lo: number; hi: number }) => (r.lo === r.hi ? signedDrm(r.lo) : `${signedDrm(r.lo)} to ${signedDrm(r.hi)}`);
+export const drmHeadline = (r: { lo: number; hi: number }) => (r.lo === r.hi ? signedDrm(r.lo) : t('game.targetDrm.range', { lo: signedDrm(r.lo), hi: signedDrm(r.hi) }));

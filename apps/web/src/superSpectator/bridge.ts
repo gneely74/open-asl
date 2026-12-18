@@ -41,9 +41,12 @@ export interface SsControlsState {
   picked: { hex: string; pieces: { id: string; label: string; held: boolean }[] } | null;
   /** Counters picked up to be put down on the next hex clicked. */
   carrying: string[];
-  /** Autoplay: whether the room is playing, who drives it, and the speed (an index into the replay bar's SPEEDS). */
+  /**
+   * Autoplay: whether the room is playing, who drives it (this commentator, another by name, or one who has left), and
+   * the speed (an index into the replay bar's SPEEDS).
+   */
   playing: boolean;
-  driver: string | null;
+  driver: 'you' | 'gone' | { name: string } | null;
   speed: number;
   /** The danger map shown (one side's at a time) and how far its working out has got (1: done). */
   heat: SsHeat | null;

@@ -13,6 +13,13 @@ import { SideBadge } from './SideBadge';
 import { Avatar } from '../profile/Avatar';
 import { usePublicProfiles } from '../profile/usePublicProfiles';
 import { useLobbyRuleset } from './ruleset';
+import { t, tx, type MessageKey } from '../i18n';
+
+/** A game's type and visibility as words inside a line ("ranked · public"); an unknown value shows as stored. */
+const COMPETITION_TAG = { ranked: 'lobby.gameListings.ranked', friendly: 'lobby.gameListings.friendly' } as const satisfies Record<Competition, MessageKey>;
+const VISIBILITY_TAG = { public: 'lobby.gameListings.public', private: 'lobby.gameListings.private' } as const satisfies Record<MatchVisibility, MessageKey>;
+const competitionTag = (c: string) => (Object.hasOwn(COMPETITION_TAG, c) ? t(COMPETITION_TAG[c as Competition]) : c);
+const visibilityTag = (v: string) => (Object.hasOwn(VISIBILITY_TAG, v) ? t(VISIBILITY_TAG[v as MatchVisibility]) : v);
 
 const localValue = (date: Date) => {
   const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
@@ -107,26 +114,26 @@ export function ListingBoard() {
   const run = async (fn: () => Promise<unknown>) => { setError(null); try { await fn(); board.reload(); } catch (e) { setError(errorOf(e).message); } };
   return <div className="listing-layout">
     <section className="command-card listing-board">
-      <header><h2>Open game posts</h2><span className="card-tools">{board.loading ? 'Loading…' : `Page ${board.page + 1}${board.canNext ? ' · more available' : ''}`}</span></header>
+      <header><h2>{t('lobby.gameListings.boardTitle')}</h2><span className="card-tools">{board.loading ? t('lobby.lobbyHome.loading') : board.canNext ? t('lobby.gameListings.pageMore', { page: board.page + 1 }) : t('lobby.gameListings.page', { page: board.page + 1 })}</span></header>
       <div className="board-filters">
-        <label><span>Scenario{scenarioMatches.length > MAX_IDS && <em className="board-hint">first {MAX_IDS} of {scenarioMatches.length} matches</em>}</span><input list="board-scenarios" placeholder="Number or title" value={filters.scenario} onChange={(e) => set({ scenario: e.target.value })} /><datalist id="board-scenarios">{scenarioMatches.slice(0, SUGGESTIONS).map((s) => <option key={s.id} value={entryLabel(s)} />)}</datalist></label>
-        <label><span>Type</span><select value={filters.competition} onChange={(e) => set({ competition: e.target.value as BoardFilters['competition'] })}><option value="">Ranked or friendly</option><option value="ranked">Ranked</option><option value="friendly">Friendly</option></select></label>
-        <label><span>Time zone <button type="button" className="text-button" onClick={() => set({ timezone: filters.timezone === MY_ZONE ? '' : MY_ZONE })}>{filters.timezone === MY_ZONE ? 'any' : 'mine'}</button></span><select value={filters.timezone} onChange={(e) => set({ timezone: e.target.value })}><option value="">Any time zone</option>{ZONES.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}</select></label>
-        <label><span>Starting from</span><input type="date" value={filters.from} onChange={(e) => set({ from: e.target.value })} /></label>
-        <label><span>Until</span><input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => set({ to: e.target.value })} /></label>
-        {filtering && <button type="button" className="text-button board-clear" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button>}
+        <label><span>{t('lobby.gameListings.scenario')}{scenarioMatches.length > MAX_IDS && <em className="board-hint">{t('lobby.gameListings.firstMatches', { shown: MAX_IDS, total: scenarioMatches.length })}</em>}</span><input list="board-scenarios" placeholder={t('lobby.gameListings.scenarioPlaceholder')} value={filters.scenario} onChange={(e) => set({ scenario: e.target.value })} /><datalist id="board-scenarios">{scenarioMatches.slice(0, SUGGESTIONS).map((s) => <option key={s.id} value={entryLabel(s)} />)}</datalist></label>
+        <label><span>{t('lobby.gameListings.type')}</span><select value={filters.competition} onChange={(e) => set({ competition: e.target.value as BoardFilters['competition'] })}><option value="">{t('lobby.gameListings.anyType')}</option><option value="ranked">{t('lobby.deployPanel.ranked')}</option><option value="friendly">{t('lobby.deployPanel.friendly')}</option></select></label>
+        <label><span>{t('lobby.gameListings.timeZone')} <button type="button" className="text-button" onClick={() => set({ timezone: filters.timezone === MY_ZONE ? '' : MY_ZONE })}>{filters.timezone === MY_ZONE ? t('lobby.gameListings.zoneAny') : t('lobby.gameListings.zoneMine')}</button></span><select value={filters.timezone} onChange={(e) => set({ timezone: e.target.value })}><option value="">{t('lobby.gameListings.anyZone')}</option>{ZONES.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}</select></label>
+        <label><span>{t('lobby.gameListings.from')}</span><input type="date" value={filters.from} onChange={(e) => set({ from: e.target.value })} /></label>
+        <label><span>{t('lobby.gameListings.until')}</span><input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => set({ to: e.target.value })} /></label>
+        {filtering && <button type="button" className="text-button board-clear" onClick={() => setFilters(NO_FILTERS)}>{t('lobby.gameListings.clearFilters')}</button>}
       </div>
       {board.error && <p className="warn">{board.error}</p>}
       {rows.length
         ? rows.map((row) => <ListingRow key={row.id} listing={row.data} host={hosts.get(row.data.hostUid)} own={row.data.hostUid === user.uid} hostBooked={bookings.get(row.data.hostUid) ?? []} myBooked={bookings.get(user.uid) ?? []} onSchedule={(start) => run(() => api('scheduleGameListing', { listingId: row.id, start }))} />)
-        : !board.loading && <p className="empty-state">{filtering ? 'No open posts match these filters.' : 'No open posts. Choose a scenario and post your availability to put one on the board.'}</p>}
+        : !board.loading && <p className="empty-state">{filtering ? t('lobby.gameListings.noMatch') : t('lobby.gameListings.empty')}</p>}
       {(board.canPrevious || board.canNext) && <div className="live-page-controls">
-        <button className="ghost" disabled={!board.canPrevious || board.loading} onClick={board.previous}>Previous {PAGE}</button>
-        <button className="ghost" disabled={!board.canNext || board.loading} onClick={board.next}>Next {PAGE}</button>
+        <button className="ghost" disabled={!board.canPrevious || board.loading} onClick={board.previous}>{t('lobby.gameListings.previous', { n: PAGE })}</button>
+        <button className="ghost" disabled={!board.canNext || board.loading} onClick={board.next}>{t('lobby.gameListings.next', { n: PAGE })}</button>
       </div>}
       {error && <p className="warn">{error}</p>}
     </section>
-    <section className="command-card"><header><h2>Your schedule</h2></header>{schedule.length ? schedule.map(({ id, data }) => <MyListing key={id} id={id} listing={data} onOpen={() => run(async () => { const { matchId } = await api('startScheduledGame', { listingId: id }); navigate(`/app/match/${matchId}`); })} onWithdraw={() => run(() => api('withdrawGameListing', { listingId: id }))} />) : <p className="empty-state">Nothing scheduled.</p>}</section>
+    <section className="command-card"><header><h2>{t('lobby.gameListings.schedule')}</h2></header>{schedule.length ? schedule.map(({ id, data }) => <MyListing key={id} id={id} listing={data} onOpen={() => run(async () => { const { matchId } = await api('startScheduledGame', { listingId: id }); navigate(`/app/match/${matchId}`); })} onWithdraw={() => run(() => api('withdrawGameListing', { listingId: id }))} />) : <p className="empty-state">{t('lobby.gameListings.nothingScheduled')}</p>}</section>
   </div>;
 }
 
@@ -173,19 +180,19 @@ function MyListing({ id: _id, listing, onOpen, onWithdraw }: { id: string; listi
   const played = !!scheduled && (listing.presentUids?.length ?? 0) >= 2;
   let table: ReactNode = null;
   if (scheduled) {
-    if (now < scheduled - OPENS_BEFORE_MS) table = <button className="btn" disabled title="The table opens 15 minutes before the start">Opens in {formatLeft(scheduled - OPENS_BEFORE_MS - now)}</button>;
-    else if (now <= scheduled + CLOSES_AFTER_MS) table = <button className="btn primary" onClick={onOpen}>Open table</button>;
-    else table = <span className="my-listing__closed">Table closed · start time passed</span>;
+    if (now < scheduled - OPENS_BEFORE_MS) table = <button className="btn" disabled title={t('lobby.gameListings.opensTip')}>{t('lobby.gameListings.opensIn', { time: formatLeft(scheduled - OPENS_BEFORE_MS - now) })}</button>;
+    else if (now <= scheduled + CLOSES_AFTER_MS) table = <button className="btn primary" onClick={onOpen}>{t('lobby.gameListings.openTable')}</button>;
+    else table = <span className="my-listing__closed">{t('lobby.gameListings.tableClosed')}</span>;
   }
   return <article className="my-listing">
     <b><ScenarioLink scenarioId={listing.scenarioId} balance={listing.balance}>{listing.scenarioTitle}</ScenarioLink></b>
-    <small>{scheduled ? `${new Date(scheduled).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · with ${other}` : 'Posted · waiting for an opponent to pick a time'}</small>
-    <div>{table}<button className="btn" onClick={() => (scheduled && !played ? setAsk(true) : onWithdraw())}>{played ? 'Remove' : scheduled ? 'Cancel' : 'Withdraw'}</button></div>
-    {ask && scheduled && <Modal kicker={listing.scenarioTitle} title="Cancel this session?" onClose={() => setAsk(false)}>
-      <p>{other} is expecting you {new Date(scheduled).toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. {listing.hostUid === user.uid ? 'Cancelling takes the game off both your schedules and your post comes down.' : `Cancelling takes it off both your schedules; ${other}'s post goes back on the board for someone else.`}</p>
+    <small>{scheduled ? t('lobby.gameListings.scheduledWith', { date: new Date(scheduled).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), name: other ?? '' }) : t('lobby.gameListings.posted')}</small>
+    <div>{table}<button className="btn" onClick={() => (scheduled && !played ? setAsk(true) : onWithdraw())}>{played ? t('lobby.gameListings.remove') : scheduled ? t('lobby.matchList.cancel') : t('lobby.matchList.withdraw')}</button></div>
+    {ask && scheduled && <Modal kicker={listing.scenarioTitle} title={t('lobby.gameListings.cancelTitle')} onClose={() => setAsk(false)}>
+      <p>{t('lobby.gameListings.expecting', { name: other ?? '', date: new Date(scheduled).toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })} {listing.hostUid === user.uid ? t('lobby.gameListings.cancelHost') : t('lobby.gameListings.cancelGuest', { name: other ?? '' })}</p>
       <div className="buttons">
-        <button className="ghost" onClick={() => setAsk(false)}>Keep it</button>
-        <button className="primary" onClick={() => { setAsk(false); onWithdraw(); }}>Cancel session</button>
+        <button className="ghost" onClick={() => setAsk(false)}>{t('lobby.matchList.keepIt')}</button>
+        <button className="primary" onClick={() => { setAsk(false); onWithdraw(); }}>{t('lobby.gameListings.cancelSession')}</button>
       </div>
     </Modal>}
   </article>;
@@ -227,16 +234,16 @@ export function ListingComposer({ scenarioId, competition, visibility, side, bal
     const end = new Date(prior.end); end.setDate(end.getDate() + 1);
     return [...blocks, { start: localValue(start), end: localValue(end) }];
   });
-  const sideLabel = side === RANDOM_SIDE ? 'random sides' : <>you play the <SideBadge scenario={scenario} side={side} /></>;
+  const sideLabel = side === RANDOM_SIDE ? t('lobby.gameListings.randomSides') : tx('lobby.gameListings.youPlay', { side: <SideBadge scenario={scenario} side={side} /> });
   return <form className="listing-composer" onSubmit={submit}>
-    <p className="deploy-note">Posting <b><ScenarioLink scenarioId={scenario.id}>{scenario.title}</ScenarioLink></b> as a {competition} {visibility} game, {sideLabel}. Each block is a range of times you are willing to start; an opponent picks one, and the table opens 15 minutes before it.</p>
+    <p className="deploy-note">{tx('lobby.gameListings.posting', { scenario: <b><ScenarioLink scenarioId={scenario.id}>{scenario.title}</ScenarioLink></b>, competition: competitionTag(competition), visibility: visibilityTag(visibility), sides: sideLabel })}</p>
     <div className="two-fields">
-      <label>Expected length<select value={duration} onChange={(e) => setDuration(Number(e.target.value))}>{Array.from({ length: 23 }, (_, i) => 60 + i * 30).map((m) => <option value={m} key={m}>{m / 60} hours{m === durationDefault ? ' · suggested' : ''}</option>)}</select></label>
-      <label>Your time zone<input value={Intl.DateTimeFormat().resolvedOptions().timeZone} readOnly /></label>
+      <label>{t('lobby.gameListings.length')}<select value={duration} onChange={(e) => setDuration(Number(e.target.value))}>{Array.from({ length: 23 }, (_, i) => 60 + i * 30).map((m) => <option value={m} key={m}>{m === durationDefault ? t('lobby.gameListings.hoursSuggested', { hours: m / 60 }) : t('lobby.gameListings.hours', { hours: m / 60 })}</option>)}</select></label>
+      <label>{t('lobby.gameListings.yourZone')}<input value={Intl.DateTimeFormat().resolvedOptions().timeZone} readOnly /></label>
     </div>
-    <fieldset className="availability-blocks"><legend>Times you can start</legend>{availability.map((block, index) => <div className="availability-block" key={index}><div className="two-fields"><label>Earliest start<input type="datetime-local" value={block.start} onChange={(e) => updateBlock(index, 'start', e.target.value)} /></label><label>Latest start<input type="datetime-local" value={block.end} onChange={(e) => updateBlock(index, 'end', e.target.value)} /></label></div>{availability.length > 1 && <button type="button" className="text-button" onClick={() => setAvailability((blocks) => blocks.filter((_, i) => i !== index))}>Remove block</button>}</div>)}{availability.length < 8 && <button type="button" className="btn" onClick={addBlock}>+ Add another time block</button>}</fieldset>
+    <fieldset className="availability-blocks"><legend>{t('lobby.gameListings.times')}</legend>{availability.map((block, index) => <div className="availability-block" key={index}><div className="two-fields"><label>{t('lobby.gameListings.earliest')}<input type="datetime-local" value={block.start} onChange={(e) => updateBlock(index, 'start', e.target.value)} /></label><label>{t('lobby.gameListings.latest')}<input type="datetime-local" value={block.end} onChange={(e) => updateBlock(index, 'end', e.target.value)} /></label></div>{availability.length > 1 && <button type="button" className="text-button" onClick={() => setAvailability((blocks) => blocks.filter((_, i) => i !== index))}>{t('lobby.gameListings.removeBlock')}</button>}</div>)}{availability.length < 8 && <button type="button" className="btn" onClick={addBlock}>{t('lobby.gameListings.addBlock')}</button>}</fieldset>
     {error && <p className="warn">{error}</p>}
-    <div className="buttons"><button className="primary" disabled={busy}>Post game</button></div>
+    <div className="buttons"><button className="primary" disabled={busy}>{t('lobby.gameListings.post')}</button></div>
   </form>;
 }
 
@@ -268,33 +275,33 @@ function ListingRow({ listing, host, own, hostBooked, myBooked, onSchedule }: { 
   const length = listing.durationMinutes * 60_000;
   const overlaps = (t: number, list: Booked[]) => list.some((b) => t < b.end && t + length > b.start);
   /** Why a start cannot be taken: the viewer or the host is already playing then. */
-  const blocked = (slot: Date) => (overlaps(slot.getTime(), myBooked) ? 'You already have a game then' : overlaps(slot.getTime(), hostBooked) ? `${listing.hostNickname} already has a game then` : null);
+  const blocked = (slot: Date) => (overlaps(slot.getTime(), myBooked) ? t('lobby.gameListings.youBusy') : overlaps(slot.getTime(), hostBooked) ? t('lobby.gameListings.hostBusy', { name: listing.hostNickname }) : null);
   return <article className="listing-row">
     <div className="listing-row__main">
-      <p className="eyebrow">{listing.competition} · {listing.visibility}</p>
+      <p className="eyebrow">{competitionTag(listing.competition)} · {visibilityTag(listing.visibility)}</p>
       <h3><ScenarioLink scenarioId={listing.scenarioId} balance={listing.balance}>{listing.scenarioTitle}</ScenarioLink></h3>
       {optionalRulesNote(listing.scenarioId, listing.balance) && <small className="optional-rules">{optionalRulesNote(listing.scenarioId, listing.balance)}</small>}
       <div className="listing-host">
         <Avatar profile={{ photoURL: host?.photoURL ?? null, gravatarHash: '', displayName: listing.hostNickname }} size={34} xp={host?.xp} />
-        <div><Link to={`/profile/${listing.hostNickname.toLowerCase()}`}>{listing.hostNickname}</Link><small>{host ? `${rankFor(host.xp).title} · ${host.elo} Elo` : '…'}</small></div>
+        <div><Link to={`/profile/${listing.hostNickname.toLowerCase()}`}>{listing.hostNickname}</Link><small>{host ? t('lobby.lobbyUsers.rating', { rank: rankFor(host.xp).title, elo: host.elo }) : '…'}</small></div>
       </div>
-      <p className="listing-sides">{scenario?.sides.map((s, i) => <span key={s.side}>{i > 0 && <span className="muted"> vs </span>}<SideBadge scenario={scenario} side={s.side} /></span>)}{listing.side !== RANDOM_SIDE && scenario ? <> · host plays <SideBadge scenario={scenario} side={listing.side} /></> : ' · sides by lot'}</p>
-      <small>About {hours} hours · host in {listing.timezone.replace(/_/g, ' ')}</small>
+      <p className="listing-sides">{scenario?.sides.map((s, i) => <span key={s.side}>{i > 0 && <span className="muted"> {t('lobby.matchList.vs')} </span>}<SideBadge scenario={scenario} side={s.side} /></span>)}{listing.side !== RANDOM_SIDE && scenario ? <> · {tx('lobby.gameListings.hostPlays', { side: <SideBadge scenario={scenario} side={listing.side} /> })}</> : ` · ${t('lobby.gameListings.sidesByLot')}`}</p>
+      <small>{t('lobby.gameListings.about', { hours, zone: listing.timezone.replace(/_/g, ' ') })}</small>
     </div>
     <div className="listing-slots">
       {blocks.map((block, index) => <div className="slot-block" key={index}>
         <div className="slot-block__head"><b>{block.start ? dayLabel(block.start) : ''}</b><small>{block.start && block.end ? `${timeLabel(block.start)} – ${timeLabel(block.end)}` : ''}</small></div>
         {own || !block.slots.length
-          ? <small className="slot-none">{own ? 'Opponents pick a start time in this window.' : 'This window has passed.'}</small>
+          ? <small className="slot-none">{own ? t('lobby.gameListings.ownWindow') : t('lobby.gameListings.passed')}</small>
           : block.slots.every((slot) => blocked(slot))
-            ? <small className="slot-none">No free start in this window: {blocked(block.slots[0]!)?.toLowerCase()}.</small>
-            : <div className="slot-chips">{block.slots.map((slot) => { const why = blocked(slot); return <button type="button" key={slot.getTime()} className={`${picked === slot.getTime() ? 'on' : ''} ${why ? 'busy' : ''}`} disabled={!!why} onClick={() => setPicked(slot.getTime())} title={why ?? `${timeLabel(slot)} to ${timeLabel(new Date(slot.getTime() + length))}`}>{timeLabel(slot)}</button>; })}</div>}
+            ? <small className="slot-none">{t('lobby.gameListings.noFreeStart', { reason: blocked(block.slots[0]!)?.toLowerCase() ?? '' })}</small>
+            : <div className="slot-chips">{block.slots.map((slot) => { const why = blocked(slot); return <button type="button" key={slot.getTime()} className={`${picked === slot.getTime() ? 'on' : ''} ${why ? 'busy' : ''}`} disabled={!!why} onClick={() => setPicked(slot.getTime())} title={why ?? t('lobby.gameListings.slotTip', { start: timeLabel(slot), end: timeLabel(new Date(slot.getTime() + length)) })}>{timeLabel(slot)}</button>; })}</div>}
       </div>)}
       {own
-        ? <div className="listing-own">Your post</div>
+        ? <div className="listing-own">{t('lobby.gameListings.yourPost')}</div>
         : <div className="slot-confirm">
-          <button className="btn primary" disabled={!chosen} onClick={() => chosen && onSchedule(chosen.toISOString())}>{chosen ? `Schedule ${dayLabel(chosen)}, ${timeLabel(chosen)}` : 'Pick a start time'}</button>
-          {chosen && <small>Plays until about {timeLabel(new Date(chosen.getTime() + listing.durationMinutes * 60_000))} your time.</small>}
+          <button className="btn primary" disabled={!chosen} onClick={() => chosen && onSchedule(chosen.toISOString())}>{chosen ? t('lobby.gameListings.scheduleAt', { day: dayLabel(chosen), time: timeLabel(chosen) }) : t('lobby.gameListings.pickStart')}</button>
+          {chosen && <small>{t('lobby.gameListings.playsUntil', { time: timeLabel(new Date(chosen.getTime() + listing.durationMinutes * 60_000)) })}</small>}
         </div>}
     </div>
   </article>;

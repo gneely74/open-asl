@@ -3,6 +3,7 @@ import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { COL } from '@asl/platform';
 import { db, errorOf, storage } from '../firebase';
+import { t } from '../i18n';
 
 /** Upload a profile picture (png/jpeg/webp under 2 MB), or go back to the Gravatar. */
 export function AvatarUpload({ uid, hasPhoto }: { uid: string; hasPhoto: boolean }) {
@@ -11,8 +12,8 @@ export function AvatarUpload({ uid, hasPhoto }: { uid: string; hasPhoto: boolean
   const [error, setError] = useState<string | null>(null);
 
   const upload = async (file: File) => {
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setError('PNG, JPEG or WebP only.');
-    if (file.size >= 2 * 1024 * 1024) return setError('Keep it under 2 MB.');
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setError(t('profile.avatarUpload.type'));
+    if (file.size >= 2 * 1024 * 1024) return setError(t('profile.avatarUpload.size'));
     setBusy(true);
     setError(null);
     try {
@@ -46,16 +47,16 @@ export function AvatarUpload({ uid, hasPhoto }: { uid: string; hasPhoto: boolean
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
       <div className="buttons">
         <button type="button" disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? 'Uploading…' : 'Upload a picture'}
+          {busy ? t('profile.avatarUpload.uploading') : t('profile.avatarUpload.upload')}
         </button>
         {hasPhoto && (
           <button type="button" className="ghost" disabled={busy} onClick={() => void useGravatar()}>
-            Use Gravatar
+            {t('profile.avatarUpload.useGravatar')}
           </button>
         )}
       </div>
       {error && <p className="warn small">{error}</p>}
-      <p className="muted small">No picture? Your Gravatar for this email is shown.</p>
+      <p className="muted small">{t('profile.avatarUpload.hint')}</p>
     </div>
   );
 }

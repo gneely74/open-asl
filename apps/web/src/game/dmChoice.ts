@@ -1,5 +1,6 @@
 import type { Piece, PieceId, QueryEnv } from '@asl/engine';
 import { dmChoiceIllegal, hexOfLoc, locOf, overstackBy, terrainOf } from '@asl/rules';
+import { t } from '../i18n';
 
 /** The DM choice the Rally Phase offers on one broken unit: remove its DM, or keep it after all. */
 export interface DmChoice {
@@ -27,8 +28,8 @@ export function dmChoices(env: QueryEnv, side: string, units: Piece[]): DmChoice
             unit: p.id,
             kind: 'keep' as const,
             why: null,
-            label: overstackedShelter(env, p) ? 'Keep DM (overstacked, A10.62)' : 'Keep DM',
-            hint: "Its DM comes off at the end of the Rally Phase. Keep it so the unit may still rout in this turn's Rout Phase (its next rally is then at +4)",
+            label: overstackedShelter(env, p) ? t('game.dmChoice.keepOverstacked') : t('game.dmChoice.keep'),
+            hint: t('game.dmChoice.keepHint'),
           }
         : (() => {
             const why = dmChoiceIllegal(env, side, p.id);
@@ -36,12 +37,12 @@ export function dmChoices(env: QueryEnv, side: string, units: Piece[]): DmChoice
               unit: p.id,
               kind: 'remove' as const,
               why,
-              label: !why && overstackedShelter(env, p) ? 'Remove DM (overstacked: it may keep it, A10.62)' : 'Remove DM',
+              label: !why && overstackedShelter(env, p) ? t('game.dmChoice.removeOverstacked') : t('game.dmChoice.remove'),
               hint:
                 why ??
                 (overstackedShelter(env, p)
-                  ? "Overstacked in woods or a building, it may keep its DM there (ASLRB A10.62): it keeps it unless you remove it. With DM it may rout in this turn's Rout Phase, but its next rally attempt is at +4. Removed, it comes off at the end of the Rally Phase"
-                  : "It keeps its DM unless you remove it (SK1 3.1 g): with DM it may rout in this turn's Rout Phase, but its next rally attempt is at +4. Removed, it comes off at the end of the Rally Phase"),
+                  ? t('game.dmChoice.removeOverstackedHint')
+                  : t('game.dmChoice.removeHint')),
             };
           })(),
     );

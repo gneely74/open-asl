@@ -1,4 +1,5 @@
 import { northWords } from './Hud';
+import { t } from '../i18n';
 
 interface Props {
   /** Where the card's north points on screen, in degrees clockwise from up (see `northScreenAngle`). */
@@ -8,10 +9,10 @@ interface Props {
 }
 
 const POINTS = [
-  { letter: 'N', angle: 0 },
-  { letter: 'E', angle: 90 },
-  { letter: 'S', angle: 180 },
-  { letter: 'W', angle: 270 },
+  { letter: 'N', name: 'hud.compassRose.n', angle: 0 },
+  { letter: 'E', name: 'hud.compassRose.e', angle: 90 },
+  { letter: 'S', name: 'hud.compassRose.s', angle: 180 },
+  { letter: 'W', name: 'hud.compassRose.w', angle: 270 },
 ] as const;
 
 /**
@@ -26,8 +27,8 @@ export function CompassRose({ north, onRotate }: Props) {
       type="button"
       className="compass-rose"
       onClick={(e) => onRotate(e.shiftKey ? -1 : 1)}
-      title={`${northWords(north)} · click to turn the map (shift-click the other way)`}
-      aria-label={`Compass: ${northWords(north)}. Turn the map clockwise`}
+      title={t('hud.compassRose.title', { north: northWords(north) })}
+      aria-label={t('hud.compassRose.label', { north: northWords(north) })}
     >
       <svg viewBox="0 0 100 100" width="84" height="84" aria-hidden="true">
         <circle cx="50" cy="50" r="47" className="rose-dial" />
@@ -46,7 +47,7 @@ export function CompassRose({ north, onRotate }: Props) {
           <polygon points="50,14 56,50 50,50" className="rose-north lit" />
           <polygon points="50,14 44,50 50,50" className="rose-north" />
           <circle cx="50" cy="50" r="2.4" className="rose-hub" />
-          {POINTS.map(({ letter, angle }) => {
+          {POINTS.map(({ letter, name, angle }) => {
             // The letter sits on the dial past the point's tip; it is turned back upright.
             const r = 33;
             const rad = ((angle - 90) * Math.PI) / 180;
@@ -54,7 +55,7 @@ export function CompassRose({ north, onRotate }: Props) {
             const y = 50 + r * Math.sin(rad);
             return (
               <text key={letter} x={x} y={y} className={`rose-letter ${letter === 'N' ? 'north' : ''}`} style={{ transform: `rotate(${-north}deg)`, transformOrigin: `${x}px ${y}px` }}>
-                {letter}
+                {t(name)}
               </text>
             );
           })}

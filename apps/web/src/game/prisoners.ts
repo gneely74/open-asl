@@ -29,6 +29,7 @@ import {
   usNumber,
   type SurrenderDecisionData,
 } from '@asl/rules';
+import { t } from '../i18n';
 
 /**
  * Prisoners on the board (ASLRB A20): the captor's surrender decision as map marks, the wheel entries of Guards and
@@ -69,8 +70,9 @@ export function surrenderView(env: QueryEnv, d: Decision | null | undefined): Su
     const fit = fitting(env, g, units);
     const room = Math.max(0, guardRoom(env, g));
     const us = 5 * usNumber(env, g);
-    const what = fit.length ? `Takes ${fit.map((u) => short(env, env.state.pieces[u])).join(', ')} prisoner` : 'No room for any of them';
-    return { unit: g.id, hex: hexOfLoc(locOf(env.state, g)!) as HexId, room, fit, text: `${short(env, g)}: ${what}; Guard capacity ${us - room} of ${us} US# (A20.51)` };
+    const params = { guard: short(env, g), used: us - room, capacity: us };
+    const text = fit.length ? t('game.prisoners.takes', { ...params, units: fit.map((u) => short(env, env.state.pieces[u])).join(', ') }) : t('game.prisoners.noRoom', params);
+    return { unit: g.id, hex: hexOfLoc(locOf(env.state, g)!) as HexId, room, fit, text };
   });
   return { loc: data.at, hex: hexOfLoc(data.at) as HexId, units, receivers, accepted: !!data.accepted };
 }
@@ -86,7 +88,7 @@ export function surrenderHover(view: SurrenderView, hex: HexId): { text: string;
   const here = view.receivers.filter((x) => x.hex === hex);
   if (!here.length) return null;
   const best = here.filter((x) => x.fit.length).sort((a, b) => b.room - a.room)[0];
-  return best ? { text: `${best.text}. Click to accept the surrender (A20.21).`, barred: false } : { text: here[0]!.text, barred: true };
+  return best ? { text: t('game.prisoners.clickAccept', { text: best.text }), barred: false } : { text: here[0]!.text, barred: true };
 }
 
 /** An entry of a stack's action wheel, with the action it runs; `confirm` asks first in the in-app Modal. */
@@ -99,7 +101,7 @@ export interface PrisonerEntry {
   confirm?: { title: string; lines: string[] };
 }
 
-const enemyName = (env: QueryEnv, side: SideId) => statics(env).scenario.sides.find((s) => s.side !== side)?.name ?? 'enemy';
+const enemyName = (env: QueryEnv, side: SideId) => statics(env).scenario.sides.find((s) => s.side !== side)?.name ?? t('game.prisoners.enemy');
 const sideName = (env: QueryEnv, side: SideId) => statics(env).scenario.sides.find((s) => s.side === side)?.name ?? side;
 
 /**
@@ -114,13 +116,13 @@ export function prisonerEntries(env: QueryEnv, d: Decision | null | undefined, o
     const v = surrenderView(env, d);
     if (v && v.hex === hex) {
       out.push({
-        label: `Refuse: No Quarter (A20.3)`,
+        label: t('game.prisoners.refuse'),
         icon: '✖',
         danger: true,
         action: { type: 'surrender.refuse' },
-        hint: `The stack is eliminated, and ${enemyName(env, owner)} units will never surrender to you again by the RtPh method, even if Disrupted (A20.3)`,
+        hint: t('game.prisoners.refuseHint', { enemy: enemyName(env, owner) }),
       });
-      for (const u of v.units) out.push({ label: `Free as Unarmed: ${short(env, env.state.pieces[u])}`, icon: '⇢', action: { type: 'surrender.free', unit: u }, hint: 'No Guard has room for it: it is freed as an Unarmed unit in its Location (A20.21, A20.51)' });
+      for (const u of v.units) out.push({ label: t('game.prisoners.free', { unit: short(env, env.state.pieces[u]) }), icon: '⇢', action: { type: 'surrender.free', unit: u }, hint: t('game.prisoners.freeHint') });
     }
     return out;
   }
@@ -129,10 +131,11 @@ export function prisonerEntries(env: QueryEnv, d: Decision | null | undefined, o
     const g = d.data as unknown as GuardChoice;
     const cur = env.state.pieces[g.units[0]!]?.loc;
     for (const to of g.candidates) {
-      const t = env.state.pieces[to];
-      if (!t || t.loc.kind !== 'hex' || t.loc.hex !== hex) continue;
+      const guard = env.state.pieces[to];
+      if (!guard || guard.loc.kind !== 'hex' || guard.loc.hex !== hex) continue;
       const now = cur?.kind === 'guarded' && cur.by === to;
-      out.push({ label: `Guard: ${short(env, t)}${now ? ' (as now)' : ''} · room ${Math.max(0, guardRoom(env, t))} US#`, icon: '⛓', action: { type: 'prisoners.chooseGuard', to }, hint: `${short(env, t)} guards ${g.units.map((u) => short(env, env.state.pieces[u])).join(', ')}: the captor's choice among the units able to (ASLRB A20.5)` });
+      const params = { guard: short(env, guard), room: Math.max(0, guardRoom(env, guard)) };
+      out.push({ label: now ? t('game.prisoners.guardAsNow', params) : t('game.prisoners.guard', params), icon: '⛓', action: { type: 'prisoners.chooseGuard', to }, hint: t('game.prisoners.guardHint', { guard: short(env, guard), units: g.units.map((u) => short(env, env.state.pieces[u])).join(', ') }) });
     }
     return out;
   }
@@ -142,7 +145,8 @@ export function prisonerEntries(env: QueryEnv, d: Decision | null | undefined, o
     if (p?.loc.kind === 'hex' && p.loc.hex === hex)
       for (const def of r.options) {
         const c = statics(env).counters[def];
-        out.push({ label: `Rearm as ${c ? pieceLabel(env, { ...p, defId: def }).replace(/^\S+ /, '') : def}${p.defId === def ? ' (as now)' : ''}`, icon: '⚒', action: { type: 'prisoners.rearmAs', unit: r.unit, def }, hint: 'A Green or Conscript squad/HS of its size and nationality, the owner\'s choice (ASLRB A20.551)' });
+        const as = c ? pieceLabel(env, { ...p, defId: def }).replace(/^\S+ /, '') : def;
+        out.push({ label: p.defId === def ? t('game.prisoners.rearmAsNow', { as }) : t('game.prisoners.rearm', { as }), icon: '⚒', action: { type: 'prisoners.rearmAs', unit: r.unit, def }, hint: t('game.prisoners.rearmHint') });
       }
     return out;
   }
@@ -154,13 +158,13 @@ export function prisonerEntries(env: QueryEnv, d: Decision | null | undefined, o
       const ids = ps.map((p) => p.id);
       const names = ps.map((p) => short(env, p)).join(', ');
       for (const to of here.filter((p) => p.side === owner && p.id !== g.id && (statics(env).counters[p.defId]?.kind ?? '') !== 'sw')) {
-        out.push({ label: `Transfer ${names} to ${short(env, to)}`, icon: '⇄', action: { type: 'prisoners.transfer', units: ids, to: to.id }, hint: 'Above another unit in the Location, as a SW is (A20.5, A4.431); it costs neither unit its RPh/APh action' });
+        out.push({ label: t('game.prisoners.transfer', { prisoners: names, to: short(env, to) }), icon: '⇄', action: { type: 'prisoners.transfer', units: ids, to: to.id }, hint: t('game.prisoners.transferHint') });
       }
-      out.push({ label: `Abandon ${names}`, icon: '⇣', action: { type: 'prisoners.abandon', units: ids }, hint: 'Still a prisoner while an enemy unit is in its Location, still protected by No Quarter and Massacre (A20.5, A20.53)' });
+      out.push({ label: t('game.prisoners.abandon', { prisoners: names }), icon: '⇣', action: { type: 'prisoners.abandon', units: ids }, hint: t('game.prisoners.abandonHint') });
       const hs = ps.filter((p) => p.defId === UNARMED_HS);
-      if (hs.length >= 2) out.push({ label: 'Combine two prisoner HS into an Unarmed squad', icon: '⊕', action: { type: 'prisoners.exchange', units: [hs[0]!.id, hs[1]!.id] }, hint: 'Automatic (A20.51)' });
-      for (const sq of ps.filter((p) => p.defId === UNARMED_SQUAD)) out.push({ label: `Split ${short(env, sq)} into two HS`, icon: '⊖', action: { type: 'prisoners.exchange', units: [sq.id] }, hint: 'Automatic (A20.51)' });
-      out.push({ label: `Deploy ${short(env, g)} (Guard: automatic)`, icon: '⑂', action: { type: 'prisoners.guardDeploy', guard: g.id }, hint: 'An unbroken Guard squad Deploys into HS at any time, no NTC (A20.5); the prisoners stay above the first HS while it has room' });
+      if (hs.length >= 2) out.push({ label: t('game.prisoners.combine'), icon: '⊕', action: { type: 'prisoners.exchange', units: [hs[0]!.id, hs[1]!.id] }, hint: t('game.prisoners.automatic') });
+      for (const sq of ps.filter((p) => p.defId === UNARMED_SQUAD)) out.push({ label: t('game.prisoners.split', { squad: short(env, sq) }), icon: '⊖', action: { type: 'prisoners.exchange', units: [sq.id] }, hint: t('game.prisoners.automatic') });
+      out.push({ label: t('game.prisoners.deploy', { guard: short(env, g) }), icon: '⑂', action: { type: 'prisoners.guardDeploy', guard: g.id }, hint: t('game.prisoners.deployHint') });
     }
   }
   // A20.53: a Guard escorts its prisoners off its side's Friendly Board Edge in the MPh or APh, not eliminated for the VC;
@@ -182,19 +186,17 @@ export function prisonerEntries(env: QueryEnv, d: Decision | null | undefined, o
       const targets = massacreTargets(env, p.id);
       if (!targets.length) continue;
       const enemy = sideName(env, env.state.pieces[targets[0]!]!.side);
+      const unit = short(env, p);
+      const prisoners = targets.map((x) => short(env, env.state.pieces[x])).join(', ');
       out.push({
-        label: `Massacre prisoners (A20.4) by ${short(env, p)}: ${targets.map((t) => short(env, env.state.pieces[t])).join(', ')}`,
+        label: t('game.prisoners.massacre', { unit, prisoners }),
         icon: '☠',
         danger: true,
         action: { type: 'prisoners.massacre', unit: p.id, targets },
-        hint: `${short(env, p)} eliminates them as its SW use; ${enemy} ELR +1, No Quarter against you (A20.4, A20.3)`,
+        hint: t('game.prisoners.massacreHint', { unit, enemy }),
         confirm: {
-          title: 'Massacre prisoners?',
-          lines: [
-            `${short(env, p)} eliminates ${targets.map((t) => short(env, env.state.pieces[t])).join(', ')} (ASLRB A20.4), as its SW use this phase.`,
-            `Every ${enemy} unit's ELR rises by one for the rest of the scenario (at most 6).`,
-            `No Quarter: ${enemy} units will never surrender to you by the RtPh method, even if Disrupted (A20.3).`,
-          ],
+          title: t('game.prisoners.massacreTitle'),
+          lines: [t('game.prisoners.massacreEliminates', { unit, prisoners }), t('game.prisoners.massacreElr', { enemy }), t('game.prisoners.massacreNoQuarter', { enemy })],
         },
       });
     }
@@ -207,13 +209,13 @@ export function prisonerLines(env: QueryEnv, p: Piece): string[] {
   const out: string[] = [];
   const g = guardOf(env, p);
   const owner = sideName(env, p.side);
-  if (g) out.push(`${owner} prisoner, guarded by ${pieceLabel(env, g)} (A20.5)`);
-  else if (p.tags['prisoner'] === true) out.push(`${owner} prisoner, abandoned (A20.53)`);
-  if ((statics(env).counters[p.defId] as { unarmed?: true } | undefined)?.unarmed) out.push('Unarmed: (1) in CC only; Inexperienced; never broken, a failed MC is Casualty Reduction (A20.5, A20.54, A19.3)');
+  if (g) out.push(t('game.prisoners.guarded', { side: owner, guard: pieceLabel(env, g) }));
+  else if (p.tags['prisoner'] === true) out.push(t('game.prisoners.abandoned', { side: owner }));
+  if ((statics(env).counters[p.defId] as { unarmed?: true } | undefined)?.unarmed) out.push(t('game.prisoners.unarmed'));
   const was = p.tags['wasDef'] as string | undefined;
   const wd = was ? statics(env).counters[was] : undefined;
-  if (wd && 'fp' in wd) out.push(`Was a ${pieceLabel(env, { ...p, defId: was!, loc: { kind: 'eliminated' } }).replace(/^\S+ /, '')}`);
-  if (p.tags['escaping'] === true) out.push('Escaping this CCPh (A20.55)');
+  if (wd && 'fp' in wd) out.push(t('game.prisoners.was', { unit: pieceLabel(env, { ...p, defId: was!, loc: { kind: 'eliminated' } }).replace(/^\S+ /, '') }));
+  if (p.tags['escaping'] === true) out.push(t('game.prisoners.escaping'));
   return out;
 }
 
@@ -222,7 +224,8 @@ export function guardLine(env: QueryEnv, p: Piece): string | null {
   const ps = prisonersOf(env, p.id);
   if (!ps.length) return null;
   const us = ps.reduce((n, x) => n + usNumber(env, x), 0);
-  return `Guard of ${ps.map((x) => short(env, x)).join(', ')}: ${us} of ${5 * usNumber(env, p)} US# (A20.51)${us > usNumber(env, p) ? '; over its own US#: CC only, no SW (A20.52)' : ''}`;
+  const params = { prisoners: ps.map((x) => short(env, x)).join(', '), us, capacity: 5 * usNumber(env, p) };
+  return us > usNumber(env, p) ? t('game.prisoners.guardLineOver', params) : t('game.prisoners.guardLine', params);
 }
 
 /** The No Quarter badges of the HUD: the VASL "No Quarter Declared" counter for each side that has invoked it (A20.3, A20.4). */
@@ -233,7 +236,7 @@ export function noQuarterBadges(env: QueryEnv): { side: SideId; marker: string; 
     .map((side) => ({
       side,
       marker: `NoQuarter-${statics(env).scenario.sides.find((s) => s.side === side)?.nationality ?? side}`,
-      tip: `${sideName(env, side)}: No Quarter (ASLRB A20.3): ${enemyName(env, side)} units never surrender to them by the RtPh method${st.massacre?.includes(side) ? `; after a Massacre, ${enemyName(env, side)} ELR +1 (A20.4)` : ''}`,
+      tip: t(st.massacre?.includes(side) ? 'game.prisoners.noQuarterMassacre' : 'game.prisoners.noQuarter', { side: sideName(env, side), enemy: enemyName(env, side) }),
     }));
 }
 
@@ -244,11 +247,11 @@ export function choiceMarks(env: QueryEnv, d: Decision | null | undefined, owner
   if (!d || !owner || d.owner !== owner) return [];
   if (d.kind === GUARD_CHOICE_DECISION) {
     const g = d.data as unknown as GuardChoice;
-    return [...new Set(g.candidates.map((c) => env.state.pieces[c]).filter((p): p is Piece => !!p && p.loc.kind === 'hex').map((p) => (p.loc as { hex: HexId }).hex))].map((hex) => ({ hex, text: 'choose the Guard · wheel' }));
+    return [...new Set(g.candidates.map((c) => env.state.pieces[c]).filter((p): p is Piece => !!p && p.loc.kind === 'hex').map((p) => (p.loc as { hex: HexId }).hex))].map((hex) => ({ hex, text: t('game.prisoners.chooseGuardMark') }));
   }
   if (d.kind === REARM_CHOICE_DECISION) {
     const p = env.state.pieces[(d.data as unknown as RearmChoice).unit];
-    return p?.loc.kind === 'hex' ? [{ hex: p.loc.hex as HexId, text: 'rearm as · wheel' }] : [];
+    return p?.loc.kind === 'hex' ? [{ hex: p.loc.hex as HexId, text: t('game.prisoners.rearmMark') }] : [];
   }
   return [];
 }

@@ -1,6 +1,7 @@
 import type { Action, Engine, GameState, LoggedEvent, SideId } from '@asl/engine';
 import { newSk1Game, reconstructRecording, type VersionedRecording, type RecordingRegistry } from '@asl/content';
 import type { ScenarioDef } from '@asl/rules';
+import { t } from '../i18n';
 
 /** The game after a number of recorded actions: its state and how much of the log it has. */
 export interface ReplayFrame {
@@ -40,7 +41,7 @@ export function extendReplay(replay: Replay, actions: Action[]): Replay {
       log.push(...t.events);
       frames.push({ state, logLen: log.length });
     } catch (e) {
-      return { engine: replay.engine, frames, log, error: `The recorded game does not replay under the current rules: ${(e as Error).message}` };
+      return { engine: replay.engine, frames, log, error: t('match.replayTimeline.noReplay', { reason: (e as Error).message }) };
     }
   }
   return { engine: replay.engine, frames, log, error: null };
@@ -92,7 +93,7 @@ export function buildVersionedReplay(recording: VersionedRecording, registry: Re
       log.push(...step.events);
       frames.push({ state: step.state, engine, runtimeId: step.runtimeId, logLen: log.length });
     });
-  } catch (e) { error = `Could not reconstruct the recorded game: ${(e as Error).message}`; }
+  } catch (e) { error = t('match.replayTimeline.noReconstruct', { reason: (e as Error).message }); }
   return { engine, frames, log, error };
 }
 
@@ -118,6 +119,6 @@ export function extendVersionedReplay(replay: Replay, recording: VersionedRecord
     }
     return { engine, frames, log, error: null };
   } catch (error) {
-    return { engine, frames, log, error: `Could not reconstruct the recorded game: ${(error as Error).message}` };
+    return { engine, frames, log, error: t('match.replayTimeline.noReconstruct', { reason: (error as Error).message }) };
   }
 }

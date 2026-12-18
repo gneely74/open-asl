@@ -3,8 +3,9 @@ import type { Engine, GameState, LoggedEvent } from '@asl/engine';
 import { aslCoreModules, piecesModule, sk1CoreModules, sk2CoreModules, sk3CoreModules, turnModule, type CounterDef, type ScenarioDef } from '@asl/rules';
 import { act, makeEngine, type PieceSpec } from '../../../packages/rules/test/fixtures';
 import { describeEvents } from '../src/game/describe';
-import { GURKHA_HTH_LABEL, alliedCardLines, gurkhaHthEntry, gurkhaHthMarkers, hthCounter } from '../src/game/gurkha';
+import { alliedCardLines, gurkhaHthEntry, gurkhaHthMarkers, hthCounter } from '../src/game/gurkha';
 import { elrCardLines } from '../src/game/nationality';
+import { t as text } from '../src/i18n';
 import { SK1_TABLES } from '@asl/content';
 
 /*
@@ -54,7 +55,7 @@ describe('the "Hand-to-Hand (Gurkha)" entry (A25.43)', () => {
   it('offered on the CC Location at the Gurkha ATTACKER\'s declaration; taken, the H-t-H counters and the log line', () => {
     const { engine, state } = cc([gurkha('g'), german]);
     const e = entry(engine, state)!;
-    expect(e).toMatchObject({ label: GURKHA_HTH_LABEL, disabled: null, action: { type: 'cc.handToHand', hex: 'uO5' } });
+    expect(e).toMatchObject({ label: text('game.gurkha.hth'), disabled: null, action: { type: 'cc.handToHand', hex: 'uO5' } });
     expect(e.hint).toMatch(/red Kill Numbers for both sides/);
     // Not on another hex's wheel.
     expect(entry(engine, state, 'uO6')).toBeNull();
@@ -73,7 +74,7 @@ describe('the "Hand-to-Hand (Gurkha)" entry (A25.43)', () => {
 
   it('greyed with the engine\'s reason when every Gurkha is pinned, or only a vehicle is there to fight', () => {
     const pinned = cc([gurkha('g', { pinned: true }), german]);
-    expect(entry(pinned.engine, pinned.state)).toMatchObject({ label: GURKHA_HTH_LABEL, disabled: 'Every Gurkha unit here is pinned or withdrawing (ASLRB A25.43)', action: null });
+    expect(entry(pinned.engine, pinned.state)).toMatchObject({ label: text('game.gurkha.hth'), disabled: 'Every Gurkha unit here is pinned or withdrawing (ASLRB A25.43)', action: null });
     const tank = cc([gurkha('g'), { id: 't', def: 'ge.pzivf2', side: 'ge', hex: 'uO5', tags: { vca: 0, ca: 0 } }]);
     expect(entry(tank.engine, tank.state)).toMatchObject({ disabled: 'Never vs a vehicle or a pillbox occupant (ASLRB A25.43, J2.31)' });
   });

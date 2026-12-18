@@ -3,6 +3,7 @@ import type { QueryEnv, SideId } from '@asl/engine';
 import { fortKindName, fortPools, type FortPlacement, type FortificationsParams, type MineFactors, type PillboxFactors } from '@asl/rules';
 import { markerImage } from '../game/assets';
 import { hexNamer } from '../game/describe';
+import { t } from '../i18n';
 
 /** What a tray tile puts down when a hex is clicked: the kind and, where the tile chooses it, the size or strength. */
 export type FortSpec = Pick<FortPlacement, 'kind' | 'capacity' | 'pillbox' | 'mines'>;
@@ -76,79 +77,79 @@ export function FortTray({ env, side, params, placed, locked, picked, onPick, on
   if (params.foxholes) {
     const cap = Math.min(3, Math.max(1, left.foxholes)) as 1 | 2 | 3;
     const chosen = (picked?.kind === 'foxhole' ? picked.capacity : undefined) ?? cap;
-    tiles.push(tile({ kind: 'foxhole', capacity: Math.min(chosen, Math.max(1, left.foxholes)) as 1 | 2 | 3 }, `${left.foxholes} sq`, `Foxholes: ${left.foxholes} of ${params.foxholes} squads of capacity left (ASLRB B27.1); the size is chosen on the placed counter`, left.foxholes <= 0, 'fox'));
+    tiles.push(tile({ kind: 'foxhole', capacity: Math.min(chosen, Math.max(1, left.foxholes)) as 1 | 2 | 3 }, t('panels.fortTray.squads', { n: left.foxholes }), t('panels.fortTray.foxholes', { left: left.foxholes, total: params.foxholes }), left.foxholes <= 0, 'fox'));
   }
-  if (params.trenches) tiles.push(tile({ kind: 'trench' }, `${left.trenches}`, `Trench counters: ${left.trenches} of ${params.trenches} left (ASLRB B27.51)`, left.trenches <= 0, 'trench'));
-  if (params.ditch) tiles.push(tile({ kind: 'ditch' }, `${left.ditch}`, `A-T Ditch counters: ${left.ditch} of ${params.ditch} left (ASLRB B27.56)`, left.ditch <= 0, 'ditch'));
-  if (params.wire) tiles.push(tile({ kind: 'wire' }, `${left.wire}`, `Wire: ${left.wire} of ${params.wire} left (ASLRB B26.1)`, left.wire <= 0, 'wire'));
+  if (params.trenches) tiles.push(tile({ kind: 'trench' }, `${left.trenches}`, t('panels.fortTray.trenches', { left: left.trenches, total: params.trenches }), left.trenches <= 0, 'trench'));
+  if (params.ditch) tiles.push(tile({ kind: 'ditch' }, `${left.ditch}`, t('panels.fortTray.ditch', { left: left.ditch, total: params.ditch }), left.ditch <= 0, 'ditch'));
+  if (params.wire) tiles.push(tile({ kind: 'wire' }, `${left.wire}`, t('panels.fortTray.wire', { left: left.wire, total: params.wire }), left.wire <= 0, 'wire'));
   if (params.mines?.factors) {
     const ap = [...AP].reverse().find((a) => a! <= left.factors) ?? 6;
-    tiles.push(tile({ kind: 'mines', mines: { ap: (picked?.kind === 'mines' && !picked.mines?.known && picked.mines?.ap && picked.mines.ap <= left.factors ? picked.mines.ap : ap) as 6 | 8 | 12 } }, `${left.factors} f`, `A-P minefield factors: ${left.factors} of ${params.mines.factors} left, 6, 8 or 12 per hex, recorded (ASLRB B28.1)${left.at ? '; or A-T mines, three factors each (B28.5)' : ''}; the strength is chosen on the placed counter`, left.factors < (left.at ? 3 : 6), 'ap'));
+    tiles.push(tile({ kind: 'mines', mines: { ap: (picked?.kind === 'mines' && !picked.mines?.known && picked.mines?.ap && picked.mines.ap <= left.factors ? picked.mines.ap : ap) as 6 | 8 | 12 } }, t('panels.fortTray.factors', { n: left.factors }), t(left.at ? 'panels.fortTray.apMinesOrAt' : 'panels.fortTray.apMines', { left: left.factors, total: params.mines.factors }), left.factors < (left.at ? 3 : 6), 'ap'));
   }
-  if (params.mines?.known) tiles.push(tile({ kind: 'mines', mines: { ap: ([...AP].reverse().find((a) => a! <= left.known) ?? 6) as 6 | 8 | 12, known: true } }, `Kn ${left.known}`, `Known minefield factors: ${left.known} of ${params.mines.known} left, on the board with the strength down (ASLRB B28.45)`, left.known < 6, 'known'));
+  if (params.mines?.known) tiles.push(tile({ kind: 'mines', mines: { ap: ([...AP].reverse().find((a) => a! <= left.known) ?? 6) as 6 | 8 | 12, known: true } }, t('panels.fortTray.knownCount', { n: left.known }), t('panels.fortTray.known', { left: left.known, total: params.mines.known }), left.known < 6, 'known'));
   // B28.47: with no Dummy allotted, one free Dummy for every 24 Known minefield factors set up.
   const freeDummies = !params.mines?.dummies && !!params.mines?.known;
   if (left.dummies > 0 || params.mines?.dummies || freeDummies)
-    tiles.push(tile({ kind: 'mines', mines: { known: true, dummy: true } }, `${left.dummies}`, `Dummy Minefield counters: ${left.dummies} left (ASLRB B28.47)${freeDummies ? ', one for every 24 Known minefield factors set up' : ''}; looks like a Known minefield to the enemy`, left.dummies <= 0, 'dummy'));
-  if (params.roadblocks) tiles.push(tile({ kind: 'roadblock' }, `${left.roadblocks}`, `Roadblocks: ${left.roadblocks} of ${params.roadblocks} left; in a road hex, across a road hexside chosen on the map (ASLRB B29.1)`, left.roadblocks <= 0, 'rb'));
+    tiles.push(tile({ kind: 'mines', mines: { known: true, dummy: true } }, `${left.dummies}`, t(freeDummies ? 'panels.fortTray.dummiesFree' : 'panels.fortTray.dummies', { left: left.dummies }), left.dummies <= 0, 'dummy'));
+  if (params.roadblocks) tiles.push(tile({ kind: 'roadblock' }, `${left.roadblocks}`, t('panels.fortTray.roadblocks', { left: left.roadblocks, total: params.roadblocks }), left.roadblocks <= 0, 'rb'));
   for (const pb of [...new Map((params.pillboxes ?? []).map((p) => [pillKey(p), p])).values()]) {
     const n = left.pillboxes.filter((x) => pillKey(x) === pillKey(pb)).length;
-    tiles.push(tile({ kind: 'pillbox', pillbox: pb }, `${n}`, `Pillbox ${pillKey(pb)}: ${n} left; in Open Ground, brush, orchard, grain or woods, its Covered Arc chosen on the map (ASLRB B30.1)`, n <= 0, `pb-${pillKey(pb)}`));
+    tiles.push(tile({ kind: 'pillbox', pillbox: pb }, `${n}`, t('panels.fortTray.pillbox', { pillbox: pillKey(pb), left: n }), n <= 0, `pb-${pillKey(pb)}`));
   }
   return (
     <div className="tray fort-tray">
       <h4>
-        Fortifications <span className="muted">({params.rule ?? 'SSR'} · {placed.length} placed)</span>
+        {t('panels.fortTray.title')} <span className="muted">{t('panels.fortTray.placedCount', { rule: params.rule ?? t('panels.fortTray.ssr'), placed: placed.length })}</span>
       </h4>
       <p className="muted small">
-        Click a tile, then a green hex. Hidden or open: right-click the hex (a minefield is always recorded, a Known or Dummy one always on the board). A roadblock asks for its road hexside, a pillbox for its Covered Arc, on the map. Units go beneath or inside a counter from the hex wheel once they are down. Unused counters are forfeited on Confirm.
+        {t('panels.fortTray.help')}
       </p>
       <div className="tray-grid">{tiles}</div>
       {params.mines?.known && onBelt && !locked && (
         <div className="belt-tool">
-          <button className={belt ? 'on' : ''} onClick={onBelt} title="Two arrowed Known counters along a Hex Grain (or Alternate Hex Grain): every hex between them, inclusive, is a Known minefield whose mines (or none) you record (ASLRB B28.46)">
-            Known belt
+          <button className={belt ? 'on' : ''} onClick={onBelt} title={t('panels.fortTray.beltTitle')}>
+            {t('panels.fortTray.belt')}
           </button>
-          {belt && !belt.from && <span className="muted small"> Click the first hex of the belt.</span>}
-          {belt?.from && !belt.to && <span className="muted small"> From {hexLabel(belt.from)}: click the other end (same Hex Grain or Alternate Hex Grain).</span>}
+          {belt && !belt.from && <span className="muted small"> {t('panels.fortTray.beltFirst')}</span>}
+          {belt?.from && !belt.to && <span className="muted small"> {t('panels.fortTray.beltFrom', { hex: hexLabel(belt.from) })}</span>}
           {belt?.from && belt.to && (
             <span className="small">
               {' '}
-              {hexLabel(belt.from)}–{hexLabel(belt.to)} is on an Alternate Hex Grain: which zigzag (ASLRB A9.221)?{' '}
-              <button onClick={() => onGrain?.('alt-left')}>Left</button> <button onClick={() => onGrain?.('alt-right')}>Right</button>
+              {t('panels.fortTray.zigzag', { from: hexLabel(belt.from), to: hexLabel(belt.to) })}{' '}
+              <button onClick={() => onGrain?.('alt-left')}>{t('panels.fortTray.left')}</button> <button onClick={() => onGrain?.('alt-right')}>{t('panels.fortTray.right')}</button>
             </span>
           )}
         </div>
       )}
       {placed.length > 0 && (
         <>
-          <div className="small muted">Placed</div>
+          <div className="small muted">{t('panels.fortTray.placed')}</div>
           <ul className="fort-placed">
             {placed.map((c, i) => (
               <li key={i} className={`fort-row ${c.hidden ? 'hidden' : ''}`}>
                 <img src={markerImage(fortMarker(c)) ?? ''} alt="" width={28} height={28} draggable={false} />
                 <span className="fort-row-what">
                   {hexLabel(c.hex)} {fortKindName(c)}
-                  {c.belt && <span className="muted"> · belt</span>}
-                  {c.kind === 'roadblock' && c.hexside === undefined && <span className="amber"> · hexside?</span>}
-                  {c.kind === 'pillbox' && c.ca === undefined && <span className="amber"> · arc?</span>}
+                  {c.belt && <span className="muted"> · {t('panels.fortTray.inBelt')}</span>}
+                  {c.kind === 'roadblock' && c.hexside === undefined && <span className="amber"> · {t('panels.fortTray.hexsideMissing')}</span>}
+                  {c.kind === 'pillbox' && c.ca === undefined && <span className="amber"> · {t('panels.fortTray.arcMissing')}</span>}
                 </span>
                 {c.kind === 'foxhole' && !locked && (
                   <span className="chooser">
                     {([1, 2, 3] as const).map((cap) => (
-                      <button key={cap} className={c.capacity === cap ? 'on' : ''} disabled={left.foxholes + (c.capacity ?? 1) < cap} onClick={() => onChange(i, { capacity: cap })} title={`${cap}S: room for ${cap} squad${cap === 1 ? '' : 's'}`}>
+                      <button key={cap} className={c.capacity === cap ? 'on' : ''} disabled={left.foxholes + (c.capacity ?? 1) < cap} onClick={() => onChange(i, { capacity: cap })} title={t('panels.fortTray.foxholeSize', { count: cap })}>
                         {cap}S
                       </button>
                     ))}
                   </span>
                 )}
                 {c.kind === 'mines' && c.belt && !locked && (
-                  <span className="chooser" title={`On the Known belt ${c.belt}: record this hex's A-P mines, or none (ASLRB B28.46)`}>
-                    <button className={c.mines?.dummy ? 'on' : ''} onClick={() => onChange(i, { mines: { known: true, dummy: true } })} title="No mines in this hex of the belt">
-                      none
+                  <span className="chooser" title={t('panels.fortTray.beltMinesTitle', { belt: c.belt })}>
+                    <button className={c.mines?.dummy ? 'on' : ''} onClick={() => onChange(i, { mines: { known: true, dummy: true } })} title={t('panels.fortTray.noMinesTitle')}>
+                      {t('panels.fortTray.noMines')}
                     </button>
                     {AP.map((ap) => (
-                      <button key={ap} className={c.mines?.ap === ap ? 'on' : ''} disabled={left.known + (c.mines?.ap ?? 0) < ap!} onClick={() => onChange(i, { mines: { known: true, ap } })} title={`${ap} Known A-P factors`}>
+                      <button key={ap} className={c.mines?.ap === ap ? 'on' : ''} disabled={left.known + (c.mines?.ap ?? 0) < ap!} onClick={() => onChange(i, { mines: { known: true, ap } })} title={t('panels.fortTray.knownApTitle', { n: ap! })}>
                         {ap}
                       </button>
                     ))}
@@ -161,7 +162,7 @@ export function FortTray({ env, side, params, placed, locked, picked, onPick, on
                       const cost = (c.mines?.known ? 0 : 3 * (c.mines?.at ?? 0)) + ap!;
                       const spent = (c.mines?.ap ?? 0) + (c.mines?.known ? 0 : 3 * (c.mines?.at ?? 0));
                       return (
-                        <button key={ap} className={c.mines?.ap === ap ? 'on' : ''} disabled={pool + spent < cost} onClick={() => onChange(i, { mines: { ...c.mines, ap: c.mines?.ap === ap && c.mines?.at ? undefined : ap } })} title={`${ap} A-P factors`}>
+                        <button key={ap} className={c.mines?.ap === ap ? 'on' : ''} disabled={pool + spent < cost} onClick={() => onChange(i, { mines: { ...c.mines, ap: c.mines?.ap === ap && c.mines?.at ? undefined : ap } })} title={t('panels.fortTray.apTitle', { n: ap! })}>
                           {ap}
                         </button>
                       );
@@ -170,18 +171,18 @@ export function FortTray({ env, side, params, placed, locked, picked, onPick, on
                       AT.map((at) => {
                         const spent = (c.mines?.ap ?? 0) + 3 * (c.mines?.at ?? 0);
                         return (
-                          <button key={`at${at}`} className={c.mines?.at === at ? 'on' : ''} disabled={left.factors + spent < (c.mines?.ap ?? 0) + 3 * at} onClick={() => onChange(i, { mines: { ...c.mines, at: c.mines?.at === at && c.mines?.ap ? undefined : at } })} title={`${at} A-T factor${at === 1 ? '' : 's'} (three A-P factors each, ASLRB B28.5)`}>
-                            AT{at}
+                          <button key={`at${at}`} className={c.mines?.at === at ? 'on' : ''} disabled={left.factors + spent < (c.mines?.ap ?? 0) + 3 * at} onClick={() => onChange(i, { mines: { ...c.mines, at: c.mines?.at === at && c.mines?.ap ? undefined : at } })} title={t('panels.fortTray.atTitle', { count: at })}>
+                            {t('panels.fortTray.atButton', { n: at })}
                           </button>
                         );
                       })}
                   </span>
                 )}
-                <span className={`pill ${c.hidden ? 'on' : ''}`} title={c.kind === 'mines' && !c.mines?.known ? 'A minefield is recorded, never on the board until it attacks (ASLRB B28.1)' : c.mines?.known ? 'A Known or Dummy minefield is placed on the board (ASLRB B28.45, B28.47)' : 'Right-click the hex to set up hidden or in the open (ASLRB A12.33)'}>
-                  {c.hidden ? (c.kind === 'mines' ? 'recorded' : 'hidden') : 'open'}
+                <span className={`pill ${c.hidden ? 'on' : ''}`} title={t(c.kind === 'mines' && !c.mines?.known ? 'panels.fortTray.recordedTitle' : c.mines?.known ? 'panels.fortTray.knownTitle' : 'panels.fortTray.hiddenTitle')}>
+                  {t(c.hidden ? (c.kind === 'mines' ? 'panels.fortTray.recorded' : 'panels.fortTray.hidden') : 'panels.fortTray.open')}
                 </span>
                 {!locked && (
-                  <span className="tray-hex" role="button" title="Take back" onClick={() => onUnplace(i)}>
+                  <span className="tray-hex" role="button" title={t('panels.fortTray.takeBack')} onClick={() => onUnplace(i)}>
                     ×
                   </span>
                 )}

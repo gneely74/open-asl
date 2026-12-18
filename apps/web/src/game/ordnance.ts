@@ -52,14 +52,15 @@ import {
   type ShotOutlook,
   type TargetType,
 } from '@asl/rules';
+import { t, type MessageKey } from '../i18n';
 import { latwToHit } from './counterNotes';
 import { targetDrmRange, targetOwnDrms } from './targetDrm';
 
 /** What an original To Hit DR can cost a LATW: a BAZ/PSK is removed on its X# (SK4 4.4.1), a PIAT malfunctions on its B10 (4.4.5), a PF fires once (4.4.2). */
 function latwRemoval(d: { type: string; b?: number; latw?: { x?: number } }): string {
-  if (d.latw?.x !== undefined) return `X${d.latw.x}: removed on an original TH DR ≥ ${d.latw.x}`;
-  if (d.type === 'PF') return 'one shot';
-  return `B${d.b ?? 12}: malfunctions on an original TH DR ≥ ${d.b ?? 12}`;
+  if (d.latw?.x !== undefined) return t('game.ordnance.removedOnX', { x: d.latw.x });
+  if (d.type === 'PF') return t('game.ordnance.oneShot');
+  return t('game.ordnance.malfunctionsOnB', { b: d.b ?? 12 });
 }
 
 /**
@@ -110,19 +111,19 @@ export function caChangeFor(env: QueryEnv, gunId: PieceId, target: HexId, helper
   return nearestSpine(from.cube, coveredArc(g), to.cube);
 }
 
+/** The compass point of each hexspine, 0 to 5. */
+const COMPASS = ['game.ordnance.n', 'game.ordnance.ne', 'game.ordnance.se', 'game.ordnance.s', 'game.ordnance.sw', 'game.ordnance.nw'] as const satisfies readonly MessageKey[];
+
 /** "N5 / O5": the two hexes a Gun's hexspine points between, for naming a Covered Arc. */
 export function spineLabel(env: QueryEnv, gunHex: HexId, spine: number): string {
   const map = statics(env).map as HexGridMap;
   const h = map.hex(gunHex) ?? map.offboardHex(gunHex);
-  if (!h) return `spine ${spine}`;
-  const [a, b] = arcNeighbours(h.cube, spine);
-  const name = (c: { q: number; r: number; s: number }) => {
-    const id = map.atCube(c)?.id;
-    return id ? hexName(env, id) : 'off';
-  };
-  const label = `${name(a)} / ${name(b)}`;
+  if (!h) return t('game.ordnance.spine', { spine });
+  const [a, b] = arcNeighbours(h.cube, spine).map((c) => map.atCube(c)?.id);
   // From an offboard hex only the map side has names: say which way it points instead.
-  return label === 'off / off' ? `${['N', 'NE', 'SE', 'S', 'SW', 'NW'][spine]! }-ish (away from the map)` : label;
+  if (!a && !b) return t('game.ordnance.awayFromMap', { direction: t(COMPASS[spine]!) });
+  const name = (id: HexId | undefined) => (id ? hexName(env, id) : t('game.ordnance.off'));
+  return `${name(a)} / ${name(b)}`;
 }
 
 /**
@@ -174,8 +175,8 @@ export function directedShotOptions(env: QueryEnv, gunId: PieceId, options: Shot
       out.push({
         ...o,
         director: l.id,
-        label: `${o.label} · directed by ${name}`,
-        hint: !o.available ? o.hint : why ? humanize(env, why) : `${o.hint}; the ${name}'s leadership DRM modifies the To Hit DR, and he directs no other fire this phase`,
+        label: t('game.ordnance.directedBy', { shot: o.label, leader: name }),
+        hint: !o.available ? o.hint : why ? humanize(env, why) : t('game.ordnance.directedHint', { hint: o.hint, leader: name }),
         available: o.available && !why,
       });
     }
@@ -183,7 +184,11 @@ export function directedShotOptions(env: QueryEnv, gunId: PieceId, options: Shot
   return out;
 }
 
-const TYPE_NAME: Record<TargetType, string> = { ITT: 'Infantry', ATT: 'Area', IFE: 'IFE', VTT: 'Vehicle' };
+const TYPE_NAME = { ITT: 'game.ordnance.infantry', ATT: 'game.ordnance.area', IFE: 'game.ordnance.ife', VTT: 'game.ordnance.vehicle' } as const satisfies Record<TargetType, MessageKey>;
+
+/** A shot's label: its Target Type and ammunition, and the Depletion Number of Special Ammo. */
+const shotLabel = (type: (typeof TYPE_NAME)[TargetType], ammo: string, depletion: number | undefined) =>
+  depletion !== undefined ? t('game.ordnance.shotLabelDepletion', { type: t(type), ammo, depletion }) : t('game.ordnance.shotLabel', { type: t(type), ammo });
 
 /**
  * The ways a Gun can fire (SK4 3.2.4, 6.2, 6.8): each Target Type with each ammunition its counter
@@ -194,7 +199,7 @@ export function shotOptions(env: QueryEnv, gunId: PieceId, mode: FireMode): Shot
   const g = env.state.pieces[gunId];
   const d = g ? shotWeaponOf(env, g) : null;
   if (!g || !d) return [];
-  const t = statics(env).tables;
+  const tables = statics(env).tables;
   const dflt = defaultAmmo(env, g, d);
   const out: ShotOption[] = [];
   // A vehicle's Main Armament may be barred outright (CE with an RST/1MT turret, Shock, Stun, disabled ...): every option says why.
@@ -209,38 +214,38 @@ export function shotOptions(env: QueryEnv, gunId: PieceId, mode: FireMode): Shot
       ((vehicle(env, p) && p.tags['wreck'] !== true && env.query('piece.visibleTo', { piece: p.id, viewer: g.side }, true)) || (p.loc.kind === 'hex' && env.query('ordnance.vttStack', { target: locOf(env.state, p)!, side: g.side }, null) !== null)),
   )
     ? null
-    : 'No enemy vehicle in sight to aim at';
+    : t('game.ordnance.noVehicle');
   if (d.latw) {
     // A Bazooka: HEAT on its own To Hit Table, only at Infantry in a building or a Gun (SK4 4.4). From inside a building it
     // takes the Backblast or the +2 To Hit DRM; a PIAT has no Backblast, nor does a PTO hut (SK4 4.4.3, 8.2.1).
     const inBuilding = latwBackblast(env, gunId);
     const why = ammoUseIllegal(env, g, d, 'HEAT', 'ITT', mode);
-    const effect = `${latwToHit(d.latw.th)}; a hit on Infantry in a building attacks on the ${d.latw.fp} column (${d.latw.fp * 2} on a Critical Hit, an original 2); ${latwRemoval(d)}`;
-    if (!inBuilding) out.push({ type: 'ITT', label: `HEAT · ${d.type} To Hit Table`, hint: why ?? effect, available: !why });
+    const effect = t('game.ordnance.latwEffect', { toHit: latwToHit(d.latw.th), fp: d.latw.fp, critical: d.latw.fp * 2, removal: latwRemoval(d) });
+    if (!inBuilding) out.push({ type: 'ITT', label: t('game.ordnance.heatTable', { type: d.type }), hint: why ?? effect, available: !why });
     else {
-      out.push({ type: 'ITT', backblast: false, label: `HEAT · +2 To Hit (no Backblast)`, hint: why ?? `Firing from a building: +2 To Hit DRM; ${effect}`, available: !why });
-      out.push({ type: 'ITT', backblast: true, label: `HEAT · take the Backblast`, hint: why ?? `Firing from a building: everyone in this hex takes a 1 FP attack on the colored dr, no TEM; ${effect}`, available: !why });
+      out.push({ type: 'ITT', backblast: false, label: t('game.ordnance.heatNoBackblast'), hint: why ?? t('game.ordnance.buildingDrm', { effect }), available: !why });
+      out.push({ type: 'ITT', backblast: true, label: t('game.ordnance.heatBackblast'), hint: why ?? t('game.ordnance.buildingBackblast', { effect }), available: !why });
     }
     // At a vehicle: the same To Hit Table, then HEAT To Kill against the Armor Factor struck (SK4 4.4).
     const vWhy = ammoUseIllegal(env, g, d, 'HEAT', 'VTT', mode) ?? noVehicle;
-    const vEffect = `${latwToHit(d.latw.th)}; aim at one enemy vehicle: a hit rolls To Kill (HEAT TK ${t.toKill(d, 'HEAT', 1) ?? '—'}) less the Armor Factor struck; Critical Hit on an original 2`;
-    if (!inBuilding) out.push({ type: 'VTT', label: `Vehicle · HEAT`, hint: vWhy ?? vEffect, available: !vWhy });
+    const vEffect = t('game.ordnance.latwVehicleEffect', { toHit: latwToHit(d.latw.th), tk: tables.toKill(d, 'HEAT', 1) ?? '—' });
+    if (!inBuilding) out.push({ type: 'VTT', label: t('game.ordnance.vehicleHeat'), hint: vWhy ?? vEffect, available: !vWhy });
     else {
-      out.push({ type: 'VTT', backblast: false, label: `Vehicle · HEAT · +2 To Hit (no Backblast)`, hint: vWhy ?? `Firing from a building: +2 To Hit DRM; ${vEffect}`, available: !vWhy });
-      out.push({ type: 'VTT', backblast: true, label: `Vehicle · HEAT · take the Backblast`, hint: vWhy ?? `Firing from a building: everyone in this hex takes a 1 FP attack on the colored dr, no TEM; ${vEffect}`, available: !vWhy });
+      out.push({ type: 'VTT', backblast: false, label: t('game.ordnance.vehicleHeatNoBackblast'), hint: vWhy ?? t('game.ordnance.buildingDrm', { effect: vEffect }), available: !vWhy });
+      out.push({ type: 'VTT', backblast: true, label: t('game.ordnance.vehicleHeatBackblast'), hint: vWhy ?? t('game.ordnance.buildingBackblast', { effect: vEffect }), available: !vWhy });
     }
     return out;
   }
   // Who takes the WP NMC: the units hit (SK4); in full ASL every unit in the Location, friendly ones too, but a non-CE CT AFV
   // (ASLRB A24.31 "All units (including friendly ones) except a non-CE, CT AFV in a Location with a WP counter").
-  const wpWho = statics(env).scenario.ruleset === 'full-asl' ? 'every unit in the Location, friendly ones too, takes a NMC (not a buttoned-up CT AFV)' : 'units hit take a NMC';
+  const placesWp = statics(env).scenario.ruleset === 'full-asl' ? t('game.ordnance.placesWpAll') : t('game.ordnance.placesWpHit');
   for (const type of ['ITT', 'ATT'] as const) {
     // An ATR fires as ordnance at vehicles only; at Infantry it is a 1 FP SW on the IFT (SK4 4.4.4).
     if (d.type === 'ATR') continue;
     // So does an Infantry MG: at anything but an AFV it fires on the IFT with its unit (SK4 4.1).
     if (isMgOrdnance(d)) continue;
     // The chart has no row for this Target Type (a Mortar on the ITT, an AP-only Gun on the ATT).
-    if (t.gunColumn(d, type) === null && !(type === 'ATT' && d.ammo.ap && !d.ammo.he)) continue;
+    if (tables.gunColumn(d, type) === null && !(type === 'ATT' && d.ammo.ap && !d.ammo.he)) continue;
     if (d.type === 'MTR' && type === 'ITT') continue;
     for (const ammo of ammoKinds(d)) {
       const smoke = ammo === 'SMOKE' || ammo === 'WP';
@@ -248,44 +253,44 @@ export function shotOptions(env: QueryEnv, gunId: PieceId, mode: FireMode): Shot
       if (type === 'ATT' && !smoke && ammo !== 'HE' && !(ammo === 'AP' && dflt === 'AP')) continue;
       const why = maWhy ?? ammoUseIllegal(env, g, d, ammo, type, mode);
       const st = ammoStatus(env, g, d, ammo);
-      const dep = st.depletion !== undefined ? ` (depl. ${st.depletion})` : '';
       const col = smoke ? null : ammoColumn(env, d, ammo, type, false);
       const effect = smoke
-        ? `places ${ammo === 'WP' ? `WP (+2, Dispersed +1); ${wpWho}` : 'Smoke (+3 in the PFPh, Dispersed +2 in the DFPh)'}`
-        : `a hit attacks on the ${col ?? '—'} column${type === 'ATT' && d.type !== 'MTR' ? '; no ROF' : ''}`;
-      const depNote = st.depletion !== undefined ? `; Depletion Number ${st.depletion}: the Gun has it on an original TH DR below ${st.depletion}, this shot only on ${st.depletion}, never above (and then has not fired)` : '';
+        ? ammo === 'WP'
+          ? placesWp
+          : t('game.ordnance.placesSmoke')
+        : t(type === 'ATT' && d.type !== 'MTR' ? 'game.ordnance.hitColumnNoRof' : 'game.ordnance.hitColumn', { column: col ?? '—' });
+      const targetType = t(type === 'ITT' ? 'game.ordnance.ittHint' : smoke ? 'game.ordnance.attSmokeHint' : 'game.ordnance.attHint');
       out.push({
         type,
         ...(ammo !== dflt ? { ammo } : {}),
-        label: `${TYPE_NAME[type]} · ${AMMO_NAME[ammo]}${dep}`,
-        hint: why ?? `${type === 'ITT' ? 'Infantry Target Type: TEM on the To Hit DR' : smoke ? 'Area Target Type: red To Hit numbers' : 'Area Target Type: red To Hit numbers, TEM on the IFT'}; ${effect}${depNote}`,
+        label: shotLabel(TYPE_NAME[type], AMMO_NAME[ammo], st.depletion),
+        hint: why ?? (st.depletion !== undefined ? t('game.ordnance.gunHintDepletion', { type: targetType, effect, depletion: st.depletion }) : t('game.ordnance.gunHint', { type: targetType, effect })),
         available: !why,
       });
     }
   }
   // The Vehicle Target Type (SK4 3.2.4): AP first, then the other rounds the weapon has; never a Mortar.
-  if (d.type !== 'MTR' && t.toHit(d, 'VTT', 1)) {
+  if (d.type !== 'MTR' && tables.toHit(d, 'VTT', 1)) {
     const vttDflt: AmmoKind = d.ammo.ap ? 'AP' : dflt;
     for (const ammo of [...new Set<AmmoKind>([vttDflt, ...ammoKinds(d)])]) {
       if (ammo === 'SMOKE' || ammo === 'WP') continue;
       const why = maWhy ?? ammoUseIllegal(env, g, d, ammo, 'VTT', mode) ?? noVehicle;
       const st = ammoStatus(env, g, d, ammo);
-      const dep = st.depletion !== undefined ? ` (depl. ${st.depletion})` : '';
-      const tk = (r: number) => t.toKill(d, ammo as 'AP' | 'APCR' | 'APDS' | 'HEAT' | 'HE', r);
+      const tk = (r: number) => tables.toKill(d, ammo as 'AP' | 'APCR' | 'APDS' | 'HEAT' | 'HE', r);
       out.push({
         type: 'VTT',
         ...(ammo !== vttDflt ? { ammo } : {}),
-        label: `Vehicle · ${AMMO_NAME[ammo]}${dep}`,
+        label: shotLabel(TYPE_NAME.VTT, AMMO_NAME[ammo], st.depletion),
         hint:
           why ??
           (isMgOrdnance(d)
-            ? `Aim at one enemy AFV on the All MG To Hit row, within the MG's normal range (${d.maxRange} hexes) and without halved FP (SK4 4.1): a hit rolls To Kill (TK ${tk(1) ?? '—'} at 1 hex, ${tk(6) ?? '—'} at 6) less the Armor Factor struck; no Critical Hit`
-            : `Aim at one enemy vehicle: a hit rolls To Kill (${AMMO_NAME[ammo]} TK ${tk(1) ?? '—'} at 1 hex, ${tk(6) ?? '—'} at 6, ${tk(12) ?? '—'} at 12) less the Armor Factor struck; Critical Hit on an original 2`),
+            ? t('game.ordnance.mgVehicleHint', { range: d.maxRange!, tk1: tk(1) ?? '—', tk6: tk(6) ?? '—' })
+            : t('game.ordnance.vehicleHint', { ammo: AMMO_NAME[ammo], tk1: tk(1) ?? '—', tk6: tk(6) ?? '—', tk12: tk(12) ?? '—' })),
         available: !why,
       });
     }
   }
-  if (d.ife) out.push({ type: 'IFE', label: `IFE (${d.ife} FP)`, hint: maWhy ?? 'On the IFT like a machine gun: no To Hit roll, ROF one lower', available: !maWhy });
+  if (d.ife) out.push({ type: 'IFE', label: t('game.ordnance.ifeLabel', { fp: d.ife }), hint: maWhy ?? t('game.ordnance.ifeHint'), available: !maWhy });
   return out;
 }
 

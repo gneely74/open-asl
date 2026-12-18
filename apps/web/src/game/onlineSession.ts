@@ -9,6 +9,7 @@ import { recordError } from '../diagnostics/errorLog';
 import { useOnlineExtras } from './onlineExtras';
 import type { Session } from './session';
 import { emptyBook, noteView, rebuildBook, type LastSeenBook } from './lastSeen';
+import { t } from '../i18n';
 
 export interface OnlineSession extends Session {
   mySide: string | null;
@@ -65,7 +66,7 @@ export function useOnlineGame(matchId: string, scenario: ScenarioDef, mySide: st
       doc(db, COL.matches, matchId, COL.views, viewer),
       (snap) => {
         const d = snap.data() as ViewDoc | undefined;
-        if (!d) return setLoadError('This match has no view for you.');
+        if (!d) return setLoadError(t('game.session.noView'));
         // The server's snapshot is the truth: a smaller seq than shown is an undo and is followed back.
         setView((cur) => (cur && cur.seq === d.seq ? cur : { seq: d.seq, state: JSON.parse(d.json) as GameState }));
       },
@@ -112,11 +113,11 @@ export function useOnlineGame(matchId: string, scenario: ScenarioDef, mySide: st
 
   const check = useCallback(
     (a: Omit<Action, 'side' | 'decisionId'>) => {
-      if (!mySide) return 'You are watching this match';
-      if (!state) return 'The position is still loading';
+      if (!mySide) return t('game.session.watching');
+      if (!state) return t('game.session.loading');
       const d = engine.currentDecision(state);
-      if (!d) return 'The game is over';
-      if (d.owner !== mySide) return 'Waiting for the other player';
+      if (!d) return t('game.session.over');
+      if (d.owner !== mySide) return t('game.session.waiting');
       return engine.validate(state, withSide(a, state)!);
     },
     [engine, state, mySide, withSide],
@@ -124,11 +125,11 @@ export function useOnlineGame(matchId: string, scenario: ScenarioDef, mySide: st
 
   const act = useCallback(
     (a: Omit<Action, 'side' | 'decisionId'>) => {
-      if (!mySide) return 'You are watching this match';
-      if (!view) return 'The position is still loading';
+      if (!mySide) return t('game.session.watching');
+      if (!view) return t('game.session.loading');
       const d = engine.currentDecision(view.state);
-      if (!d) return 'The game is over';
-      if (d.owner !== mySide) return 'Waiting for the other player';
+      if (!d) return t('game.session.over');
+      if (d.owner !== mySide) return t('game.session.waiting');
       const full = withSide(a, view.state)!;
       // Checked here against what this seat sees (instant refusals); the server checks it against the full position.
       const err = engine.validate(view.state, full);

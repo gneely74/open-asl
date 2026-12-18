@@ -16,6 +16,7 @@ import {
   statics,
   uncontrolledHexes,
 } from '@asl/rules';
+import { t } from '../i18n';
 
 /*
  * The wheel entries and map handles of Searching and Mopping Up (ASLRB A12.152, A12.153, A12.154, A20.23): the Search
@@ -37,11 +38,9 @@ export function searchEntry(env: QueryEnv, refusal: string | null): { label: str
   const own = hexName(ms.hex);
   const n = accessibleHexes(env, ms.hex).length;
   return {
-    label: 'Search… · 1 MF',
+    label: t('game.searchEntries.search'),
     disabled: refusal,
-    hint:
-      refusal ??
-      `drm ${drm ? `${sgn(drm)} (${parts.join(', ')})` : 'none'}. The Final dr is the number of the ${n} Accessible hexes you choose NOT to search; ${own} itself is always searched. The move ends here and the stack is TI until the Player Turn ends (ASLRB A12.152)`,
+    hint: refusal ?? (drm ? t('game.searchEntries.searchHint', { drm: sgn(drm), parts: parts.join(', '), n, own }) : t('game.searchEntries.searchHintNoDrm', { n, own })),
   };
 }
 
@@ -62,8 +61,8 @@ export function leaveOutStep(d: Decision, left: readonly string[]): { rings: Lea
   const searched = rings.filter((r) => r.state !== 'left').map((r) => hexName(r.hex));
   return {
     rings,
-    confirm: { enabled: chosen.length === data.leaveOut, label: `✓ Search ${searched.length} hex${searched.length === 1 ? '' : 'es'}`, leaveOut: [...chosen].sort() },
-    title: `Search dr ${data.dr} · leave out ${data.leaveOut} · chosen ${chosen.length}/${data.leaveOut}`,
+    confirm: { enabled: chosen.length === data.leaveOut, label: t('game.searchEntries.confirm', { count: searched.length }), leaveOut: [...chosen].sort() },
+    title: t('game.searchEntries.leaveOutTitle', { dr: data.dr, leaveOut: data.leaveOut, chosen: chosen.length }),
   };
 }
 /** The next leave-out set after a click on `hex` (the own hex never toggles; a full set takes no more). */
@@ -90,17 +89,17 @@ export function mopUpEntry(env: QueryEnv, unit: Piece, side: SideId, check: (uni
   const map = statics(env).map;
   const open = uncontrolledHexes(env, b, side);
   const ranges = open.map((h) => `${hexName(h)} ${unit.loc.kind === 'hex' ? map.distance(unit.loc.hex, h) : '?'}`).join(', ');
-  const base = `${open.length ? `Not Controlled: ${ranges} (each within 2 hexes)` : 'Every ground Location is Controlled'}. The unit becomes TI (no fire, move or advance this Player Turn); hidden units in the building are placed beneath "?", Dummies removed; secured if no "?" is left: Control of every Location, broken units surrender (ASLRB A12.153)`;
+  const base = open.length ? t('game.searchEntries.mopUpHintOpen', { ranges }) : t('game.searchEntries.mopUpHintControlled');
   const withMore = !!why && /Mop Up with another unit/.test(why) && !mopUpUnitIllegal(env, unit);
-  if (withMore) return { label: 'Mop Up with…', disabled: null, hint: `${why}. Add other MMC in the building on the map until every ground Location you do not Control is within two hexes of one of them. ${base}`, withMore: true };
-  return { label: `Mop Up ${name} · TI`, disabled: why, hint: why ?? base, withMore: false };
+  if (withMore) return { label: t('game.searchEntries.mopUpWith'), disabled: null, hint: t('game.searchEntries.mopUpWithHint', { why, base }), withMore: true };
+  return { label: t('game.searchEntries.mopUp', { building: name }), disabled: why, hint: why ?? base, withMore: false };
 }
 
 /** "Mop Up with…" on the map: the other MMC of the building that may join, the reach of those chosen, and the confirm. */
 export function mopUpWith(env: QueryEnv, side: SideId, chosen: readonly PieceId[], check: (units: PieceId[]) => string | null): { candidates: Piece[]; reach: string[]; uncovered: string[]; ok: string | null } {
   const first = env.state.pieces[chosen[0]!];
   const b = first ? mopUpBuildingOf(env, first) : null;
-  if (!b) return { candidates: [], reach: [], uncovered: [], ok: 'No unit chosen' };
+  if (!b) return { candidates: [], reach: [], uncovered: [], ok: t('game.searchEntries.noUnit') };
   const candidates = Object.values(env.state.pieces)
     .filter((p) => p.side === side && p.loc.kind === 'hex' && mopUpBuildingOf(env, p) === b && !mopUpUnitIllegal(env, p) && !chosen.includes(p.id))
     .sort((x, y) => (x.id < y.id ? -1 : 1));
@@ -117,7 +116,8 @@ export function guardHandles(env: QueryEnv, d: Decision): { unit: PieceId; hex: 
   const p = env.state.pieces[who];
   return data.guards.map((g, k) => {
     const gp = env.state.pieces[g]!;
-    return { unit: g, hex: gp.loc.kind === 'hex' ? gp.loc.hex : '', surrendering: who, hint: `${k === 0 ? 'Most Guard room left. ' : ''}Make this unit the Guard of the surrendering ${p ? p.defId : 'unit'} (ASLRB A12.153 "units of the ATTACKER's choice inside that building", A20.5)` };
+    const hint = p ? t(k === 0 ? 'game.searchEntries.guardFirst' : 'game.searchEntries.guard', { unit: p.defId }) : t(k === 0 ? 'game.searchEntries.guardFirstUnknown' : 'game.searchEntries.guardUnknown');
+    return { unit: g, hex: gp.loc.kind === 'hex' ? gp.loc.hex : '', surrendering: who, hint };
   });
 }
 
@@ -135,22 +135,22 @@ export function searchedThisPhase(log: readonly LoggedEvent[], name: (def: strin
   const out = new Map<string, string>();
   for (const e of log.slice(start)) {
     const p = e.payload as Record<string, unknown>;
-    if (e.type === 'asl.search.hexes') for (const h of p['searched'] as string[]) if (!out.has(h)) out.set(h, 'NOTHING FOUND');
+    if (e.type === 'asl.search.hexes') for (const h of p['searched'] as string[]) if (!out.has(h)) out.set(h, t('game.searchEntries.nothingFound'));
     if (e.type === 'asl.search.found') {
       const bits: string[] = [];
       const shown = [...(p['units'] as { def: string }[]), ...(p['hidden'] as { def: string }[])].map((u) => name(u.def));
-      if (shown.length) bits.push(`${shown.join(', ')} SHOWN`);
-      if (p['dummies']) bits.push('DUMMIES REMOVED');
-      if (p['mines'] === 'presence') bits.push('MINEFIELD');
-      if (p['mines'] === 'dummy') bits.push('DUMMY MINEFIELD');
-      if ((p['fortified'] as unknown[]).length) bits.push('FORTIFIED');
+      if (shown.length) bits.push(t('game.searchEntries.shown', { units: shown.join(', ') }));
+      if (p['dummies']) bits.push(t('game.searchEntries.dummiesRemoved'));
+      if (p['mines'] === 'presence') bits.push(t('game.searchEntries.minefield'));
+      if (p['mines'] === 'dummy') bits.push(t('game.searchEntries.dummyMinefield'));
+      if ((p['fortified'] as unknown[]).length) bits.push(t('game.searchEntries.fortified'));
       for (const k of p['forts'] as string[]) bits.push(k.toUpperCase());
-      out.set(p['hex'] as string, bits.length ? bits.join(' · ') : 'NOTHING FOUND');
+      out.set(p['hex'] as string, bits.length ? bits.join(' · ') : t('game.searchEntries.nothingFound'));
     }
     if (e.type === 'asl.mopUp.result') {
       const hs = hexesOf(p['building'] as string);
-      hs.forEach((h, k) => out.set(h, k === 0 ? (p['secured'] ? 'SECURED' : 'NOT SECURED: A "?" REMAINS') : ''));
-      for (const l of p['placed'] as string[]) out.set(hexOfLoc(l), 'HIDDEN UNITS BENEATH "?"');
+      hs.forEach((h, k) => out.set(h, k === 0 ? (p['secured'] ? t('game.searchEntries.secured') : t('game.searchEntries.notSecured')) : ''));
+      for (const l of p['placed'] as string[]) out.set(hexOfLoc(l), t('game.searchEntries.hiddenPlaced'));
     }
   }
   return [...out].map(([hex, chip]) => ({ hex, chip }));

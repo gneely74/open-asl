@@ -35,16 +35,23 @@ import {
   type LosTrace,
   type ShotOdds,
 } from '@asl/rules';
+import { t, type MessageKey } from '../i18n';
 
 /** The fire modes a commentator can try a shot in, whatever the phase. */
-export const SHOT_MODES: { mode: FireMode; label: string }[] = [
-  { mode: 'prep', label: 'Prep Fire' },
-  { mode: 'first', label: 'Defensive First Fire' },
-  { mode: 'subsequentFirst', label: 'Subsequent First Fire' },
-  { mode: 'fpf', label: 'Final Protective Fire' },
-  { mode: 'final', label: 'Final Fire' },
-  { mode: 'advancing', label: 'Advancing Fire' },
-];
+export const SHOT_MODES = [
+  { mode: 'prep', label: 'superSpectator.checks.modePrep' },
+  { mode: 'first', label: 'superSpectator.checks.modeFirst' },
+  { mode: 'subsequentFirst', label: 'superSpectator.checks.modeSubsequentFirst' },
+  { mode: 'fpf', label: 'superSpectator.checks.modeFpf' },
+  { mode: 'final', label: 'superSpectator.checks.modeFinal' },
+  { mode: 'advancing', label: 'superSpectator.checks.modeAdvancing' },
+] as const satisfies readonly { mode: FireMode; label: MessageKey }[];
+
+/** The label of a fire mode a commentator can try, or the mode itself. */
+const modeLabelOf = (mode: FireMode): string => {
+  const m = SHOT_MODES.find((x) => x.mode === mode);
+  return m ? t(m.label) : mode;
+};
 
 /** Where a LOS thread is drawn and where it stops. */
 export interface LosLine {
@@ -122,17 +129,17 @@ export function shotFirers(env: QueryEnv, state: GameState, hexes: HexId[]): Sho
       .sort((a, b) => (a.id < b.id ? -1 : 1));
     for (const p of here) {
       if (mmc(env, p)) {
-        out.push({ id: p.id, hex, label: pieceLabel(env, p), role: 'unit', ...(isBroken(p) ? { out: 'broken' } : {}) });
+        out.push({ id: p.id, hex, label: pieceLabel(env, p), role: 'unit', ...(isBroken(p) ? { out: t('superSpectator.checks.outBroken') } : {}) });
         for (const s of swHeldBy(state, p.id)) {
           const d = sw(env, s);
           if (!d) continue;
-          const why = isMalf(s) ? 'malfunctioned' : isBroken(p) ? 'its holder is broken' : !IFT_SW.has(d.type) && !TO_HIT_SW.has(d.type) ? 'fires on its own table' : undefined;
+          const why = isMalf(s) ? t('superSpectator.checks.outMalfunctioned') : isBroken(p) ? t('superSpectator.checks.outHolderBroken') : !IFT_SW.has(d.type) && !TO_HIT_SW.has(d.type) ? t('superSpectator.checks.outOwnTable') : undefined;
           out.push({ id: s.id, hex, label: pieceLabel(env, s), role: TO_HIT_SW.has(d.type) ? 'ordnance' : 'sw', ...(why ? { out: why } : {}) });
         }
       } else if (gun(env, p) || vehicle(env, p)?.ma) {
-        out.push({ id: p.id, hex, label: vehicle(env, p) ? `${pieceLabel(env, p)} main armament` : pieceLabel(env, p), role: 'ordnance', ...(isMalf(p) ? { out: 'malfunctioned' } : {}) });
+        out.push({ id: p.id, hex, label: vehicle(env, p) ? t('superSpectator.checks.mainArmament', { vehicle: pieceLabel(env, p) }) : pieceLabel(env, p), role: 'ordnance', ...(isMalf(p) ? { out: t('superSpectator.checks.outMalfunctioned') } : {}) });
       } else if (smc(env, p)) {
-        const why = isBroken(p) ? 'broken' : isPinned(p) ? 'pinned: may not direct' : undefined;
+        const why = isBroken(p) ? t('superSpectator.checks.outBroken') : isPinned(p) ? t('superSpectator.checks.outPinned') : undefined;
         out.push({ id: p.id, hex, label: pieceLabel(env, p), role: 'leader', ...(why ? { out: why } : {}) });
       }
     }
@@ -220,7 +227,7 @@ export function shotCheck(base: QueryEnv, engine: { env(s: GameState): QueryEnv 
   }
   const state: GameState = { ...base.state, phase, attacker: firerAttacks ? side : otherSide(base.state, side), pieces };
   const env = engine.env(state);
-  const modeLabel = SHOT_MODES.find((m) => m.mode === spec.mode)?.label ?? spec.mode;
+  const modeLabel = modeLabelOf(spec.mode);
   const targetsHere = Object.values(state.pieces).filter((p) => p.side !== side && p.loc.kind === 'hex' && (hexOfLoc(spec.target) === hexOf(state, p)));
   const moving = spec.moving !== 'none' ? targetsHere.map((p) => p.id) : undefined;
   const movingInfo = spec.moving !== 'none' ? { assault: spec.moving === 'assault', viaRoadIntoWoodsRoad: false } : undefined;
@@ -234,13 +241,13 @@ export function shotCheck(base: QueryEnv, engine: { env(s: GameState): QueryEnv 
     const blind = new Map<string, string>();
     for (const loc of new Set(attack.parts.map((p) => partLoc(env, p)))) {
       const los = firerLos(env, loc, decl);
-      if (!los.clear) blind.set(loc, los.blockedBy ?? 'blocked');
+      if (!los.clear) blind.set(loc, los.blockedBy ?? t('superSpectator.checks.blocked'));
     }
     if (blind.size) {
-      for (const [loc, why] of blind) leftOut.push(`No LOS from ${hexOfLoc(loc).replace(/^[a-z]+/, '')}: ${why}`);
+      for (const [loc, why] of blind) leftOut.push(t('superSpectator.checks.noLosFrom', { hex: hexOfLoc(loc).replace(/^[a-z]+/, ''), reason: why }));
       attack = { ...attack, parts: attack.parts.filter((p) => !blind.has(partLoc(env, p))) };
     }
-    for (const f of shotFirers(base, base.state, spec.firers)) if (f.out) leftOut.push(`${f.label}: ${f.out}`);
+    for (const f of shotFirers(base, base.state, spec.firers)) if (f.out) leftOut.push(t('superSpectator.checks.firerOut', { unit: f.label, reason: f.out }));
     if (!attack.parts.length) {
       const fp = 0;
       return { side, modeLabel, fp, column: null, drm: 0, fpNotes: [], drmNotes: [], odds: { fp, column: null, drm: 0, cower: 0, effect: 0, results: [], units: {} }, targets: [], leftOut, illegal };
@@ -301,9 +308,9 @@ export function ordnanceCheck(base: QueryEnv, engine: { env(s: GameState): Query
   const { phase, firerAttacks } = phaseFor(spec.mode);
   const state: GameState = { ...base.state, phase, attacker: firerAttacks ? side : otherSide(base.state, side) };
   const env = engine.env(state);
-  const modeLabel = SHOT_MODES.find((m) => m.mode === spec.mode)?.label ?? spec.mode;
+  const modeLabel = modeLabelOf(spec.mode);
   const from = hexOf(state, w);
-  const los = from ? losCheck(env, from, spec.target).trace : ({ clear: false, hindrance: 0, parts: [], blockedBy: 'not on the map' } as LosTrace);
+  const los = from ? losCheck(env, from, spec.target).trace : ({ clear: false, hindrance: 0, parts: [], blockedBy: t('superSpectator.checks.notOnMap') } as LosTrace);
   const enemyVehicle = Object.values(state.pieces).some((p) => p.side !== side && vehicle(env, p) && hexOf(state, p) === hexOfLoc(spec.target));
   const types: TargetType[] = enemyVehicle ? ['VTT', 'ITT', 'ATT'] : ['ITT', 'ATT'];
   let last: ReturnType<typeof shotOutlook> | null = null;
@@ -346,7 +353,7 @@ export function ordnanceCheck(base: QueryEnv, engine: { env(s: GameState): Query
       illegal: o.illegal ? humanize(env, o.illegal) : null,
     };
   }
-  return { side, modeLabel, weapon: pieceLabel(env, w), targetType: types[0]!, th: 0, drm: 0, parts: [], hit: 0, ch: 0, los, illegal: last?.illegal ? humanize(env, last.illegal) : null, error: 'No To Hit number at this range or target' };
+  return { side, modeLabel, weapon: pieceLabel(env, w), targetType: types[0]!, th: 0, drm: 0, parts: [], hit: 0, ch: 0, los, illegal: last?.illegal ? humanize(env, last.illegal) : null, error: t('superSpectator.checks.noToHit') };
 }
 
 /**

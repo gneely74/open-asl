@@ -1,5 +1,6 @@
 import type { HexId, PieceId, QueryEnv, SideId } from '@asl/engine';
 import { FT_CONCEALED_VEHICLE, MOL_TK, defOf, facingOf, inMelee, isBroken, isPinned, isPrisoner, isUnarmedDef, ftVehicleTargets, hexOfLoc, inMotion, isMovingTarget, isVehicleDef, locOf, molCapable, molCheckDrm, molThrowerChoices, molTk, statics, tcaOf, vcaOf, vehicle, type Facing, type FireDeclaration, type FireMode, type MolThrowerChoice } from '@asl/rules';
+import { t, type MessageKey } from '../i18n';
 
 /*
  * The Molotov Cocktail on the wheel and the map (ASLRB A22.611, A22.612): one "Fire with a MOL" entry on the target hex's
@@ -30,20 +31,18 @@ export interface MolEntry {
 const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
 /** "dr ≤ 2 (+1 vs non-AFV)": a thrower's MOL Check need (A22.611). */
-export function molNeedText(t: Pick<MolThrower, 'need' | 'notes'>): string {
-  return `MOL Check dr ≤ ${t.need}${t.notes.length ? ` (${t.notes.join(', ')})` : ''}`;
+export function molNeedText(th: Pick<MolThrower, 'need' | 'notes'>): string {
+  return th.notes.length ? t('game.molotov.needNotes', { need: th.need, notes: th.notes.join(', ') }) : t('game.molotov.need', { need: th.need });
 }
 
-/** What throwing costs and gains, said once in each enabled hint (A22.611, A22.6111). */
-const RISK = 'a coloured dr 1 sets a Flame in the target Location, a coloured 6 breaks the thrower, voids his FP and the MOL and sets a Flame in his own (ASLRB A22.6111)';
-
-/** The handle's and the wheel's words for one thrower that may throw. */
-export function throwerHint(t: MolThrower, name: string, vsAfv: boolean): string {
-  const role = t.decl.units.includes(t.unit) ? 'his own FP fires with it' : t.ownFp ? 'the MOL alone, his own FP left out (ASLRB A7.353)' : 'the MOL alone (ASLRB A22.611)';
-  return vsAfv
-    ? `${name} throws: ${molNeedText(t)}; passed, the attack's DR is the MOL To Kill DR (ASLRB A22.612); ${role}; ${RISK}`
-    : `${name} throws: ${molNeedText(t)}; passed, +4 FP after all modification (ASLRB A22.611); ${role}; ${RISK}`;
+/** The handle's and the wheel's words for one thrower that may throw (each says once what throwing costs and gains, A22.6111). */
+export function throwerHint(th: MolThrower, name: string, vsAfv: boolean): string {
+  const role = th.decl.units.includes(th.unit) ? t('game.molotov.roleWithOwnFp') : th.ownFp ? t('game.molotov.roleOwnFpLeftOut') : t('game.molotov.roleAlone');
+  return t(vsAfv ? 'game.molotov.throwsAfv' : 'game.molotov.throws', { name, need: molNeedText(th), role });
 }
+
+/** A Target Facing's name. */
+const FACING = { front: 'game.molotov.front', side: 'game.molotov.side', rear: 'game.molotov.rear' } as const satisfies Record<Facing, MessageKey>;
 
 /**
  * The Target Facing a shot from `fromHex` meets on the AFV `v`, for a hull hit and for a turret hit (C3.9: the DR decides which;
@@ -61,11 +60,12 @@ export function facingsFrom(env: QueryEnv, v: PieceId, fromHex: HexId): { hull: 
 
 /** "Final TK# 7 vs its front Target Facing", or the hull and turret numbers when they differ (C3.9: the DR decides which is hit). */
 export function tkForFacings(tk: (facing: Facing) => number, f: { hull: Facing; turret: Facing; sameHex: boolean }, sameHexWhy: string): string {
-  if (f.sameHex) return `Final TK# ${tk('rear')} (${sameHexWhy})`;
+  if (f.sameHex) return t('game.molotov.tkSameHex', { tk: tk('rear'), why: sameHexWhy });
   const hull = tk(f.hull);
   const turret = tk(f.turret);
-  if (hull === turret) return `Final TK# ${hull} vs its ${f.hull === f.turret ? f.hull : `${f.hull} (hull) or ${f.turret} (turret)`} Target Facing from this hex`;
-  return `Final TK# ${hull} on a hull hit (its ${f.hull} Target Facing), ${turret} on a turret hit (its ${f.turret}); hull or turret from the DR (ASLRB C3.9)`;
+  const facings = { hullFacing: t(FACING[f.hull]), turretFacing: t(FACING[f.turret]) };
+  if (hull === turret) return f.hull === f.turret ? t('game.molotov.tkFacing', { tk: hull, facing: facings.hullFacing }) : t('game.molotov.tkFacings', { tk: hull, ...facings });
+  return t('game.molotov.tkHullTurret', { hull, turret, ...facings });
 }
 
 /**
@@ -75,7 +75,7 @@ export function tkForFacings(tk: (facing: Facing) => number, f: { hull: Facing; 
 export function molTkShown(env: QueryEnv, v: PieceId, from: string, moving: boolean): { text: string; tk: number; sameHex: boolean; explain: string[] } {
   const f = facingsFrom(env, v, hexOfLoc(from));
   const at = (facing: Facing) => molTk(env, v, from, 'hull', facing, moving);
-  const text = tkForFacings((facing) => at(facing).tk, f, 'from its own hex a rear hit, ASLRB A22.612');
+  const text = tkForFacings((facing) => at(facing).tk, f, t('game.molotov.ownHexRear'));
   // The modifiers of the hull hit's number (the rear's +1 among them when that is the facing met).
   const explain = at(f.hull).explain.slice(1).map((x) => x.label);
   return { text, tk: at(f.hull).tk, sameHex: f.sameHex, explain };
@@ -105,20 +105,22 @@ export function molEntries(
       const d = defOf(env, p) as { fp?: number; hero?: { fp: number } };
       return { ...c, why, hex: hexOfLoc(locOf(env.state, p)!), notes: molCheckDrm(env, c.unit, !!decl.vsVehicle).notes, ownFp: (d.fp ?? d.hero?.fp ?? 0) > 0 };
     });
-  const entry = (label: string, decl: FireDeclaration, afvHint: (t: MolThrower | undefined) => string): MolEntry => {
+  /** The AFV's sentence (if any) before the thrower's. */
+  const after = (first: string, then: string) => (first ? `${first} ${then}` : then);
+  const entry = (label: string, decl: FireDeclaration, afvHint: (th: MolThrower | undefined) => string): MolEntry => {
     const throwers = throwersFor(decl);
-    const live = throwers.filter((t) => !t.why);
+    const live = throwers.filter((th) => !th.why);
     const vsAfv = !!decl.vsVehicle;
     let hint: string;
-    if (!throwers.length) hint = 'No unit of the Fire Group can throw a MOL: a MOL is an inherent SW of a Personnel unit (ASLRB A22.61)';
+    if (!throwers.length) hint = t('game.molotov.noThrower');
     else if (!live.length) {
-      const reasons = [...new Set(throwers.map((t) => t.why!))];
-      hint = reasons.length === 1 ? reasons[0]! : throwers.map((t) => `${name(t.unit)}: ${t.why}`).join(' · ');
-    } else if (live.length === 1) hint = `${afvHint(live[0])}${throwerHint(live[0]!, name(live[0]!.unit), vsAfv)}`;
-    else hint = `${afvHint(live[0])}Choose the thrower on the map: ${live.map((t) => `${name(t.unit)} dr ≤ ${t.need}`).join(', ')} (ASLRB A22.611); ${RISK}`;
+      const reasons = [...new Set(throwers.map((th) => th.why!))];
+      hint = reasons.length === 1 ? reasons[0]! : throwers.map((th) => t('game.molotov.unitWhy', { unit: name(th.unit), why: th.why! })).join(' · ');
+    } else if (live.length === 1) hint = after(afvHint(live[0]), throwerHint(live[0]!, name(live[0]!.unit), vsAfv));
+    else hint = after(afvHint(live[0]), t('game.molotov.chooseThrower', { throwers: live.map((th) => t('game.molotov.throwerNeed', { unit: name(th.unit), need: th.need })).join(', ') }));
     return { label, ...(decl.vsVehicle ? { vsVehicle: decl.vsVehicle } : {}), throwers, live, disabled: live.length === 0, hint };
   };
-  const out: MolEntry[] = [entry('Fire with a MOL', plain, () => '')];
+  const out: MolEntry[] = [entry(t('game.molotov.fire'), plain, () => '')];
   // At a Location where the side sees only AFVs (no "?", no Personnel, no unarmored vehicle) the IFT form harms nothing a
   // MOL may hit there: against an AFV the MOL is thrown by predesignating it (A22.612). Judged on the side's view alone.
   const shown = Object.values(env.state.pieces).filter((p) => p.side !== side && p.loc.kind === 'hex' && locOf(env.state, p) === plain.target && p.tags['wreck'] !== true);
@@ -126,27 +128,25 @@ export function molEntries(
   const unit = (p: (typeof shown)[number]) => ['squad', 'hs', 'crew', 'leader', 'unknown'].includes(defOf(env, p).kind) || isVehicleDef(defOf(env, p));
   if (shown.some(armored) && !shown.some((p) => unit(p) && !armored(p))) {
     const only = out[0]!;
-    out[0] = { ...only, live: [], disabled: true, hint: `Only AFVs are seen there: a MOL attacks an AFV by predesignating it, ${shown.filter(armored).map((p) => `"MOL at ${name(p.id)}"`).join(' or ')} (ASLRB A22.612); the IFT attack of "Fire with a MOL" is against non-armored units (A22.611)` };
+    out[0] = { ...only, live: [], disabled: true, hint: t('game.molotov.onlyAfvs', { entries: shown.filter(armored).map((p) => `"${t('game.molotov.molAt', { vehicle: name(p.id) })}"`).join(' or ') }) };
   }
   // The AFVs it may predesignate there (A22.612): one it sees (not unarmored, A7.308), or the 5/8" "?" (Q&A [K33] to A22.34).
   for (const v of ftVehicleTargets(env, plain.target, side)) {
     const p = env.state.pieces[v];
     if (v === FT_CONCEALED_VEHICLE) {
       out.push(
-        entry('MOL at the 5/8" "?" (an AFV, if one is there)', { ...plain, vsVehicle: v }, () =>
-          `Predesignate the concealed AFV that may be beneath: the attack's DR is a MOL To Kill DR on TK ${MOL_TK} (+2 Open-Topped or +1 CE, -2 moving, +1 vs its rear Target Facing, +1 from higher; ASLRB A22.612, C7.21, C7.22); a vehicle there loses its "?"; a Dummy stack is removed. `,
-        ),
+        entry(t('game.molotov.molAtConcealed'), { ...plain, vsVehicle: v }, () => t('game.molotov.concealedHint', { tk: MOL_TK })),
       );
       continue;
     }
     if (!p || !isVehicleDef(defOf(env, p)) || vehicle(env, p)?.unarmored || p.tags['wreck'] === true) continue;
     const moving = !!opts.moving?.includes(v) || inMotion(p) || isMovingTarget(p);
     out.push(
-      entry(`MOL at ${name(v)}`, { ...plain, vsVehicle: v }, (t) => {
-        const from = t ? locOf(env.state, env.state.pieces[t.unit]!) : null;
-        if (!from) return `MOL To Kill on TK ${MOL_TK} (ASLRB A22.612). `;
+      entry(t('game.molotov.molAt', { vehicle: name(v) }), { ...plain, vsVehicle: v }, (th) => {
+        const from = th ? locOf(env.state, env.state.pieces[th.unit]!) : null;
+        if (!from) return t('game.molotov.afvHint', { tk: MOL_TK });
         const k = molTkShown(env, v, from, moving);
-        return `${k.text}: TK ${MOL_TK}${k.explain.length ? `, ${k.explain.join(', ')}` : ''}; the attack's DR below it makes a burning wreck, equal eliminates (ASLRB A22.612, C7.5); otherwise its Vulnerable crew takes the Small Arms FP + 4 on the same DR, and the rest of the Location the Small Arms FP. `;
+        return k.explain.length ? t('game.molotov.afvHintFinalMods', { final: k.text, tk: MOL_TK, mods: k.explain.join(', ') }) : t('game.molotov.afvHintFinal', { final: k.text, tk: MOL_TK });
       }),
     );
   }
@@ -177,22 +177,22 @@ export const MOL_HANDLE_DIST = 0.4;
 export function molHandles(entry: MolEntry, name: (id: PieceId) => string): MolHandle[] {
   const perHex = new Map<HexId, number>();
   const counts = new Map<HexId, number>();
-  for (const t of entry.throwers) counts.set(t.hex, (counts.get(t.hex) ?? 0) + 1);
-  return entry.throwers.map((t) => {
-    const k = perHex.get(t.hex) ?? 0;
-    perHex.set(t.hex, k + 1);
-    const n = counts.get(t.hex)!;
+  for (const th of entry.throwers) counts.set(th.hex, (counts.get(th.hex) ?? 0) + 1);
+  return entry.throwers.map((th) => {
+    const k = perHex.get(th.hex) ?? 0;
+    perHex.set(th.hex, k + 1);
+    const n = counts.get(th.hex)!;
     const angle = n > 1 ? 120 + (120 * k) / (n - 1) : 180;
     return {
-      id: `mol-${t.unit}`,
-      unit: t.unit,
-      hex: t.hex,
+      id: `mol-${th.unit}`,
+      unit: th.unit,
+      hex: th.hex,
       angle,
       dist: MOL_HANDLE_DIST,
-      tag: t.why ? `${name(t.unit)} · NO MOL` : `${name(t.unit)} · dr ≤ ${t.need}`,
-      disabled: !!t.why,
-      hint: t.why ?? throwerHint(t, name(t.unit), !!entry.vsVehicle),
-      decl: t.decl,
+      tag: th.why ? t('game.molotov.tagNoMol', { unit: name(th.unit) }) : t('game.molotov.tagNeed', { unit: name(th.unit), need: th.need }),
+      disabled: !!th.why,
+      hint: th.why ?? throwerHint(th, name(th.unit), !!entry.vsVehicle),
+      decl: th.decl,
     };
   });
 }
@@ -205,23 +205,24 @@ export function molCardLine(env: QueryEnv, unit: PieceId): string | null {
   if (!['squad', 'hs', 'crew', 'leader', 'hero'].includes(d.kind)) return null;
   // A unit that cannot make a MOL Check at all just now shows why, not a need it cannot use (A22.61, A22.611).
   const none = isPrisoner(p)
-    ? 'a prisoner has none (ASLRB A20.5)'
+    ? 'game.molotov.cardPrisoner'
     : isUnarmedDef(env, p)
-      ? 'an Unarmed unit has none (ASLRB A20.551)'
+      ? 'game.molotov.cardUnarmed'
       : isBroken(p) && p.tags['berserk'] !== true
-        ? 'none while broken: only a Good Order unit uses one (ASLRB A22.61)'
+        ? 'game.molotov.cardBroken'
         : inMelee(env, locOf(env.state, p))
-          ? 'none in Close Combat (ASLRB A22.61)'
+          ? 'game.molotov.cardMelee'
           : isPinned(p)
-            ? 'none while pinned (ASLRB A7.8)'
+            ? 'game.molotov.cardPinned'
             : null;
-  if (none) return `MOL (inherent SW): ${none}`;
+  if (none) return t(none);
   const vsInf = 3 - molCheckDrm(env, unit, false).drm;
   const vsAfv = 3 - molCheckDrm(env, unit, true).drm;
-  const used = p.tags['molUsed'] === true ? '; made its MOL Check this phase: no other SW (ASLRB A22.611)' : '';
-  const dff = p.tags['molDff'] === true ? '; checked in Defensive First Fire: no MOL in Final Fire (ASLRB A22.611)' : '';
-  const need = (n: number) => (n >= 1 ? `dr ≤ ${n}` : 'cannot pass');
-  return `MOL (inherent SW): MOL Check ${need(vsInf)} vs a non-AFV, ${need(vsAfv)} vs an AFV (${sign(4)} FP in a PBF/TPBF attack, ASLRB A22.6, A22.611)${used}${dff}`;
+  const used = p.tags['molUsed'] === true;
+  const dff = p.tags['molDff'] === true;
+  const need = (n: number) => (n >= 1 ? t('game.molotov.cardNeed', { need: n }) : t('game.molotov.cardCannotPass'));
+  const needs = { inf: need(vsInf), afv: need(vsAfv), fp: sign(4) };
+  return t(used ? (dff ? 'game.molotov.cardUsedDff' : 'game.molotov.cardUsed') : dff ? 'game.molotov.cardDff' : 'game.molotov.card', needs);
 }
 
 /**
@@ -236,7 +237,13 @@ export function flameTkDetail(p: Record<string, unknown>): string {
   const mods = labels(p['explain']).slice(1);
   const drm = (p['drm'] as number | undefined) ?? 0;
   const drmx = labels(p['drmExplain']);
-  return `${mol ? 'MOL' : 'Flamethrower'} TK ${p['tk']}${mods.length ? ` ${mods.join(', ')}` : ''} = Final TK ${tk}${drm ? ` · DRM ${drm > 0 ? '+' : ''}${drm}${drmx.length ? ` (${drmx.join(', ')})` : ''}` : ''} · destroys at or below ${tk}${mol ? ': below a burning wreck, equal eliminated (ASLRB A22.612, C7.5)' : ' (ASLRB C7.5)'}`;
+  const basic = String(p['tk']);
+  const weapon = mods.length
+    ? t(mol ? 'game.molotov.detailMolMods' : 'game.molotov.detailFtMods', { tk: basic, mods: mods.join(', ') })
+    : t(mol ? 'game.molotov.detailMol' : 'game.molotov.detailFt', { tk: basic });
+  if (!drm) return t(mol ? 'game.molotov.detailMolFinal' : 'game.molotov.detailFtFinal', { weapon, final: tk });
+  const drmText = `${drm > 0 ? '+' : ''}${drm}${drmx.length ? ` (${drmx.join(', ')})` : ''}`;
+  return t(mol ? 'game.molotov.detailMolFinalDrm' : 'game.molotov.detailFtFinalDrm', { weapon, final: tk, drm: drmText });
 }
 
 /**
@@ -244,5 +251,5 @@ export function flameTkDetail(p: Record<string, unknown>): string {
  * the +2 and its chance; or why that unit cannot. `kindleNeed` is the row's DR without the MOL.
  */
 export function kindleMolNote(why: string | null, checkNeed: number, kindleNeed: number, chance: (need: number) => string): string {
-  return why ? `(${why})` : `· Check dr ≤ ${checkNeed}, then DR ≥ ${kindleNeed - 2} · ${chance(kindleNeed - 2)}`;
+  return why ? `(${why})` : `· ${t('game.molotov.kindle', { check: checkNeed, kindle: kindleNeed - 2, chance: chance(kindleNeed - 2) })}`;
 }

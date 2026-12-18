@@ -15,6 +15,7 @@ import { useOnlineGame } from '../game/onlineSession';
 import { scenarioForMatch } from './scenarios';
 import { ReplayBoard } from './ReplayBoard';
 import { SsSettings } from '../superSpectator/SsSettings';
+import { t } from '../i18n';
 
 export function PublicReplay() {
   const { id } = useParams<{ id: string }>();
@@ -52,20 +53,20 @@ export function PublicReplay() {
   }, [id, closed, match?.recording?.initialRuntimeId]);
   // Reading a report is open to all; replaying the recording asks for an account.
   if (auth.status === 'signed-out') return <Navigate to={loginPath(location.pathname)} replace />;
-  if (match === undefined || auth.status === 'loading') return <div className="gate"><div className="gate-card"><p>Reading the recording…</p></div></div>;
-  if (!match || !scenario || match.visibility !== 'public') return <div className="gate"><div className="gate-card"><h1>Replay unavailable</h1><p>This match is private or no longer exists.</p><Link to="/" className="btn">Open ASL</Link></div></div>;
+  if (match === undefined || auth.status === 'loading') return <div className="gate"><div className="gate-card"><p>{t('match.publicReplay.reading')}</p></div></div>;
+  if (!match || !scenario || match.visibility !== 'public') return <div className="gate"><div className="gate-card"><h1>{t('match.publicReplay.unavailable')}</h1><p>{t('match.publicReplay.private')}</p><Link to="/" className="btn">Open ASL</Link></div></div>;
   // A live match under the views model keeps its recording closed: watchers follow the public view of the position.
   if (match.model === 'views' && match.status === 'active') return <LiveBoard matchId={match && id ? id : ''} match={match} scenario={scenario} />;
   if (loadError) return <div className="gate"><p>{loadError}</p></div>;
-  if (!actions) return <div className="gate"><div className="gate-card"><p>Reading the recording…</p></div></div>;
+  if (!actions) return <div className="gate"><div className="gate-card"><p>{t('match.publicReplay.reading')}</p></div></div>;
   return <ReplayBoard matchId={id ?? ''} match={match} scenario={scenario} actions={actions} />;
 }
 
 function LiveBoard({ matchId, match, scenario }: { matchId: string; match: MatchDoc; scenario: ScenarioDef }) {
   const navigate = useNavigate();
   const live = useOnlineGame(matchId, scenario, null);
-  if (live.loadError) return <div className="gate"><div className="gate-card"><h1>Replay unavailable</h1><p>{live.loadError}</p></div></div>;
-  if (!live.ready) return <div className="gate"><div className="gate-card"><p>Reading the position…</p></div></div>;
-  const session = { ...live, act: () => 'You are watching this match', check: () => 'You are watching this match' };
-  return <><GameScreen scenario={scenario} players={seatNames(match)} session={session} matchId={undefined} viewKey={`watch.${matchId}`} onQuit={() => navigate(-1)} settingsExtra={<SsSettings matchId={matchId} match={match} on={false} />} /><div className="replay-controls"><div className="replay-head"><div className="replay-title"><b>{match.scenarioTitle}</b><span>Live · what both players can see</span></div></div></div></>;
+  if (live.loadError) return <div className="gate"><div className="gate-card"><h1>{t('match.publicReplay.unavailable')}</h1><p>{live.loadError}</p></div></div>;
+  if (!live.ready) return <div className="gate"><div className="gate-card"><p>{t('match.publicReplay.readingPosition')}</p></div></div>;
+  const session = { ...live, act: () => t('match.publicReplay.watching'), check: () => t('match.publicReplay.watching') };
+  return <><GameScreen scenario={scenario} players={seatNames(match)} session={session} matchId={undefined} viewKey={`watch.${matchId}`} onQuit={() => navigate(-1)} settingsExtra={<SsSettings matchId={matchId} match={match} on={false} />} /><div className="replay-controls"><div className="replay-head"><div className="replay-title"><b>{match.scenarioTitle}</b><span>{t('match.publicReplay.live')}</span></div></div></div></>;
 }

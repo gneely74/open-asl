@@ -1,5 +1,6 @@
 import type { Decision, HexId, Piece, PieceId, QueryEnv, SideId } from '@asl/engine';
 import { HARDEN_DECISION, actionIllegal, carriedBy, carrierOf, defLabel, defOf, directorIllegal, hexNamer, isHeroDef, isHeroic, locOf, statics, type FireMode, type HardenQuestion } from '@asl/rules';
+import { t } from '../i18n';
 
 /*
  * Full ASL Heat of Battle in the app (ASLRB A15.1–A15.5, A17.2): the Battle Hardening question on the unit's wheel, a
@@ -23,7 +24,7 @@ export function counterShort(env: QueryEnv, defId: string): string {
   if (!d) return defId;
   if (d.kind === 'leader' && (d as { hero?: { fp: number; range: number } }).hero) {
     const h = (d as { hero: { fp: number; range: number } }).hero;
-    return `hero ${h.fp}-${h.range}-${d.morale}`;
+    return t('game.heatOfBattle.hero', { numbers: `${h.fp}-${h.range}-${d.morale}` });
   }
   return defLabel(d).replace(/ leader$/, '');
 }
@@ -32,7 +33,7 @@ export function unitShort(env: QueryEnv, p: Piece | undefined): string {
   if (!p) return '?';
   if (woundedHeroFace(p) && isHeroDef(env, p)) {
     const d = defOf(env, p) as { hero: { fp: number; range: number }; morale: number };
-    return `wounded hero ${d.hero.fp}-${d.hero.range - 1}-${d.morale - 1}`;
+    return t('game.heatOfBattle.woundedHero', { numbers: `${d.hero.fp}-${d.hero.range - 1}-${d.morale - 1}` });
   }
   return counterShort(env, p.defId);
 }
@@ -65,7 +66,7 @@ export function hardenCauseText(env: QueryEnv, q: HardenQuestion & { hex: HexId 
 
 /** The label of the Battle Hardening a unit is offered: "4-4-7 → 4-5-8", "8-1 → 9-1" or "Fanatic" (A15.3, A10.8). */
 export function hardenLabel(env: QueryEnv, q: HardenQuestion): string {
-  return q.to === 'fanatic' ? 'Battle Harden: Fanatic (A15.3, A10.8)' : `Battle Harden: ${counterShort(env, q.from)} → ${counterShort(env, q.to)} (A15.3)`;
+  return q.to === 'fanatic' ? t('game.heatOfBattle.hardenFanatic') : t('game.heatOfBattle.harden', { from: counterShort(env, q.from), to: counterShort(env, q.to) });
 }
 
 /** The wheel entries on the unit asked about Battle Hardening: accept or refuse (ASLRB A15.3). */
@@ -76,18 +77,18 @@ export function hardenEntries(env: QueryEnv, d: Decision | null | undefined, own
   const refuse = { type: 'hob.harden', accept: false };
   const what =
     q.to === 'fanatic'
-      ? `It becomes Fanatic (Morale +1, ASLRB A10.8) and, if broken or pinned, rallies; no loftier status by another Battle Hardening (A15.3)`
-      : `It is exchanged for an unbroken, unpinned ${counterShort(env, q.to)}${statics(env).counters[q.to]?.kind === 'leader' ? '' : ' of the same size'}, keeping its fire and move status (A15.3)`;
+      ? t('game.heatOfBattle.fanaticHint')
+      : t(statics(env).counters[q.to]?.kind === 'leader' ? 'game.heatOfBattle.exchangedLeader' : 'game.heatOfBattle.exchanged', { to: counterShort(env, q.to) });
   return [
     { label: hardenLabel(env, q), icon: '▲', action: accept, hint: `${hardenCauseText(env, q)} ${what}`, why: check(accept) },
-    { label: 'Refuse Battle Hardening (A15.3)', icon: '✖', action: refuse, hint: 'Battle Hardening can be refused: the unit stays as it is (ASLRB A15.3)', why: check(refuse) },
+    { label: t('game.heatOfBattle.refuse'), icon: '✖', action: refuse, hint: t('game.heatOfBattle.refuseHint'), why: check(refuse) },
   ];
 }
 
 /** The map mark of the Battle Hardening question: the unit's hex, ringed, with what the wheel offers. */
 export function hardenMark(env: QueryEnv, d: Decision | null | undefined, owner: SideId | null | undefined): { hex: HexId; text: string } | null {
   const q = hardenQuestion(env, d, owner);
-  return q ? { hex: q.hex, text: 'Battle Harden? · wheel' } : null;
+  return q ? { hex: q.hex, text: t('game.heatOfBattle.hardenMark') } : null;
 }
 
 // ------------------------------------------------------------------ the heroic DRM in fire (A15.21, A15.24, A7.531)
@@ -117,14 +118,14 @@ export function heroicFireWays(
   const drmText = (n: number) => (n > 0 ? `+${n}` : n === 0 ? '±0' : String(n));
   return {
     direct: {
-      label: `Directed by the heroic ${short}: ${drmText(ldrm)} (A7.531)`,
+      label: t('game.heatOfBattle.directed', { leader: short, drm: drmText(ldrm) }),
       why: directorIllegal(env, leader.id, opts.mode, opts.parts ?? firers, opts.rofShot),
-      hint: 'His leadership DRM directs the Fire Group in his Location; then his heroic -1 does not apply (ASLRB A15.21, A7.531)',
+      hint: t('game.heatOfBattle.directedHint'),
     },
     heroic: {
-      label: `Heroic ${short}: -1 (A15.24)`,
+      label: t('game.heatOfBattle.heroic', { leader: short }),
       why: actionIllegal(env, [leader.id]) ?? opts.probe([...firers.filter((f) => f !== leader.id), leader.id]),
-      hint: 'He fires his inherent FP in the attack and gives it -1 for the hero, wherever the Fire Group is; no leadership DRM then (ASLRB A15.21, A15.24)',
+      hint: t('game.heatOfBattle.heroicHint'),
     },
   };
 }
@@ -151,12 +152,12 @@ export function carryEntries(env: QueryEnv, d: Decision | null | undefined, owne
     const loc = locOf(env.state, w);
     for (const c of here.filter((x) => ['squad', 'hs', 'crew'].includes(kindOf(x)) && locOf(env.state, x) === loc)) {
       const action = { type: 'wound.carry', unit: w.id, by: c.id };
-      const who = wounded.length > 1 ? `${unitShort(env, w)}: be` : 'Be';
+      const carrier = unitShort(env, c);
       out.push({
-        label: `${who} carried by the ${unitShort(env, c)} (5 PP, A17.2)`,
+        label: wounded.length > 1 ? t('game.heatOfBattle.carriedWho', { wounded: unitShort(env, w), carrier }) : t('game.heatOfBattle.carried', { carrier }),
         icon: '⇡',
         action,
-        hint: `The ${unitShort(env, c)} carries him for five PP: they move as one stack on its MF, its portage five PP more (a MF less for each PP over its IPC); his 2 MF leader bonus still applies (ASLRB A17.2, A4.42)`,
+        hint: t('game.heatOfBattle.carriedHint', { carrier }),
         why: check(action),
       });
     }
@@ -188,14 +189,14 @@ export const berserkMarker = (p: Piece): string | null => (p.tags['berserk'] ===
 /** The StackPeek lines of a hero, a heroic leader, a berserk unit, a carried man and his carrier, each with its marker. */
 export function hobLines(env: QueryEnv, p: Piece): { label: string; marker?: string }[] {
   const out: { label: string; marker?: string }[] = [];
-  if (p.tags['berserk'] === true) out.push({ label: 'Berserk: Morale 10, 8 MF; charges at the start of its MPh (A15.4)', marker: 'Berserk' });
-  if (isHeroDef(env, p)) out.push({ label: 'Hero: -1 to any attack he is part of (A15.24)' });
+  if (p.tags['berserk'] === true) out.push({ label: t('game.heatOfBattle.berserkLine'), marker: 'Berserk' });
+  if (isHeroDef(env, p)) out.push({ label: t('game.heatOfBattle.heroLine') });
   else if (isHeroic(p))
-    out.push({ label: 'Hero: -1 to any attack he is part of (A15.24); he directs with his leadership or fires with his heroic DRM, never both (A15.21)', ...(p.tags['wounds'] ? {} : { marker: 'Heroic' }) });
+    out.push({ label: t('game.heatOfBattle.heroicLine'), ...(p.tags['wounds'] ? {} : { marker: 'Heroic' }) });
   const by = carrierOf(env, p.id);
-  if (by) out.push({ label: `carried by the ${unitShort(env, env.state.pieces[by])} (A17.2)` });
+  if (by) out.push({ label: t('game.heatOfBattle.carriedLine', { carrier: unitShort(env, env.state.pieces[by]) }) });
   const carried = carriedBy(env, p.id);
-  if (carried.length) out.push({ label: `carrying the wounded ${carried.map((c) => unitShort(env, env.state.pieces[c])).join(', ')}: 5 PP (A17.2)` });
+  if (carried.length) out.push({ label: t('game.heatOfBattle.carryingLine', { wounded: carried.map((c) => unitShort(env, env.state.pieces[c])).join(', ') }) });
   return out;
 }
 
@@ -221,10 +222,8 @@ export function ccHeroicChips(env: QueryEnv, at: { attackers: PieceId[]; heroic?
       return {
         unit: p.id,
         on,
-        label: on ? `Heroic ${short}: -1 (A15.24)` : `Leadership ${short} (A15.21)`,
-        hint: on
-          ? 'His heroic -1 applies to this attack instead of his leadership DRM (ASLRB A15.21, A15.24). Click for his leadership instead'
-          : 'His leadership DRM applies to this attack. Click to use his heroic -1 instead: a heroic leader may not combine the two (ASLRB A15.21, A15.24)',
+        label: on ? t('game.heatOfBattle.heroic', { leader: short }) : t('game.heatOfBattle.leadership', { leader: short }),
+        hint: on ? t('game.heatOfBattle.chipHeroicHint') : t('game.heatOfBattle.chipLeadershipHint'),
       };
     });
 }

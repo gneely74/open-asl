@@ -1,5 +1,6 @@
 import type { Action, GameState, Piece, QueryEnv } from '@asl/engine';
 import { defOf, deployLeaders, pieceLabel, squadOf, statics, swHeldBy } from '@asl/rules';
+import { t } from '../i18n';
 
 /** One choice of a Deploy entry: the leader who directs it, and the action it sends. */
 export interface DeployOption {
@@ -42,7 +43,9 @@ export function deployEntries(env: QueryEnv, state: GameState, legal: Action[], 
       const m = defOf(env, sq) as { morale: number; reducesTo?: string };
       const morale = env.query('unit.morale', { unit: sq.id }, m.morale);
       const hs = m.reducesTo ? (counters[m.reducesTo] as { fp: number; range: number; morale: number } | undefined) : undefined;
-      const label = `Deploy ${short(env, sq)}${hs ? ` into two ${sf(hs)}` : ''}`;
+      const label = hs ? t('game.deployEntries.deployInto', { squad: short(env, sq), hs: sf(hs) }) : t('game.deployEntries.deploy', { squad: short(env, sq) });
+      /** The leader directing each option, as the entry names him when he is the only one. */
+      const directors: string[] = [];
       const options = legal
         .filter((a) => a.type === 'rally.deploy' && a['unit'] === sq.id)
         .map((a): DeployOption => {
@@ -51,21 +54,23 @@ export function deployEntries(env: QueryEnv, state: GameState, legal: Action[], 
           const signed = `${drm >= 0 ? '+' : ''}${drm}`;
           // The squad detonates a Set DC: the owner records which HS keeps the ability (Q&A [An92] to A23.7).
           const keep = a['dcKeep'] as 'first' | 'second' | undefined;
-          const keepLabel = keep === 'first' ? ' · this counter keeps the Set DC detonation' : keep === 'second' ? ' · the new HS keeps the Set DC detonation' : '';
-          const keepHint = keep ? `; it detonates a Set DC, and ${keep === 'first' ? 'the HS on this counter' : 'the new HS'} keeps that ability, the other none (Q&A to ASLRB A23.7)` : '';
+          const leader = short(env, l);
+          const director = t(keep === 'first' ? 'game.deployEntries.directorKeepFirst' : keep === 'second' ? 'game.deployEntries.directorKeepSecond' : 'game.deployEntries.director', { leader, drm: signed, ntc: morale - drm });
+          directors.push(director);
           return {
-            label: `Directed by ${short(env, l)} (${signed}): NTC ≤ ${morale - drm}${keepLabel}`,
-            hint: `NTC: DR ${signed} ≤ Morale ${morale}. Pass or fail, the squad and the ${short(env, l)} take no other action this RPh (ASLRB A1.31)${keepHint}`,
+            label: t('game.deployEntries.directedBy', { director }),
+            hint: t(keep === 'first' ? 'game.deployEntries.hintKeepFirst' : keep === 'second' ? 'game.deployEntries.hintKeepSecond' : 'game.deployEntries.hint', { drm: signed, morale, leader }),
             action: { type: 'rally.deploy', unit: sq.id, leader: l.id, second: (a['second'] as string[] | undefined) ?? [], ...(keep ? { dcKeep: keep } : {}) },
             askSplit: swHeldBy(state, sq.id).length >= 2,
           };
         });
       if (options.length) {
-        out.push({ kind: 'deploy', label: options.length === 1 ? `${label} (${options[0]!.label.replace(/^Directed by /, '')})` : `${label}…`, hint: options.length === 1 ? options[0]!.hint : 'Pick the leader who directs the NTC (ASLRB A1.31)', disabled: false, options });
+        const one = hs ? t('game.deployEntries.deployIntoBy', { squad: short(env, sq), hs: sf(hs), director: directors[0]! }) : t('game.deployEntries.deployBy', { squad: short(env, sq), director: directors[0]! });
+        out.push({ kind: 'deploy', label: options.length === 1 ? one : `${label}…`, hint: options.length === 1 ? options[0]!.hint : t('game.deployEntries.pickLeader'), disabled: false, options });
         continue;
       }
       const why = check({ type: 'rally.deploy', unit: sq.id, leader: deployLeaders(env, sq.id)[0]?.id ?? null });
-      out.push({ kind: 'deploy', label, hint: why ?? 'Not now', disabled: true, options: [] });
+      out.push({ kind: 'deploy', label, hint: why ?? t('game.deployEntries.notNow'), disabled: true, options: [] });
     }
   }
   const hs = unitsHere.filter((p) => p.side === side && p.loc.kind === 'hex' && defOf(env, p).kind === 'hs').sort(byId);
@@ -74,17 +79,20 @@ export function deployEntries(env: QueryEnv, state: GameState, legal: Action[], 
     for (let j = i + 1; j < hs.length; j++) {
       const [a, b] = [hs[i]!, hs[j]!];
       const sq = a.defId === b.defId ? squadOf(env, a.defId) : null;
-      const into = sq && counters[sq] ? ` into a ${sf(counters[sq] as { fp: number; range: number; morale: number })}` : '';
-      const label = `Recombine ${short(env, a)} + ${short(env, b)}${into}`;
+      const into = sq && counters[sq] ? sf(counters[sq] as { fp: number; range: number; morale: number }) : null;
+      const pair = { a: short(env, a), b: short(env, b) };
+      const label = into ? t('game.deployEntries.recombineInto', { ...pair, squad: into }) : t('game.deployEntries.recombine', pair);
       const offer = legal.find((x) => x.type === 'rally.recombine' && (x['units'] as string[]).join() === [a.id, b.id].join());
       if (offer) {
         const l = state.pieces[offer['leader'] as string]!;
-        const hint = `Their sole action this RPh; the ${short(env, l)} may do nothing else this RPh but permit other Recombinations here (ASLRB A1.32). No casualty.`;
-        out.push({ kind: 'recombine', label: `${label} (${short(env, l)} permits)`, hint, disabled: false, options: [{ label: `${short(env, l)} permits`, hint, action: { type: 'rally.recombine', units: [a.id, b.id], leader: l.id }, askSplit: false }] });
+        const leader = short(env, l);
+        const hint = t('game.deployEntries.recombineHint', { leader });
+        const permitted = into ? t('game.deployEntries.recombineIntoPermits', { ...pair, squad: into, leader }) : t('game.deployEntries.recombinePermits', { ...pair, leader });
+        out.push({ kind: 'recombine', label: permitted, hint, disabled: false, options: [{ label: t('game.deployEntries.permits', { leader }), hint, action: { type: 'rally.recombine', units: [a.id, b.id], leader: l.id }, askSplit: false }] });
         continue;
       }
       const why = check({ type: 'rally.recombine', units: [a.id, b.id], leader: leader?.id ?? null });
-      out.push({ kind: 'recombine', label, hint: why ?? 'Not now', disabled: true, options: [] });
+      out.push({ kind: 'recombine', label, hint: why ?? t('game.deployEntries.notNow'), disabled: true, options: [] });
     }
   return out;
 }

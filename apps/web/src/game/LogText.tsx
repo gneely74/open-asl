@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Die } from '../fx/DiceTray';
+import { t } from '../i18n';
 
 /**
  * The rolls a log line writes out, as the log draws them:
@@ -14,8 +15,8 @@ const KEEPS_ROF = /keeps ROF \($/;
 
 function LogDie({ value, colored, rof }: { value: number; colored?: boolean; rof?: boolean }) {
   return (
-    <span className="log-die" title={`${colored ? 'colored' : 'white'} die: ${value}${rof ? ': keeps ROF' : ''}`}>
-      <Die value={value} colored={colored} {...(rof ? { ring: 'keeps ROF', ringTone: 'rof' as const } : {})} />
+    <span className="log-die" title={colored ? t(rof ? 'game.logText.coloredDieKeepsRof' : 'game.logText.coloredDie', { value }) : t(rof ? 'game.logText.whiteDieKeepsRof' : 'game.logText.whiteDie', { value })}>
+      <Die value={value} colored={colored} {...(rof ? { ring: t('game.logText.keepsRof'), ringTone: 'rof' as const } : {})} />
     </span>
   );
 }

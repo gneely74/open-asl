@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Action, Decision, QueryEnv, SideId } from '@asl/engine';
 import { SECRET_LENGTH_DECISION, secretLengthParams, statics } from '@asl/rules';
+import { t } from '../i18n';
 
 /*
  * The secret game length on screen (S36 SSR 1): before setup, how long the game will be, which sets the boards in play
@@ -41,10 +42,10 @@ export function useGameLengthPicker({ env, decision, owner, run }: Args): GameLe
         {p.options.map((o, i) => (
           <li key={o.label} className={option === i ? 'on' : ''}>
             <button className={`ghost small ${option === i ? 'on' : ''}`} onClick={() => setOption(i)}>
-              {o.label} turns
+              {t('panels.gameLengthPicker.turns', { turns: o.label })}
             </button>
             <span className="muted small">
-              {' '}Boards: {o.boards} · Remove: {o.remove?.length ? o.remove.map((r) => `${r.count > 1 ? `${r.count} × ` : ''}${name(r.def)}`).join(', ') : 'nothing'}
+              {' '}{o.remove?.length ? t('panels.gameLengthPicker.boardsRemove', { boards: o.boards, remove: o.remove.map((r) => `${r.count > 1 ? `${r.count} × ` : ''}${name(r.def)}`).join(', ') }) : t('panels.gameLengthPicker.boardsRemoveNothing', { boards: o.boards })}
             </span>
           </li>
         ))}
@@ -54,11 +55,11 @@ export function useGameLengthPicker({ env, decision, owner, run }: Args): GameLe
   return {
     panel,
     confirm: {
-      label: 'Record game length',
+      label: t('panels.gameLengthPicker.record'),
       icon: '✔',
-      blocked: option === null ? 'Choose the game length' : null,
+      blocked: option === null ? t('panels.gameLengthPicker.choose') : null,
       onClick: () => option !== null && run({ type: 'length.choose', option }),
-      hint: 'Lock in the game length (secret until the German setup is done)',
+      hint: t('panels.gameLengthPicker.recordHint'),
     },
   };
 }

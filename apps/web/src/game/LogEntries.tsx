@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import { Emblem } from '../fx/TurnChit';
 import { NATION, type LogLine, type LogRow, type LogSection } from './describe';
 import { LogText } from './LogText';
+import { t, type MessageKey } from '../i18n';
 
 /** A counter nationality's emblem, as a small chit at the start of a log line. */
 export function NationBadge({ nation }: { nation: string | undefined }) {
@@ -31,11 +32,18 @@ const expandable = (entry: LogLine[]) => entry.length > 1 || entry.some((l) => l
 /** A modifier's chip, tinted by its sign: "+2 TEM (trench)", "-1 vs FT possessor", "x2 Point Blank Fire". */
 function Mod({ label }: { label: string }) {
   const sign = /^\s*\+/.test(label) ? 'plus' : /^\s*[-−]/.test(label) ? 'minus' : label === 'none' ? 'zero' : '';
-  return <span className={`log-mod ${sign}`}>{label === 'none' ? 'no modifiers' : label}</span>;
+  return <span className={`log-mod ${sign}`}>{label === 'none' ? t('game.logEntries.noModifiers') : label}</span>;
 }
 
 /** What a line without rows is called in the expanded entry. */
-const KIND_ROW: Record<LogLine['kind'], string> = { fire: 'After', check: 'Check', move: 'Move', info: 'Then', cc: 'CC', end: 'End', phase: '' };
+const KIND_ROW = {
+  fire: 'game.logEntries.rowAfter',
+  check: 'game.logEntries.rowCheck',
+  move: 'game.logEntries.rowMove',
+  info: 'game.logEntries.rowThen',
+  cc: 'game.logEntries.rowCc',
+  end: 'game.logEntries.rowEnd',
+} as const satisfies Record<Exclude<LogLine['kind'], 'phase'>, MessageKey>;
 
 function Row({ row }: { row: LogRow }) {
   return (
@@ -55,12 +63,12 @@ function LogCard({ entry, onClose }: { entry: LogLine[]; onClose: () => void }) 
   const [head, ...rest] = entry as [LogLine, ...LogLine[]];
   const rowsOf = (l: LogLine, first: boolean): LogRow[] => {
     if (l.rows?.length) return l.rows;
-    const own: LogRow[] = first ? [] : [{ k: KIND_ROW[l.kind], v: l.text.trim() }];
-    return l.detail ? [...own, { k: 'Notes', v: l.detail }] : own;
+    const own: LogRow[] = first ? [] : [{ k: l.kind === 'phase' ? '' : t(KIND_ROW[l.kind]), v: l.text.trim() }];
+    return l.detail ? [...own, { k: t('game.logEntries.rowNotes'), v: l.detail }] : own;
   };
   return (
     <div className={`log-card side-${head.nation ?? 'none'}`}>
-      <button type="button" className="log-card-title" onClick={onClose} title="Collapse">
+      <button type="button" className="log-card-title" onClick={onClose} title={t('game.logEntries.collapse')}>
         <NationBadge nation={head.nation} />
         <span className="log-card-name">
           <LogText text={head.title ?? head.text.trim()} />
@@ -127,7 +135,7 @@ export function LogSections({
           {sec.head?.phase ? (
             <h4 className={`log-head side-${sec.head.phase.side}`}>
               <NationBadge nation={sec.head.nation} />
-              <span className="log-turn">Turn {sec.head.phase.turn}</span>
+              <span className="log-turn">{t('game.logEntries.turn', { turn: sec.head.phase.turn })}</span>
               <span className="log-side">{sideName(sec.head.phase.side)}</span>
               <span className="log-phase-name">{sec.head.phase.name}</span>
             </h4>
@@ -154,7 +162,7 @@ export function LogSections({
                           role: 'button',
                           tabIndex: 0,
                           'aria-expanded': more ? false : undefined,
-                          title: more ? (los ? 'Show every modifier, and the LOS on the map' : 'Show every modifier') : reviewing ? 'Hide the LOS' : head.kind === 'fire' ? "Show this shot's LOS on the map" : 'Show the Interdiction LOS on the map',
+                          title: more ? (los ? t('game.logEntries.showModifiersLos') : t('game.logEntries.showModifiers')) : reviewing ? t('game.logEntries.hideLos') : head.kind === 'fire' ? t('game.logEntries.showShotLos') : t('game.logEntries.showInterdictionLos'),
                         }
                       : {})}
                   >

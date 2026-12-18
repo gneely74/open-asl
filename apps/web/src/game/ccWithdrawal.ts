@@ -15,6 +15,7 @@ import {
   type AnnounceOption,
   type WithdrawCandidate,
 } from '@asl/rules';
+import { t } from '../i18n';
 
 /*
  * Full ASL Withdrawal from Melee in the app (ASLRB A11.2, A11.16, A11.21, A11.22, A11.41, A11.8). The announcement is made
@@ -37,7 +38,7 @@ export function announceViews(env: QueryEnv, side: SideId): AnnounceView[] {
   return announceOptions(env, side).map((o) => ({
     ...o,
     label: pieceLabel(env, env.state.pieces[o.unit]).replace(/^\S+ /, ''),
-    withdrawWhy: o.forced ? 'Broken in Melee: must attempt to Withdraw (ASLRB A11.16)' : o.withdraw,
+    withdrawWhy: o.forced ? t('game.ccWithdrawal.forced') : o.withdraw,
     soloWhy: o.solo,
   }));
 }
@@ -50,7 +51,7 @@ export function announcedOf(env: QueryEnv, hex: string): { withdraw: PieceId[]; 
 
 /** The keep options of a withdrawer, as the overlay names them ("keeps LMG", "keeps nothing"). */
 export function keepLabel(env: QueryEnv, keep: PieceId[]): string {
-  return keep.length ? `keeps ${keep.map((w) => pieceLabel(env, env.state.pieces[w]).replace(/^\S+ /, '')).join(', ')}` : 'keeps no SW';
+  return keep.length ? t('game.ccWithdrawal.keeps', { sw: keep.map((w) => pieceLabel(env, env.state.pieces[w]).replace(/^\S+ /, '')).join(', ') }) : t('game.ccWithdrawal.keepsNone');
 }
 
 /** What the withdrawal decision on top is about, for the overlay's banner; null when there is none for this browser. */
@@ -60,15 +61,15 @@ export function withdrawBanner(env: QueryEnv, d: Decision | undefined, sideName:
   const cands = withdrawCandidates(env, d);
   if (d.data?.['reason'] === 'infiltration') {
     const dr = d.data?.['dr'];
-    return `Original ${dr}: Infiltration (A11.22). ${sideName(d.owner)} may withdraw ${cands.map((c) => name(c.unit)).join(', ')} at once, before any other attack: drag one into the Withdraw zone, then click its Location on the map; or stay.`;
+    return t('game.ccWithdrawal.infiltration', { dr: String(dr), side: sideName(d.owner), units: cands.map((c) => name(c.unit)).join(', ') });
   }
   const must = cands.filter((c) => c.must);
   const opt = cands.filter((c) => !c.must);
   const parts: string[] = [];
-  if (must.length) parts.push(`${must.map((c) => name(c.unit)).join(', ')} must withdraw now (${must.some((c) => c.reason === 'broken') ? 'A11.16' : 'A11.2'}): click it in the Withdraw zone, then its Location on the map`);
-  if (opt.some((c) => c.reason === 'ambush')) parts.push(`the ambusher may withdraw before Melee (A11.41): ${opt.filter((c) => c.reason === 'ambush').map((c) => name(c.unit)).join(', ')}`);
-  if (opt.some((c) => c.reason === 'street')) parts.push(`Street Fighters may return to the Location they came from (A11.8): ${opt.filter((c) => c.reason === 'street').map((c) => name(c.unit)).join(', ')}`);
-  return parts.length ? `End of the Close Combat: ${parts.join('; ')}.` : null;
+  if (must.length) parts.push(t(must.some((c) => c.reason === 'broken') ? 'game.ccWithdrawal.mustBroken' : 'game.ccWithdrawal.must', { units: must.map((c) => name(c.unit)).join(', ') }));
+  if (opt.some((c) => c.reason === 'ambush')) parts.push(t('game.ccWithdrawal.ambusher', { units: opt.filter((c) => c.reason === 'ambush').map((c) => name(c.unit)).join(', ') }));
+  if (opt.some((c) => c.reason === 'street')) parts.push(t('game.ccWithdrawal.street', { units: opt.filter((c) => c.reason === 'street').map((c) => name(c.unit)).join(', ') }));
+  return parts.length ? t('game.ccWithdrawal.endOfCc', { parts: parts.join('; ') }) : null;
 }
 
 /** The withdrawal candidates of the decision on top (the ambusher's declaration included, A11.41). */
@@ -95,10 +96,10 @@ export function withdrawMarks(env: QueryEnv, d: Decision | undefined, unit: Piec
     else m.ground = { to: dest.to, cx: dest.cx };
     marks.set(hex, m);
   }
-  const verb = c.reason === 'street' ? 'return' : 'withdraw';
+  const street = c.reason === 'street';
   for (const m of marks.values()) {
-    const parts = [...(m.ground ? [m.ground.cx ? 'CX' : ''] : []), ...m.levels.map((l) => `level ${l.level}${l.cx ? ' CX' : ''}`)].filter(Boolean);
-    m.text = `${verb}${parts.length ? ` · ${parts.join(' / ')}` : ''}`;
+    const parts = [...(m.ground ? [m.ground.cx ? t('game.ccWithdrawal.cx') : ''] : []), ...m.levels.map((l) => t(l.cx ? 'game.ccWithdrawal.levelCx' : 'game.ccWithdrawal.level', { level: l.level }))].filter(Boolean);
+    m.text = parts.length ? t(street ? 'game.ccWithdrawal.markReturnParts' : 'game.ccWithdrawal.markWithdrawParts', { parts: parts.join(' / ') }) : t(street ? 'game.ccWithdrawal.markReturn' : 'game.ccWithdrawal.markWithdraw');
   }
   return marks;
 }
@@ -119,8 +120,9 @@ export function withdrawHover(env: QueryEnv, d: Decision | undefined, unit: Piec
   if (to) {
     const m = marks.get(hex)!;
     const cx = m.ground?.to === to ? m.ground.cx : m.levels.find((l) => l.to === to)?.cx;
-    const why = c.reason === 'street' ? 'back to the Location it came from (ASLRB A11.8)' : c.reason === 'infiltration' ? 'Infiltration (ASLRB A11.22)' : c.reason === 'ambush' ? 'Ambush Withdrawal (ASLRB A11.41)' : 'Withdrawal from Melee (ASLRB A11.2, A11.21)';
-    return { text: `${c.reason === 'street' ? 'Return' : 'Withdraw'} ${who} here, ${name(to)}${cx ? ' (it becomes CX, A4.72)' : ''}: ${why}. Click to ${c.reason === 'street' ? 'return' : 'withdraw'}.`, barred: false };
+    if (c.reason === 'street') return { text: t(cx ? 'game.ccWithdrawal.hoverReturnCx' : 'game.ccWithdrawal.hoverReturn', { who, to: name(to) }), barred: false };
+    const why = c.reason === 'infiltration' ? t('game.ccWithdrawal.whyInfiltration') : c.reason === 'ambush' ? t('game.ccWithdrawal.whyAmbush') : t('game.ccWithdrawal.whyMelee');
+    return { text: t(cx ? 'game.ccWithdrawal.hoverWithdrawCx' : 'game.ccWithdrawal.hoverWithdraw', { who, to: name(to), why }), barred: false };
   }
   const refused = refusedWithdrawals(env, c.group).find((r) => hexOfLoc(r.to) === hex);
   return refused ? { text: refused.why, barred: true } : null;

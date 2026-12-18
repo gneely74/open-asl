@@ -1,4 +1,5 @@
 import { group, type WheelItem } from '../board/ActionWheel';
+import { t, type MessageKey } from '../i18n';
 
 /**
  * Wording of the fire-phase wheel entries for turning a Covered Arc and for a vehicle's smoke dispenser, where the
@@ -12,10 +13,10 @@ import { group, type WheelItem } from '../board/ActionWheel';
  * 3.3.2): the turn takes the place of its fire, so the label says so and it is not taken for a way to turn and shoot.
  */
 export function turnWithoutFiringLabel(what: string): string {
-  return endsItsFire(`${what} without firing`);
+  return t('game.vehicleEntries.withoutFiring', { what });
 }
 
-const endsItsFire = (what: string) => `${what} (ends its fire)…`;
+const endsItsFire = (what: string) => t('game.vehicleEntries.endsItsFire', { what });
 
 /**
  * A vehicle's end-of-phase turns (SK4 3.3.2: hull, turret, or both in the one change) as one wheel entry, `label`, that
@@ -25,7 +26,7 @@ const endsItsFire = (what: string) => `${what} (ends its fire)…`;
 export function turnEntries(turns: { part: string; item: WheelItem }[], label: string, after: string): WheelItem[] {
   if (turns.length < 2) return turns.map((t) => t.item);
   const children = turns.map(({ part, item }) => ({ ...item, label: endsItsFire(part.charAt(0).toUpperCase() + part.slice(1)) }));
-  return [group(label, children, { icon: '◎', hint: `Turn without MP at the end of the phase, instead of firing (SK4 3.3.2); ${after}` })];
+  return [group(label, children, { icon: '◎', hint: t('game.vehicleEntries.turnHint', { after }) })];
 }
 
 /**
@@ -35,7 +36,7 @@ export function turnEntries(turns: { part: string; item: WheelItem }[], label: s
  */
 export function turnAndFireHint(fireEntry: string | null): string {
   return fireEntry
-    ? ` To turn and fire, choose "${fireEntry}" and click the target outside the arc: the shot turns it first (+To Hit DRM for the change, SK4 3.2.4).`
+    ? ` ${t('game.vehicleEntries.turnAndFire', { entry: fireEntry })}`
     : '';
 }
 
@@ -44,5 +45,4 @@ export function turnAndFireHint(fireEntry: string | null): string {
  * the MPh but only if ... the AFV has not yet fired any weapon ... during that Player Turn"; in the opponent's MPh
  * the attempt is made "as if it were intervening with Defensive First Fire" (SK4 7.5).
  */
-export const SMOKE_DISPENSER_MPH_ONLY =
-  "Only in the Movement Phase (SK4 7.5): in your own as the AFV moves (1 MP), or in the enemy's after a move in its LOS, as Defensive First Fire; never once the AFV has fired that Player Turn";
+export const SMOKE_DISPENSER_MPH_ONLY = 'game.vehicleEntries.smokeDispenserMphOnly' as const satisfies MessageKey;

@@ -5,6 +5,7 @@ import { PHASE_NAME } from '../game/describe';
 import { WHEEL_TIMING, type FxLevel } from './settings';
 import type { WheelCue } from './useGameFx';
 import { ChitFace } from './TurnChit';
+import { t, tx, type MessageKey } from '../i18n';
 
 interface Props {
   cue: WheelCue;
@@ -22,7 +23,12 @@ const R = 150;
 const RI = 80;
 /** Line spacing of a two-line facet label. */
 const LINE = 13;
-const SHORT: Record<string, string> = { RPh: 'RALLY', PFPh: 'PREP FIRE', MPh: 'MOVE', DFPh: 'DEF. FIRE', AFPh: 'ADV. FIRE', RtPh: 'ROUT', APh: 'ADVANCE', CCPh: 'CLOSE COMBAT' };
+const SHORT = { RPh: 'fx.phaseWheel.rally', PFPh: 'fx.phaseWheel.prepFire', MPh: 'fx.phaseWheel.move', DFPh: 'fx.phaseWheel.defFire', AFPh: 'fx.phaseWheel.advFire', RtPh: 'fx.phaseWheel.rout', APh: 'fx.phaseWheel.advance', CCPh: 'fx.phaseWheel.closeCombat' } as const satisfies Record<string, MessageKey>;
+/** A phase's name on its facet of the ring, or the phase itself. */
+const shortName = (ph: string): string => {
+  const key = (SHORT as Partial<Record<string, (typeof SHORT)[keyof typeof SHORT]>>)[ph];
+  return key ? t(key) : ph;
+};
 
 /**
  * Accumulated rotation (in sectors) and the last phase shown, kept across mounts so the wheel
@@ -119,7 +125,7 @@ export function PhaseWheel({ cue, phases, sideName, level, onDone }: Props) {
   const defensive = cue.kind === 'phase' && cue.phase === 'DFPh';
   const total = n;
   const scenarioSetup = cue.kind === 'setup' && !cue.reinforcements;
-  const chitLabel = scenarioSetup ? 'SET UP' : 'TURN';
+  const chitLabel = scenarioSetup ? t('fx.phaseWheel.chitSetUp') : t('fx.phaseWheel.chitTurn');
   const chitTurn = scenarioSetup ? undefined : cue.turn;
   return (
     <div className={`pw-overlay ${stage} side-${cue.side}`} onClick={skip}>
@@ -150,7 +156,7 @@ export function PhaseWheel({ cue, phases, sideName, level, onDone }: Props) {
                   const label = pt(deg, ((R + RI) / 2) * Math.cos((span * Math.PI) / 360) + 1);
                   // A word to a line: labels stay upright, so on the side facets one runs across the
                   // ring's depth, too shallow for two words side by side.
-                  const lines = (SHORT[ph] ?? ph).split(' ');
+                  const lines = shortName(ph).split(' ');
                   return (
                     <g key={ph} className={def ? `side-${cue.defender}` : undefined}>
                       <path className={`pw-sector ${isNow ? 'now' : isDone ? 'done' : ''} ${def ? 'def' : ''}`} d={sectorPath(deg, span)} />
@@ -195,21 +201,21 @@ export function PhaseWheel({ cue, phases, sideName, level, onDone }: Props) {
           {cue.kind === 'playerTurn' && cue.endedSide && (
             <div className="ended side-ended" style={{ ['--ended-side' as string]: `var(--${cue.endedSide})` }}>
               <span className="sw" />
-              <s>{sideName(cue.endedSide)} player turn</s> complete
+              {tx('fx.phaseWheel.ended', { turn: <s>{t('fx.phaseWheel.sidePlayerTurn', { side: sideName(cue.endedSide) })}</s> })}
             </div>
           )}
           <div className="kicker">
-            {cue.kind === 'setup' ? (cue.reinforcements ? `Turn ${cue.turn} · Reinforcements` : 'Deployment') : cue.kind === 'playerTurn' ? `Turn ${cue.turn}` : `Turn ${cue.turn} · phase ${idx + 1} of ${total}`}
+            {cue.kind === 'setup' ? (cue.reinforcements ? t('fx.phaseWheel.reinforcements', { turn: cue.turn }) : t('fx.phaseWheel.deployment')) : cue.kind === 'playerTurn' ? t('fx.phaseWheel.turn', { turn: cue.turn }) : t('fx.phaseWheel.phaseOf', { turn: cue.turn, n: idx + 1, total })}
           </div>
           {/* The Defensive Fire Phase is the DEFENDER's (SK1 3.4), within the ATTACKER's player turn. */}
           <div className={defensive ? `who side-${cue.defender}` : 'who'}>{sideName(defensive ? cue.defender : cue.side)}</div>
-          <div className="what">{cue.kind === 'setup' ? (cue.reinforcements ? 'Set up your reinforcements' : 'Set up your forces') : cue.kind === 'playerTurn' ? 'Player turn' : phaseName}</div>
+          <div className="what">{cue.kind === 'setup' ? (cue.reinforcements ? t('fx.phaseWheel.setUpReinforcements') : t('fx.phaseWheel.setUpForces')) : cue.kind === 'playerTurn' ? t('fx.phaseWheel.playerTurn') : phaseName}</div>
           <div className={defensive ? `rule side-${cue.defender}` : 'rule'} />
-          {cue.kind === 'playerTurn' && <div className="sub">Begins with the {phaseName}</div>}
-          {defensive && <div className="sub">{sideName(cue.side)} player turn</div>}
+          {cue.kind === 'playerTurn' && <div className="sub">{t('fx.phaseWheel.beginsWith', { phase: phaseName })}</div>}
+          {defensive && <div className="sub">{t('fx.phaseWheel.sidePlayerTurn', { side: sideName(cue.side) })}</div>}
         </div>
       </div>
-      <div className="pw-skip">click to continue</div>
+      <div className="pw-skip">{t('fx.phaseWheel.clickToContinue')}</div>
     </div>
   );
 }

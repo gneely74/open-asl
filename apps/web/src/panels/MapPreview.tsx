@@ -3,6 +3,7 @@ import { buildMap } from '@asl/content';
 import { GEO, hexPixel, objectiveAreas, type ScenarioDef } from '@asl/rules';
 import { drawPlacementArt, playableBounds, type CropPlacement } from '../board/crop';
 import { boardImage } from '../game/assets';
+import { t } from '../i18n';
 
 /** Side colours as the stylesheet has them (canvas cannot read CSS variables). */
 const SIDE_COLOR: Record<string, string> = { ge: '#86acd0', ru: '#d0a24e', am: '#9cbb4e', br: '#d9c38a', al: '#8fb36a', it: '#aab4ba' };
@@ -191,12 +192,12 @@ export function MapPreview({ scenario: sc, width = 440, height = 420, onSize }: 
       ctx.fill();
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('N', 0, 20);
+      ctx.fillText(t('panels.mapPreview.north'), 0, 20);
       ctx.restore();
     })();
     return () => {
       live = false;
     };
   }, [sc, width, height, onSize]);
-  return <canvas ref={canvas} className="map-preview" aria-label="Map preview" />;
+  return <canvas ref={canvas} className="map-preview" aria-label={t('panels.mapPreview.label')} />;
 }

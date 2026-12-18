@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { Map as MlMap } from 'maplibre-gl';
 import { scenarioById } from '@asl/content';
 import { Emblem } from '../fx/TurnChit';
+import { t } from '../i18n';
 
 /** The Axis nations; every other counter nationality is on the Allied side. */
 const AXIS = new Set(['ge', 'it', 'jp', 'ax']);
@@ -51,7 +52,7 @@ function Badge({ nations }: { nations: string[] }) {
           <g transform={`translate(${W / 2},${H / 2})`}>
             <path d="M0,-9.5 L9.5,0 L0,9.5 L-9.5,0 Z" fill="#10140f" stroke="#f0cf72" strokeWidth="1.4" />
             <text y="2.9" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontWeight="800" fontSize="7.8" fill="#f0cf72">
-              VS
+              {t('lobby.matchupBadge.vs')}
             </text>
           </g>
         </>

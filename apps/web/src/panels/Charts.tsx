@@ -3,6 +3,7 @@ import { ATT_BANDS, COUNTERS, ITT_BANDS, IFT_COLUMNS, IFT_HE, SK1_TABLES, TO_HIT
 import { SK4_TERRAIN, smokeDispenserLabel, type IftResult, type SpecialAmmoDef, type ToHitEntry, type VehicleDef } from '@asl/rules';
 import { assetUrl, counterImage } from '../game/assets';
 import { NATION } from '../game/describe';
+import { t, tx, type MessageKey } from '../i18n';
 import * as D from './chartData';
 
 /*
@@ -21,16 +22,16 @@ interface Props {
 }
 
 type SectionId = 'fire' | 'cc' | 'morale' | 'move' | 'terrain' | 'guns' | 'vehicles' | 'afv' | 'sequence';
-const SECTIONS: { id: SectionId; name: string; blurb: string }[] = [
-  { id: 'fire', name: 'Infantry Fire', blurb: 'IFT, DRM, FP' },
-  { id: 'cc', name: 'Close Combat', blurb: 'Kill #, Hand-to-Hand, Ambush' },
-  { id: 'morale', name: 'Morale & Rally', blurb: 'MC, Rally, Wounds, Leaders' },
-  { id: 'move', name: 'Movement & Rout', blurb: 'MF, PP, Rout' },
-  { id: 'terrain', name: 'Terrain', blurb: 'TEM, MF, LOS' },
-  { id: 'guns', name: 'Guns', blurb: 'To Hit, LATW, TH DRM, Manhandling' },
-  { id: 'vehicles', name: 'Vehicles', blurb: 'To Kill, AFV Destruction, Bog, MP' },
-  { id: 'afv', name: 'AFV Counter', blurb: 'Reading a vehicle counter' },
-  { id: 'sequence', name: 'Sequence of Play', blurb: 'Phase by phase' },
+const SECTIONS: { id: SectionId; name: D.ChartText; blurb: D.ChartText }[] = [
+  { id: 'fire', name: 'charts.section.fire', blurb: 'charts.section.fireBlurb' },
+  { id: 'cc', name: 'charts.section.cc', blurb: 'charts.section.ccBlurb' },
+  { id: 'morale', name: 'charts.section.morale', blurb: 'charts.section.moraleBlurb' },
+  { id: 'move', name: 'charts.section.move', blurb: 'charts.section.moveBlurb' },
+  { id: 'terrain', name: 'charts.section.terrain', blurb: 'charts.section.terrainBlurb' },
+  { id: 'guns', name: 'charts.section.guns', blurb: 'charts.section.gunsBlurb' },
+  { id: 'vehicles', name: 'charts.section.vehicles', blurb: 'charts.section.vehiclesBlurb' },
+  { id: 'afv', name: 'charts.section.afv', blurb: 'charts.section.afvBlurb' },
+  { id: 'sequence', name: 'charts.section.sequence', blurb: 'charts.section.sequenceBlurb' },
 ];
 
 let lastSection: SectionId = 'fire';
@@ -69,7 +70,7 @@ export function ChartsWindow() {
   const fullAsl = useMemo(() => new URLSearchParams(window.location.search).get('r') === 'full', []);
   useEffect(() => {
     const title = document.title;
-    document.title = 'Charts · Open ASL';
+    document.title = t('charts.binder.windowTitle');
     return () => {
       document.title = title;
     };
@@ -123,11 +124,11 @@ function ChartsBinder({ onClose, nationalities, fullAsl, onPopOut, windowed }: P
   };
   const current = SECTIONS.find((s) => s.id === section)!;
   return (
-    <div className={`set-panel charts${windowed ? ' windowed' : ''}`} role={windowed ? 'main' : 'dialog'} aria-label="Charts" onClick={(e) => e.stopPropagation()}>
-      <nav className="ch-rail" role="tablist" aria-label="Chart sections" aria-orientation="vertical">
+    <div className={`set-panel charts${windowed ? ' windowed' : ''}`} role={windowed ? 'main' : 'dialog'} aria-label={t('charts.binder.title')} onClick={(e) => e.stopPropagation()}>
+      <nav className="ch-rail" role="tablist" aria-label={t('charts.binder.sections')} aria-orientation="vertical">
         <div className="ch-brand">
-          <span className="kicker">Quick reference</span>
-          <span className="ch-brand-title">Charts</span>
+          <span className="kicker">{t('charts.binder.kicker')}</span>
+          <span className="ch-brand-title">{t('charts.binder.title')}</span>
         </div>
         {SECTIONS.map((s, i) => (
           <button
@@ -136,39 +137,33 @@ function ChartsBinder({ onClose, nationalities, fullAsl, onPopOut, windowed }: P
             aria-selected={s.id === section}
             className={`ch-tab ${s.id === section ? 'on' : ''}`}
             onClick={() => setSection(s.id)}
-            title={`${s.name} (${i + 1})`}
+            title={t('charts.binder.tabTitle', { section: t(s.name), n: i + 1 })}
           >
             <span className="ch-tab-n">{i + 1}</span>
             <span className="ch-tab-txt">
-              <span className="ch-tab-name">{s.name}</span>
-              <span className="ch-tab-blurb">{s.blurb}</span>
+              <span className="ch-tab-name">{t(s.name)}</span>
+              <span className="ch-tab-blurb">{t(s.blurb)}</span>
             </span>
           </button>
         ))}
         <p className="ch-rail-hint hint">
-          <kbd>1</kbd>–<kbd>{SECTIONS.length}</kbd> <kbd>←</kbd> <kbd>→</kbd> turn the page
+          {tx('charts.binder.hintTurn', { first: <kbd>1</kbd>, last: <kbd>{SECTIONS.length}</kbd>, back: <kbd>←</kbd>, forward: <kbd>→</kbd> })}
           <br />
-          {windowed ? (
-            <>
-              <kbd>Esc</kbd> close the window
-            </>
-          ) : (
-            <>
-              <kbd>C</kbd> <kbd>Esc</kbd> close
-            </>
-          )}
+          {windowed
+            ? tx('charts.binder.hintCloseWindow', { esc: <kbd>{t('charts.binder.escKey')}</kbd> })
+            : tx('charts.binder.hintClose', { c: <kbd>C</kbd>, esc: <kbd>{t('charts.binder.escKey')}</kbd> })}
         </p>
       </nav>
-      <div className="ch-page" role="tabpanel" aria-label={current.name}>
+      <div className="ch-page" role="tabpanel" aria-label={t(current.name)}>
         <div className="ch-page-head">
-          <h2 className="modal-title">{current.name}</h2>
+          <h2 className="modal-title">{t(current.name)}</h2>
           <div className="ch-page-actions">
             {onPopOut && (
-              <button className="ghost ch-popout" onClick={onPopOut} title="Open the charts in a window of their own, to keep beside the game or on a second screen">
-                ⧉ Pop out
+              <button className="ghost ch-popout" onClick={onPopOut} title={t('charts.binder.popOutTitle')}>
+                ⧉ {t('charts.binder.popOut')}
               </button>
             )}
-            <button className="ghost" onClick={onClose} aria-label={windowed ? 'Close the window' : 'Close'}>
+            <button className="ghost" onClick={onClose} aria-label={windowed ? t('charts.binder.closeWindow') : t('charts.binder.close')}>
               ✕
             </button>
           </div>
@@ -203,14 +198,14 @@ function DrmTable({ rows }: { rows: D.Drm[] }) {
         {rows.map((r, i) =>
           'group' in r ? (
             <tr key={i} className="grp">
-              <th colSpan={3}>{r.group}</th>
+              <th colSpan={3}>{t(r.group)}</th>
             </tr>
           ) : (
             <tr key={i}>
-              <td className={`v ${drmTone(r.v)}`}>{r.v}</td>
+              <td className={`v ${drmTone(drmValue(r))}`}>{drmValue(r)}</td>
               <td className="l">
-                {r.label}
-                {r.note && <span className="note">{r.note}</span>}
+                {t(r.label)}
+                {r.note && <span className="note">{t(r.note)}</span>}
               </td>
               <td className="r">{r.ref}</td>
             </tr>
@@ -220,6 +215,9 @@ function DrmTable({ rows }: { rows: D.Drm[] }) {
     </table>
   );
 }
+
+/** A DRM row's left column: its value, or its words. */
+const drmValue = (r: D.DrmRow) => (r.vText ? t(r.vText) : r.v);
 
 /** Good for the roller (negative DRM) reads green, bad reads red; others stay neutral. */
 function drmTone(v = ''): string {
@@ -233,8 +231,7 @@ function Bullets({ items }: { items: D.Bullet[] }) {
     <ul className="ch-bullets">
       {items.map((b, i) => (
         <li key={i}>
-          {b.lead && <b>{b.lead} </b>}
-          {b.text}
+          {'leadText' in b ? tx(b.text, { lead: <b>{t(b.leadText)}</b> }) : 'lead' in b ? tx(b.text, { lead: <b>{b.lead}</b> }) : t(b.text)}
           {b.ref && <span className="ch-ref inline">{b.ref}</span>}
         </li>
       ))}
@@ -246,9 +243,9 @@ function Lists({ lists }: { lists: D.DrmList[] }) {
   return (
     <>
       {lists.map((l) => (
-        <Card key={l.title} title={l.title} refs={l.ref}>
+        <Card key={l.title} title={t(l.title)} refs={l.ref}>
           <DrmTable rows={l.rows} />
-          {l.foot && <p className="ch-foot">{l.foot}</p>}
+          {l.foot && <p className="ch-foot">{t(l.foot)}</p>}
         </Card>
       ))}
     </>
@@ -266,12 +263,12 @@ function FireSection() {
   const [hover, setHover] = useState<[number, number] | null>(null);
   return (
     <div className="ch-grid">
-      <Card title="Infantry Fire Table" refs="SK1 3.4" wide>
+      <Card title={t('charts.fire.iftTitle')} refs="SK1 3.4" wide>
         <div className="ch-scroll">
           <table className="ch-ift" onMouseLeave={() => setHover(null)}>
             <thead>
               <tr className="he">
-                <th className="corner">HE →</th>
+                <th className="corner">{t('charts.fire.iftHe')} →</th>
                 {IFT_COLUMNS.map((c, ci) => (
                   <th key={c} className={hover?.[1] === ci ? 'hl' : ''}>
                     {IFT_HE[c]}
@@ -280,8 +277,8 @@ function FireSection() {
               </tr>
               <tr>
                 <th className="corner">
-                  <span>FP →</span>
-                  <span>DR ↓</span>
+                  <span>{t('charts.fire.iftFp')} →</span>
+                  <span>{t('charts.fire.iftDr')} ↓</span>
                 </th>
                 {IFT_COLUMNS.map((c, ci) => (
                   <th key={c} className={hover?.[1] === ci ? 'hl' : ''}>
@@ -316,13 +313,13 @@ function FireSection() {
           {D.IFT_RESULTS.map((r) => (
             <div key={r.code}>
               <dt className={`res-${r.kind}`}>{r.code}</dt>
-              <dd>{r.text}</dd>
+              <dd>{t(r.text)}</dd>
             </div>
           ))}
         </dl>
       </Card>
       <Lists lists={D.FIRE_LISTS} />
-      <Card title="Dice to watch" refs="SK1">
+      <Card title={t('charts.fire.diceTitle')} refs="SK1">
         <Bullets items={D.SPECIAL_DR} />
       </Card>
     </div>
@@ -335,18 +332,18 @@ function CloseCombatSection({ fullAsl }: { fullAsl: boolean }) {
   const cols = SK1_TABLES.ccOddsColumns;
   return (
     <div className="ch-grid">
-      <Card title="Close Combat Table" refs="SK1 3.8" wide>
+      <Card title={t('charts.cc.cctTitle')} refs="SK1 3.8" wide>
         <div className="ch-scroll">
           <table className="ch-cct">
             <tbody>
               <tr>
-                <th>Odds</th>
+                <th>{t('charts.cc.odds')}</th>
                 {cols.map((c) => (
                   <td key={c}>{c.replace(':', '-')}</td>
                 ))}
               </tr>
               <tr className="kill">
-                <th>Kill #</th>
+                <th>{t('charts.cc.kill')}</th>
                 {cols.map((c) => (
                   <td key={c}>{SK1_TABLES.ccKill(c)}</td>
                 ))}
@@ -356,18 +353,18 @@ function CloseCombatSection({ fullAsl }: { fullAsl: boolean }) {
         </div>
         <Bullets items={D.CC_RESOLUTION} />
       </Card>
-      <Card title="Hand-to-Hand CC Table" refs="SK4 8.1.8.4" wide>
+      <Card title={t('charts.cc.hthTitle')} refs="SK4 8.1.8.4" wide>
         <div className="ch-scroll">
           <table className="ch-cct">
             <tbody>
               <tr>
-                <th>Odds</th>
+                <th>{t('charts.cc.odds')}</th>
                 {cols.map((c) => (
                   <td key={c}>{c.replace(':', '-')}</td>
                 ))}
               </tr>
               <tr className="kill">
-                <th>Kill #</th>
+                <th>{t('charts.cc.kill')}</th>
                 {cols.map((c) => (
                   <td key={c}>{SK1_TABLES.ccKillHth(c)}</td>
                 ))}
@@ -385,14 +382,14 @@ function CloseCombatSection({ fullAsl }: { fullAsl: boolean }) {
 // ------------------------------------------------------------------------------------ Morale & Rally
 
 /** The Leader Creation bands, read off the engine's own table by rolling it at every final dr. */
-function leaderBands(): { dr: string; result: string }[] {
-  const out: { lo: number; hi: number; result: string }[] = [];
+function leaderBands(): { dr: string; result: string | null }[] {
+  const out: { lo: number; hi: number; result: string | null }[] = [];
   for (let dr = -2; dr <= 9; dr++) {
     // Allied Minor at Morale 7 carries no drm, so the dr here is the final dr.
     const id = SK1_TABLES.leaderCreation('al', 7, dr);
     const m = id && /L(\d)(\d)$/.exec(id);
-    // The 6+1 leader's modifier is a penalty, so the chart prints it with a plus.
-    const result = m ? `${m[1]}${m[1] === '6' ? '+' : '-'}${m[2]}` : 'None';
+    // The 6+1 leader's modifier is a penalty, so the chart prints it with a plus. No leader: null.
+    const result = m ? `${m[1]}${m[1] === '6' ? '+' : '-'}${m[2]}` : null;
     const last = out[out.length - 1];
     if (last && last.result === result) last.hi = dr;
     else out.push({ lo: dr, hi: dr, result });
@@ -409,32 +406,32 @@ function MoraleSection({ fullAsl }: { fullAsl: boolean }) {
     <div className="ch-grid">
       <Lists lists={D.MORALE_LISTS} />
       {fullAsl && (
-        <Card title="Commissar (full ASL)" refs="ASLRB A25.22–A25.224">
+        <Card title={t('charts.morale.commissarTitle')} refs="ASLRB A25.22–A25.224">
           <Bullets items={D.COMMISSAR} />
         </Card>
       )}
-      <Card title="Leader Creation" refs="SK1 5.3">
+      <Card title={t('charts.morale.leaderCreationTitle')} refs="SK1 5.3">
         <table className="ch-mini">
           <thead>
             <tr>
-              <th>Final dr</th>
-              <th>Leader</th>
+              <th>{t('charts.morale.finalDr')}</th>
+              <th>{t('charts.morale.leader')}</th>
             </tr>
           </thead>
           <tbody>
             {bands.map((b) => (
               <tr key={b.dr}>
                 <td className="v">{b.dr}</td>
-                <td>{b.result}</td>
+                <td>{b.result ?? t('charts.morale.noLeader')}</td>
               </tr>
             ))}
           </tbody>
         </table>
         <DrmTable rows={D.LEADER_CREATION_DRM} />
       </Card>
-      <Card title="Wounds" refs={D.WOUNDS.ref}>
+      <Card title={t(D.WOUNDS.title)} refs={D.WOUNDS.ref}>
         <DrmTable rows={D.WOUNDS.rows} />
-        {D.WOUNDS.foot && <p className="ch-foot">{D.WOUNDS.foot}</p>}
+        {D.WOUNDS.foot && <p className="ch-foot">{t(D.WOUNDS.foot)}</p>}
       </Card>
     </div>
   );
@@ -446,17 +443,17 @@ function MovementSection({ fullAsl }: { fullAsl: boolean }) {
   return (
     <div className="ch-grid">
       {fullAsl && (
-        <Card title="Human Wave (full ASL)" refs="ASLRB A25.23–A25.234">
+        <Card title={t('charts.move.humanWaveTitle')} refs="ASLRB A25.23–A25.234">
           <Bullets items={D.HUMAN_WAVE} />
         </Card>
       )}
-      <Card title="MF by Portage" refs={D.MF_PP.ref}>
+      <Card title={t('charts.move.mfPpTitle')} refs={D.MF_PP.ref}>
         <table className="ch-mini ch-mfpp">
           <thead>
             <tr>
-              <th>PP carried</th>
+              <th>{t('charts.move.ppCarried')}</th>
               {D.MF_PP.columns.map((c) => (
-                <th key={c}>{c}</th>
+                <th key={c}>{t(c)}</th>
               ))}
             </tr>
           </thead>
@@ -471,12 +468,12 @@ function MovementSection({ fullAsl }: { fullAsl: boolean }) {
             ))}
           </tbody>
         </table>
-        {D.MF_PP.foot && <p className="ch-foot">{D.MF_PP.foot}</p>}
+        {D.MF_PP.foot && <p className="ch-foot">{t(D.MF_PP.foot)}</p>}
       </Card>
-      <Card title="Moving" refs="SK1 3.3">
+      <Card title={t('charts.move.movingTitle')} refs="SK1 3.3">
         <Bullets items={D.MOVEMENT} />
       </Card>
-      <Card title="Routing" refs="SK1 3.6">
+      <Card title={t('charts.move.routingTitle')} refs="SK1 3.6">
         <Bullets items={D.ROUT} />
       </Card>
     </div>
@@ -485,43 +482,47 @@ function MovementSection({ fullAsl }: { fullAsl: boolean }) {
 
 // ------------------------------------------------------------------------------------ Terrain
 
-const LOS_WORD = { none: '—', hindrance: '+1 Hindrance', obstacle: 'Obstacle' } as const;
-const mfText = (mf: number) => (mf === Infinity ? 'NA' : mf === 1.5 ? '1½' : String(mf));
+const LOS_WORD = { hindrance: 'charts.terrain.losHindrance', obstacle: 'charts.terrain.losObstacle' } as const satisfies Record<string, MessageKey>;
+const mfText = (mf: number) => (mf === Infinity ? t('charts.common.notAllowed') : mf === 1.5 ? '1½' : String(mf));
+const terrainNote = (id: string) => {
+  const note = D.TERRAIN_NOTES[id];
+  return note ? t(note) : '';
+};
 
 function TerrainSection() {
   // Every Starter Kit terrain, the PTO's included (SK4 8.2: jungle, bamboo, palm trees, kunai, huts).
-  const rows = Object.values(SK4_TERRAIN).filter((t) => t.id !== 'flooded');
+  const rows = Object.values(SK4_TERRAIN).filter((tr) => tr.id !== 'flooded');
   return (
     <div className="ch-grid">
-      <Card title="Terrain Effects" refs="SK1 1.1.1 · SK4 1.1.1" wide>
+      <Card title={t('charts.terrain.tecTitle')} refs="SK1 1.1.1 · SK4 1.1.1" wide>
         <div className="ch-scroll">
           <table className="ch-tec">
             <thead>
               <tr>
-                <th>Terrain</th>
-                <th>MF</th>
-                <th>TEM</th>
-                <th>LOS</th>
-                <th>Notes</th>
+                <th>{t('charts.terrain.terrain')}</th>
+                <th>{t('charts.terrain.mf')}</th>
+                <th>{t('charts.terrain.tem')}</th>
+                <th>{t('charts.terrain.los')}</th>
+                <th>{t('charts.common.notes')}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((t) => (
-                <tr key={t.id}>
-                  <th>{t.name}</th>
-                  <td className="v">{mfText(t.mf)}</td>
-                  <td className="v">{t.tem > 0 ? `+${t.tem}` : '0'}</td>
-                  <td>{LOS_WORD[t.los]}</td>
-                  <td className="notes">{D.TERRAIN_NOTES[t.id] ?? ''}</td>
+              {rows.map((tr) => (
+                <tr key={tr.id}>
+                  <th>{tr.name}</th>
+                  <td className="v">{mfText(tr.mf)}</td>
+                  <td className="v">{tr.tem > 0 ? `+${tr.tem}` : '0'}</td>
+                  <td>{tr.los === 'none' ? '—' : t(LOS_WORD[tr.los])}</td>
+                  <td className="notes">{terrainNote(tr.id)}</td>
                 </tr>
               ))}
-              {D.TERRAIN_EXTRA.map((t) => (
-                <tr key={t.name}>
-                  <th>{t.name}</th>
-                  <td className="v">{t.mf}</td>
-                  <td className="v">{t.tem}</td>
-                  <td>{t.los}</td>
-                  <td className="notes">{t.notes}</td>
+              {D.TERRAIN_EXTRA.map((tr) => (
+                <tr key={tr.name}>
+                  <th>{t(tr.name)}</th>
+                  <td className="v">{tr.mf}</td>
+                  <td className="v">{tr.tem}</td>
+                  <td>{tr.losText ? t(tr.losText) : tr.los}</td>
+                  <td className="notes">{t(tr.notes)}</td>
                 </tr>
               ))}
             </tbody>
@@ -569,8 +570,8 @@ function GunsSection({ nationalities }: { nationalities?: string[] }) {
   const fp = (n: number | undefined) => (n === undefined ? '–' : n);
   return (
     <div className="ch-grid">
-      <Card title="To Hit Chart" refs="SK4 3.2.4" wide>
-        <div className="ch-seg" role="tablist" aria-label="Nationality">
+      <Card title={t('charts.guns.toHitTitle')} refs="SK4 3.2.4" wide>
+        <div className="ch-seg" role="tablist" aria-label={t('charts.common.nationality')}>
           {GUN_NATIONS.map((n) => (
             <button key={n} role="tab" aria-selected={n === nation} className={`side-${n} ${n === nation ? 'on' : ''}`} onClick={() => setNation(n)}>
               {NATION[n] ?? n}
@@ -581,13 +582,13 @@ function GunsSection({ nationalities }: { nationalities?: string[] }) {
           <table className="ch-th">
             <thead>
               <tr className="band">
-                <th rowSpan={2}>Gun</th>
+                <th rowSpan={2}>{t('charts.common.gun')}</th>
                 <th rowSpan={2}>
-                  FP column
-                  <span className="sub">ITT / ATT / CH</span>
+                  {t('charts.common.fpColumn')}
+                  <span className="sub">{t('charts.guns.fpColumnSub')}</span>
                 </th>
-                <th colSpan={ITT_BANDS.length}>Infantry Target · TH# (CH#)</th>
-                <th colSpan={ATT_BANDS.length}>Area Target · TH#</th>
+                <th colSpan={ITT_BANDS.length}>{t('charts.guns.ittBand')}</th>
+                <th colSpan={ATT_BANDS.length}>{t('charts.guns.attBand')}</th>
               </tr>
               <tr>
                 {ITT_BANDS.map((b) => (
@@ -620,8 +621,8 @@ function GunsSection({ nationalities }: { nationalities?: string[] }) {
                       <td key={i} className="th att">
                         {r.att ? (
                           <>
-                            <span className="red">{r.att[i] ?? 'NA'}</span>
-                            {na && na.length > 0 && <span className="na">NA {na.map(bandLabel).join(', ')}</span>}
+                            <span className="red">{r.att[i] ?? t('charts.common.notAllowed')}</span>
+                            {na && na.length > 0 && <span className="na">{t('charts.guns.naRanges', { ranges: na.map(bandLabel).join(', ') })}</span>}
                           </>
                         ) : (
                           '–'
@@ -638,7 +639,7 @@ function GunsSection({ nationalities }: { nationalities?: string[] }) {
       </Card>
       <LatwCard />
       <Lists lists={D.GUN_LISTS} />
-      <Card title="Firing a Gun" refs="SK4 3.2">
+      <Card title={t('charts.guns.firingTitle')} refs="SK4 3.2">
         <Bullets items={D.GUN_PROCESS} />
       </Card>
     </div>
@@ -656,20 +657,20 @@ const LATW_RANGES = Math.max(...LATWS.map((d) => (d.kind === 'sw' && d.latw ? d.
 /** The LATW To Hit Tables (SK4 4.4), read from the counters as the cardboard player flips them over. */
 function LatwCard() {
   return (
-    <Card title="LATW To Hit" refs="SK4 4.4, 4.4.3" wide>
+    <Card title={t('charts.latw.title')} refs="SK4 4.4, 4.4.3" wide>
       <div className="ch-scroll">
         <table className="ch-th ch-latw">
           <thead>
             <tr className="band">
-              <th rowSpan={2}>LATW</th>
-              <th colSpan={LATW_RANGES}>TH# by range</th>
+              <th rowSpan={2}>{t('charts.latw.latw')}</th>
+              <th colSpan={LATW_RANGES}>{t('charts.latw.thByRange')}</th>
               <th rowSpan={2}>
-                FP column
-                <span className="sub">Infantry in a building</span>
+                {t('charts.common.fpColumn')}
+                <span className="sub">{t('charts.latw.fpColumnSub')}</span>
               </th>
-              <th rowSpan={2}>Removal</th>
-              <th rowSpan={2}>HEAT TK</th>
-              <th rowSpan={2}>Backblast</th>
+              <th rowSpan={2}>{t('charts.latw.removal')}</th>
+              <th rowSpan={2}>{t('charts.latw.heatTk')}</th>
+              <th rowSpan={2}>{t('charts.latw.backblast')}</th>
             </tr>
             <tr>
               {Array.from({ length: LATW_RANGES }, (_, r) => (
@@ -692,9 +693,9 @@ function LatwCard() {
                     </td>
                   ))}
                   <td className="fp">{d.fp}</td>
-                  <td>{d.x ? `X${d.x}` : d.b ? `B${d.b}` : d.type === 'PF' ? 'one shot' : '–'}</td>
+                  <td>{d.x ? `X${d.x}` : d.b ? `B${d.b}` : d.type === 'PF' ? t('charts.latw.oneShot') : '–'}</td>
                   <td>{d.latw.tk ?? '–'}</td>
-                  <td>{d.type === 'PIAT' ? 'none' : '+2 or 1 FP'}</td>
+                  <td>{d.type === 'PIAT' ? t('charts.latw.backblastNone') : t('charts.latw.backblastEffect')}</td>
                 </tr>
               ) : null,
             )}
@@ -711,8 +712,8 @@ function LatwCard() {
 const TK_BANDS: [number, number][] = [[0, 1], [2, 2], [3, 6], [7, 12], [13, 18], [19, 24]];
 /** The AP To Kill row label: "76L", "76L (Russian)", "ATR (German)". */
 function tkLabel(key: string): string {
-  if (key.startsWith('ATR:')) return `ATR (${NATION[key.slice(4)] ?? (key.slice(4) === 'pl' ? 'Polish' : key.slice(4))})`;
-  if (key.startsWith('ru:')) return `${key.slice(3)} (${NATION.ru})`;
+  if (key.startsWith('ATR:')) return t('charts.vehicles.tkRow', { gun: 'ATR', nation: NATION[key.slice(4)] ?? (key.slice(4) === 'pl' ? t('charts.vehicles.polish') : key.slice(4)) });
+  if (key.startsWith('ru:')) return t('charts.vehicles.tkRow', { gun: key.slice(3), nation: String(NATION.ru) });
   return key;
 }
 
@@ -722,8 +723,8 @@ function VehiclesSection({ nationalities }: { nationalities?: string[] }) {
   const rows = Object.entries(TO_HIT).filter(([k, r]) => k.startsWith(`${nation}:`) && r.vtt);
   return (
     <div className="ch-grid">
-      <Card title="Vehicle Target Type · To Hit" refs="SK4 3.2.4" wide>
-        <div className="ch-seg" role="tablist" aria-label="Nationality">
+      <Card title={t('charts.vehicles.vttTitle')} refs="SK4 3.2.4" wide>
+        <div className="ch-seg" role="tablist" aria-label={t('charts.common.nationality')}>
           {vttNations.map((n) => (
             <button key={n} role="tab" aria-selected={n === nation} className={`side-${n} ${n === nation ? 'on' : ''}`} onClick={() => setNation(n)}>
               {NATION[n] ?? n}
@@ -734,8 +735,8 @@ function VehiclesSection({ nationalities }: { nationalities?: string[] }) {
           <table className="ch-th ch-vtt">
             <thead>
               <tr className="band">
-                <th rowSpan={2}>Gun</th>
-                <th colSpan={VTT_BANDS.length}>Vehicle Target · TH# (Critical Hit on an original 2)</th>
+                <th rowSpan={2}>{t('charts.common.gun')}</th>
+                <th colSpan={VTT_BANDS.length}>{t('charts.vehicles.vttBand')}</th>
               </tr>
               <tr>
                 {VTT_BANDS.map((b) => (
@@ -770,13 +771,13 @@ function VehiclesSection({ nationalities }: { nationalities?: string[] }) {
           </table>
         </div>
       </Card>
-      <Card title="AP To Kill" refs="SK4 7.3" wide>
+      <Card title={t('charts.vehicles.tkTitle')} refs="SK4 7.3" wide>
         <div className="ch-scroll">
           <table className="ch-th ch-tk">
             <thead>
               <tr className="band">
-                <th rowSpan={2}>Gun</th>
-                <th colSpan={TK_BANDS.length}>TK# (APCR / APDS)</th>
+                <th rowSpan={2}>{t('charts.common.gun')}</th>
+                <th colSpan={TK_BANDS.length}>{t('charts.vehicles.tkBand')}</th>
               </tr>
               <tr>
                 {TK_BANDS.map((b) => (
@@ -840,7 +841,7 @@ function AfvDiagram({ focus, setFocus }: { focus: number | null; setFocus(n: num
     onMouseLeave: () => setFocus(null),
   });
   return (
-    <svg className="afv-diagram" viewBox="0 0 240 240" role="img" aria-label="A vehicle counter, its areas numbered as the keys below">
+    <svg className="afv-diagram" viewBox="0 0 240 240" role="img" aria-label={t('charts.afv.diagram')}>
       <rect className="afv-ctr" x="20" y="20" width="200" height="200" rx="9" />
       <g {...zone(8)}>
         <circle className="afv-turret-ring" cx="114" cy="118" r="84" />
@@ -905,7 +906,7 @@ function MgArcs() {
     );
   };
   return (
-    <svg className="afv-arcs" viewBox="0 0 260 180" role="img" aria-label="Vehicle MG directions">
+    <svg className="afv-arcs" viewBox="0 0 260 180" role="img" aria-label={t('charts.afv.mgArcs')}>
       <defs>
         {['mg', 'ma'].map((k) => (
           <marker key={k} id={`afv-head-${k}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
@@ -947,56 +948,78 @@ function TurretGlyph({ kind }: { kind: 'NT' | 'T' | 'ST' | 'RST' | '1MT' }) {
   );
 }
 
-const TURRET_NAME = Object.fromEntries(D.TURRET_TYPES.map((t) => [t.kind, t.name]));
-const SIZE_NAME: Record<VehicleDef['targetSize'], string> = {
-  veryLarge: 'Very Large target (−2 To Hit)',
-  large: 'Large target (−1 To Hit)',
-  normal: 'Average target',
-  small: 'Small target (+1 To Hit)',
-  verySmall: 'Very Small target (+2 To Hit)',
+const TURRET_NAME = Object.fromEntries(D.TURRET_TYPES.map((ty) => [ty.kind, ty.name] as const));
+const SIZE_NAME = {
+  veryLarge: 'charts.afvRead.sizeVeryLarge',
+  large: 'charts.afvRead.sizeLarge',
+  normal: 'charts.afvRead.sizeNormal',
+  small: 'charts.afvRead.sizeSmall',
+  verySmall: 'charts.afvRead.sizeVerySmall',
+} as const satisfies Record<VehicleDef['targetSize'], MessageKey>;
+const AMMO_NAME = {
+  HE: 'charts.afvRead.ammoHe',
+  AP: 'charts.afvRead.ammoAp',
+  HEAT: 'charts.afvRead.ammoHeat',
+  APCR: 'charts.afvRead.ammoApcr',
+  APDS: 'charts.afvRead.ammoApds',
+  SMOKE: 'charts.afvRead.ammoSmoke',
+  WP: 'charts.afvRead.ammoWp',
+} as const satisfies Record<SpecialAmmoDef['kind'], MessageKey>;
+const PRESSURE_NAME = { low: 'charts.afvRead.pressureLow', normal: 'charts.afvRead.pressureNormal', high: 'charts.afvRead.pressureHigh' } as const satisfies Record<VehicleDef['groundPressure'], MessageKey>;
+const ammoSteps = (a: SpecialAmmoDef) => {
+  const steps = a.steps.map((s) => (s.from ? t('charts.afvRead.ammoFrom', { n: s.n, date: `${s.from.month ? `${s.from.month}/` : ''}${String(s.from.year).slice(2)}` }) : String(s.n))).join(', ');
+  return a.theater ? t('charts.afvRead.ammoTheater', { steps, theater: a.theater }) : steps;
 };
-const AMMO_NAME: Record<SpecialAmmoDef['kind'], string> = { HE: 'HE', AP: 'AP', HEAT: 'HEAT', APCR: 'APCR', APDS: 'APDS', SMOKE: 'Smoke', WP: 'WP' };
-const ammoSteps = (a: SpecialAmmoDef) =>
-  a.steps.map((s) => (s.from ? `${s.n} from ${s.from.month ? `${s.from.month}/` : ''}${String(s.from.year).slice(2)}` : String(s.n))).join(', ') +
-  (a.theater ? ` (${a.theater} only)` : '');
 const mgFp = (n?: number) => (n === undefined ? '–' : String(n));
 
-/** One vehicle read area by area, from the engine's own counter data. */
+/** One vehicle read area by area, from the engine's own counter data. Each area's facts are joined with " · ". */
 function decode(v: VehicleDef): [number, string, string][] {
   const ma = v.ma;
   const rows: [number, string, string][] = [];
-  rows.push([1, 'Ground pressure', `${v.groundPressure[0]!.toUpperCase()}${v.groundPressure.slice(1)}${v.unitId ? ` · identifier ${v.unitId}` : ''}`]);
-  rows.push([2, 'Movement', `${v.mp} MP, ${v.tracked ? 'Fully Tracked' : 'Armored Car'}${v.redMp ? ' · red MP: Mechanical Reliability DR on each start' : ''}${v.stallOn11 ? ' (stalls on 11)' : ''}`]);
+  rows.push([1, t('charts.afvRead.groundPressure'), [t(PRESSURE_NAME[v.groundPressure]), ...(v.unitId ? [t('charts.afvRead.identifier', { id: v.unitId })] : [])].join(' · ')]);
+  const move = [t(v.tracked ? 'charts.afvRead.mpTracked' : 'charts.afvRead.mpArmoredCar', { mp: v.mp }), ...(v.redMp ? [t('charts.afvRead.redMp')] : [])].join(' · ');
+  rows.push([2, t('charts.afvRead.movement'), v.stallOn11 ? t('charts.afvRead.stalls', { text: move }) : move]);
   const { hull, turret } = v.af;
   const tdiff = v.turret !== 'NT' && (turret.front !== hull.front || turret.side !== hull.side);
+  const superior = turret.front > hull.front || turret.side > hull.side;
   rows.push([
     3,
-    'Armor',
-    `Hull ${hull.front} front, ${hull.side} side/rear` +
-      (tdiff ? ` · turret ${turret.front}/${turret.side} (${turret.front > hull.front || turret.side > hull.side ? 'superior' : 'inferior'})` : '') +
-      ` · ${SIZE_NAME[v.targetSize]}${v.openTopped ? ' · Open-Topped' : ''}`,
+    t('charts.afvRead.armor'),
+    [
+      t('charts.afvRead.hull', { front: hull.front, side: hull.side }),
+      ...(tdiff ? [t(superior ? 'charts.afvRead.turretSuperior' : 'charts.afvRead.turretInferior', { front: turret.front, side: turret.side })] : []),
+      t(SIZE_NAME[v.targetSize]),
+      ...(v.openTopped ? [t('charts.afvRead.openTopped')] : []),
+    ].join(' · '),
   ]);
   if (ma) {
-    rows.push([4, 'MA breakdown', `B${ma.b ?? 12}${ma.b === undefined ? ' (none printed)' : ''}${ma.lowAmmo ? ' · circled: Low Ammo' : ''}`]);
-    rows.push([5, 'MA ROF', ma.rof ? String(ma.rof) : v.maMg?.rof ? String(v.maMg.rof) : 'None']);
-    const ammo = ma.ammo.he && ma.ammo.ap ? 'HE and AP' : ma.ammo.he ? 'HE only' : ma.ammo.ap ? 'AP only' : 'no HE or AP';
-    const special = ma.specialAmmo?.map((a) => `${AMMO_NAME[a.kind]} ${ammoSteps(a)}`).join(' · ');
-    const vel = ma.barrel === 'L' ? ', high velocity' : ma.barrel === 'LL' ? ', very high velocity' : ma.barrel === '*' ? ', low velocity' : '';
+    const b = ma.b === undefined ? t('charts.afvRead.b12NonePrinted') : `B${ma.b}`;
+    rows.push([4, t('charts.afvRead.maBreakdown'), ma.lowAmmo ? `${b} · ${t('charts.afvRead.lowAmmo')}` : b]);
+    rows.push([5, t('charts.afvRead.maRof'), ma.rof ? String(ma.rof) : v.maMg?.rof ? String(v.maMg.rof) : t('charts.afvRead.rofNone')]);
+    const ammo = t(ma.ammo.he && ma.ammo.ap ? 'charts.afvRead.heAndAp' : ma.ammo.he ? 'charts.afvRead.heOnly' : ma.ammo.ap ? 'charts.afvRead.apOnly' : 'charts.afvRead.noHeOrAp');
+    const special = ma.specialAmmo?.map((a) => t('charts.afvRead.specialAmmo', { ammo: t(AMMO_NAME[a.kind]), steps: ammoSteps(a) })).join(' · ');
+    const gun = `${ma.caliber}${ma.barrel ?? ''} ${ma.type}`;
+    const vel = ma.barrel === 'L' ? t('charts.afvRead.highVelocity', { gun }) : ma.barrel === 'LL' ? t('charts.afvRead.veryHighVelocity', { gun }) : ma.barrel === '*' ? t('charts.afvRead.lowVelocity', { gun }) : gun;
     rows.push([
       6,
-      'Main Armament',
+      t('charts.afvRead.mainArmament'),
       v.maMg
-        ? `Its ${v.maMg.mg.toUpperCase()} is the MA`
-        : `${ma.caliber}${ma.barrel ?? ''} ${ma.type}${vel} · ${ammo}${ma.ife ? ` · IFE ${ma.ife}` : ''}${ma.noIntensive ? ' · no Intensive Fire' : ''}${special ? ` · ${special}` : ''}`,
+        ? t('charts.afvRead.mgIsMa', { mg: v.maMg.mg.toUpperCase() })
+        : [vel, ammo, ...(ma.ife ? [t('charts.afvRead.ife', { ife: ma.ife })] : []), ...(ma.noIntensive ? [t('charts.afvRead.noIntensive')] : []), ...(special ? [special] : [])].join(' · '),
     ]);
-  } else rows.push([6, 'Main Armament', 'None']);
+  } else rows.push([6, t('charts.afvRead.mainArmament'), t('charts.afvRead.maNone')]);
   const mg = v.mg;
   rows.push([
     7,
-    'Machine guns',
-    `${mgFp(mg.bmg)}/${mgFp(mg.cmg)}${mg.aamg !== undefined ? `/${mg.aamg}` : ''}${mg.bmgFixed ? ' · Fixed-mount BMG' : ''}${mg.rmg !== undefined ? ` · rear MG ${mg.rmg}${mg.rmgClock !== undefined ? ` (${mg.rmgClock}:00 from MA)` : ''}` : ''}`,
+    t('charts.afvRead.machineGuns'),
+    [
+      `${mgFp(mg.bmg)}/${mgFp(mg.cmg)}${mg.aamg !== undefined ? `/${mg.aamg}` : ''}`,
+      ...(mg.bmgFixed ? [t('charts.afvRead.bmgFixed')] : []),
+      ...(mg.rmg !== undefined ? [mg.rmgClock !== undefined ? t('charts.afvRead.rearMgClock', { fp: mg.rmg, clock: mg.rmgClock }) : t('charts.afvRead.rearMg', { fp: mg.rmg })] : []),
+    ].join(' · '),
   ]);
-  rows.push([8, 'Turret', TURRET_NAME[v.turret] ?? v.turret]);
+  const turretName = TURRET_NAME[v.turret];
+  rows.push([8, t('charts.afvRead.turret'), turretName ? t(turretName) : v.turret]);
   return rows;
 }
 
@@ -1012,32 +1035,32 @@ function AfvSection({ nationalities }: { nationalities?: string[] }) {
   const hover = (n: number) => ({ onMouseEnter: () => setFocus(n), onMouseLeave: () => setFocus(null) });
   return (
     <div className="ch-grid">
-      <Card title="Anatomy of an AFV counter" refs="ASLRB D1 · SK4 1.2.7" wide>
+      <Card title={t('charts.afv.anatomyTitle')} refs="ASLRB D1 · SK4 1.2.7" wide>
         <div className="afv-anatomy">
           <AfvDiagram focus={focus} setFocus={setFocus} />
           <ol className="afv-index">
             {D.AFV_KEYS.map((k) => (
               <li key={k.n} className={focus === k.n ? 'on' : ''} {...hover(k.n)}>
                 <span className="afv-n">{k.n}</span>
-                <span className="afv-index-title">{k.title}</span>
+                <span className="afv-index-title">{t(k.title)}</span>
                 <span className="afv-index-ex">
                   {k.example.m.map((m, i) => (
                     <AfvMark key={i} m={m} />
                   ))}
-                  <span>{k.example.text}</span>
+                  <span>{t(k.example.text)}</span>
                 </span>
               </li>
             ))}
             <li className={focus === 8 ? 'on' : ''} {...hover(8)}>
               <span className="afv-n">8</span>
-              <span className="afv-index-title">Turret traverse</span>
+              <span className="afv-index-title">{t('charts.afv.turretTraverse')}</span>
               <span className="afv-index-ex">
-                <span>The line around the depiction: thin circle, Fast Traverse</span>
+                <span>{t('charts.afv.turretTraverseExample')}</span>
               </span>
             </li>
           </ol>
         </div>
-        <p className="ch-foot">Anything the front does not show (Special Ammo, smoke dispensers, Crew Survival) is on the back of the counter or in the Vehicle Notes.</p>
+        <p className="ch-foot">{t('charts.afv.foot')}</p>
       </Card>
       <div className="afv-keys">
         {D.AFV_KEYS.map((k) => (
@@ -1045,7 +1068,7 @@ function AfvSection({ nationalities }: { nationalities?: string[] }) {
             <header>
               <h3>
                 <span className="afv-n">{k.n}</span>
-                {k.title}
+                {t(k.title)}
               </h3>
               {k.ref && <span className="ch-ref">{k.ref}</span>}
             </header>
@@ -1054,7 +1077,7 @@ function AfvSection({ nationalities }: { nationalities?: string[] }) {
               {k.example.m.map((m, i) => (
                 <AfvMark key={i} m={m} />
               ))}
-              <span>{k.example.text}</span>
+              <span>{t(k.example.text)}</span>
             </p>
             <table className="ch-drm afv-rows">
               <tbody>
@@ -1065,7 +1088,7 @@ function AfvSection({ nationalities }: { nationalities?: string[] }) {
                         <AfvMark key={j} m={m} />
                       ))}
                     </td>
-                    <td className="l">{r.label}</td>
+                    <td className="l">{t(r.label)}</td>
                     <td className="r">{r.ref}</td>
                   </tr>
                 ))}
@@ -1078,26 +1101,26 @@ function AfvSection({ nationalities }: { nationalities?: string[] }) {
           <header>
             <h3>
               <span className="afv-n">8</span>
-              Turret traverse
+              {t('charts.afv.turretTraverse')}
             </h3>
             <span className="ch-ref">SK4 7.2</span>
           </header>
           <ul className="afv-turrets">
-            {D.TURRET_TYPES.map((t) => (
-              <li key={t.kind}>
-                <TurretGlyph kind={t.kind} />
+            {D.TURRET_TYPES.map((ty) => (
+              <li key={ty.kind}>
+                <TurretGlyph kind={ty.kind} />
                 <div>
-                  <b>{t.name}</b>
-                  <span className="ch-ref inline">{t.ref}</span>
-                  {t.text && <span className="note">{t.text}</span>}
+                  <b>{t(ty.name)}</b>
+                  <span className="ch-ref inline">{ty.ref}</span>
+                  {ty.text && <span className="note">{t(ty.text)}</span>}
                 </div>
               </li>
             ))}
           </ul>
         </section>
       </div>
-      <Card title="Read a counter" refs="from the game's counter data" wide>
-        <div className="ch-seg" role="tablist" aria-label="Nationality">
+      <Card title={t('charts.afvRead.title')} refs={t('charts.afvRead.source')} wide>
+        <div className="ch-seg" role="tablist" aria-label={t('charts.common.nationality')}>
           {nations.map((n) => (
             <button key={n} role="tab" aria-selected={n === nation} className={`side-${n} ${n === nation ? 'on' : ''}`} onClick={() => { setNation(n); setPick(null); }}>
               {NATION[n] ?? n}
@@ -1105,7 +1128,7 @@ function AfvSection({ nationalities }: { nationalities?: string[] }) {
           ))}
         </div>
         <div className="afv-read">
-          <div className="afv-pick" role="listbox" aria-label="Vehicle">
+          <div className="afv-pick" role="listbox" aria-label={t('charts.afvRead.vehicle')}>
             {list.map((v) => (
               <button key={v.id} role="option" aria-selected={v.id === picked?.id} className={v.id === picked?.id ? 'on' : ''} onClick={() => setPick(v.id)}>
                 {v.name}
@@ -1131,7 +1154,7 @@ function AfvSection({ nationalities }: { nationalities?: string[] }) {
                     <tr>
                       <td className="v" />
                       <td className="l">
-                        <b>Smoke dispensers</b> {picked.smoke.map(smokeDispenserLabel).join(', ')}
+                        <b>{t('charts.afvRead.smokeDispensers')}</b> {picked.smoke.map(smokeDispenserLabel).join(', ')}
                       </td>
                     </tr>
                   ) : null}
@@ -1139,8 +1162,8 @@ function AfvSection({ nationalities }: { nationalities?: string[] }) {
                     <tr>
                       <td className="v" />
                       <td className="l">
-                        <b>Vehicle Note</b> {picked.note}
-                        {picked.cs !== undefined && ` · Crew Survival ${picked.cs}`}
+                        <b>{t('charts.afvRead.vehicleNote')}</b> {picked.note}
+                        {picked.cs !== undefined && ` · ${t('charts.afvRead.crewSurvival', { cs: picked.cs })}`}
                       </td>
                     </tr>
                   )}
@@ -1163,9 +1186,9 @@ function SequenceSection({ fullAsl }: { fullAsl: boolean }) {
         {D.SEQUENCE.map((p) => (
           <li key={p.abbr}>
             <div className="ch-seq-head">
-              <span className="abbr">{p.abbr}</span>
-              <span className="name">{p.name}</span>
-              <span className="who">{p.who}</span>
+              <span className="abbr">{p.abbrText ? t(p.abbrText) : p.abbr}</span>
+              <span className="name">{t(p.name)}</span>
+              <span className="who">{t(p.who)}</span>
               {p.ref && <span className="ch-ref">{p.ref}</span>}
             </div>
             <Bullets items={p.steps} />
@@ -1174,7 +1197,7 @@ function SequenceSection({ fullAsl }: { fullAsl: boolean }) {
       </ol>
       {fullAsl && (
         <div className="ch-grid">
-          <Card title="Victory Points (full ASL)" refs="ASLRB A26.21–A26.23">
+          <Card title={t('charts.victoryPoints.title')} refs="ASLRB A26.21–A26.23">
             <Bullets items={D.VICTORY_POINTS} />
           </Card>
         </div>

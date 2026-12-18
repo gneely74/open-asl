@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { t } from '../i18n';
 
 interface Props {
   unitsHidden: boolean;
@@ -20,10 +21,10 @@ export function MapDisplayMenu(props: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
   const choices = [
-    { label: 'Units', hidden: props.unitsHidden, toggle: props.onToggleUnits },
-    { label: 'Status markers', hidden: props.markersHidden, toggle: props.onToggleMarkers },
-    { label: 'Victory objectives (VC)', hidden: props.objectivesHidden, toggle: props.onToggleObjectives },
-    { label: 'Control markers', hidden: props.controlMarkersHidden, toggle: props.onToggleControlMarkers },
+    { label: t('hud.mapDisplayMenu.units'), hidden: props.unitsHidden, toggle: props.onToggleUnits },
+    { label: t('hud.mapDisplayMenu.statusMarkers'), hidden: props.markersHidden, toggle: props.onToggleMarkers },
+    { label: t('hud.mapDisplayMenu.objectives'), hidden: props.objectivesHidden, toggle: props.onToggleObjectives },
+    { label: t('hud.mapDisplayMenu.controlMarkers'), hidden: props.controlMarkersHidden, toggle: props.onToggleControlMarkers },
   ];
 
   useLayoutEffect(() => {
@@ -65,23 +66,23 @@ export function MapDisplayMenu(props: Props) {
 
   return <>
     <button ref={trigger} type="button" className={`units-btn map-display-trigger ${open || choices.some((c) => c.hidden) ? 'on' : ''}`}
-      title="Show or hide units, status markers, victory objectives and control markers"
+      title={t('hud.mapDisplayMenu.title')}
       aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((v) => !v)}>
-      Markers
+      {t('hud.mapDisplayMenu.markers')}
     </button>
     {open && createPortal(
-      <div ref={panel} id={id} className="map-display-menu" role="dialog" aria-label="Map display" style={position}
+      <div ref={panel} id={id} className="map-display-menu" role="dialog" aria-label={t('hud.mapDisplayMenu.label')} style={position}
         onBlur={(e) => {
           // Tapping a label can briefly clear focus before its checkbox receives it. Outside
           // pointer presses already dismiss the menu; only a real focus destination closes it here.
           if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && e.relatedTarget !== trigger.current) setOpen(false);
         }}>
-        <span className="kicker">Show on map</span>
+        <span className="kicker">{t('hud.mapDisplayMenu.showOnMap')}</span>
         {choices.map((c) => <label key={c.label}>
           <input type="checkbox" checked={!c.hidden} onChange={c.toggle} />
           <span>{c.label}</span>
         </label>)}
-        <small>Hold T to peek at terrain; hold M to hide status markers.</small>
+        <small>{t('hud.mapDisplayMenu.hint')}</small>
       </div>, document.body,
     )}
   </>;

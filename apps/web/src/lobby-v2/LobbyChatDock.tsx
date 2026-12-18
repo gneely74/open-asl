@@ -3,6 +3,7 @@ import { ChatDock } from '../chat/ChatDock';
 import { lobbyChannelId } from '@asl/platform';
 import { LobbyUsers, useLobbyUsers } from './LobbyUsers';
 import { useLobbyRuleset } from './ruleset';
+import { t } from '../i18n';
 
 /**
  * The Lobby chat on every lobby page (each ruleset's lobby has its own channel), so that being "in the Lobby" means the chat can reach you.
@@ -17,10 +18,10 @@ export function LobbyChatDock() {
   return <ChatDock
     key={ruleset}
     channelId={lobbyChannelId(ruleset)}
-    title="Lobby chat"
+    title={t('lobby.lobbyChatDock.title')}
     storageKey="asl.chatDock"
-    meta={`${here} here`}
-    extraPane={{ id: 'roster', label: <>Who's here · {here}</>, node: <LobbyUsers /> }}
+    meta={t('lobby.lobbyChatDock.here', { n: here })}
+    extraPane={{ id: 'roster', label: t('lobby.lobbyChatDock.whoIsHere', { n: here }), node: <LobbyUsers /> }}
     forceCollapsed={pathname.includes('/scenarios')}
     hidden={pathname.endsWith('/chat')}
   />;

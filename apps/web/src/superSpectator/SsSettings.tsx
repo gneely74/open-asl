@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router';
 import type { MatchDoc } from '@asl/platform';
 import { useAuth } from '../auth/AuthProvider';
 import { ssBoardPath, useSsClaim } from './access';
+import { t } from '../i18n';
 
 /**
  * The Settings dialog's commentator switch for this match, shown only to an invited commentator who does not play in
@@ -16,18 +17,15 @@ export function SsSettings({ matchId, match, on }: { matchId: string; match: Pic
   const leave = () => navigate(match.mode === 'online' ? `/app/match/${matchId}` : `/match/${matchId}/replay`);
   return (
     <section>
-      <h3>Commentary</h3>
+      <h3>{t('superSpectator.ssSettings.title')}</h3>
       <div className="set-row toggle">
-        <span className="set-label">Super spectator mode</span>
+        <span className="set-label">{t('superSpectator.ssSettings.mode')}</span>
         <label className="switch">
           <input type="checkbox" checked={on} onChange={(e) => (e.target.checked ? navigate(ssBoardPath(matchId)) : leave())} />
           <span className="knob" />
         </label>
       </div>
-      <p className="muted small">
-        The commentators' board for this match: the whole game, hidden units included when you choose, any step of it, with pings and drawings only the
-        other commentators see. The players never see the room.
-      </p>
+      <p className="muted small">{t('superSpectator.ssSettings.help')}</p>
     </section>
   );
 }

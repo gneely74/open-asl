@@ -1,5 +1,6 @@
 import { useState, type PointerEvent, type ReactNode } from 'react';
 import type { AarFire, AarLuck, AarRace, AarStrength } from '@asl/platform';
+import { t } from '../i18n';
 
 /*
  * The report's charts, drawn to scale as inline SVG with the app's tokens: 2px lines, a 10%
@@ -76,7 +77,7 @@ export function StrengthChart({ data, sideName }: { data: AarStrength; sideName(
   const labelY = spreadLabels(sides.map((s) => y(data.sides[s]?.[n - 1] ?? 0) + 4), 14, 12, H - B);
   return (
     <div className="aar-chart-wrap">
-      <svg className="aar-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Squad equivalents on board per player turn, both sides">
+      <svg className="aar-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('aar.charts.strengthLabel')}>
         {grid.map((g) => (
           <g key={g}>
             <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} className={g === 0 ? 'axis' : 'grid'} />
@@ -86,7 +87,7 @@ export function StrengthChart({ data, sideName }: { data: AarStrength; sideName(
         {data.labels.map((lab, i) => (
           <text key={i} x={x(i)} y={H - B + 16} textAnchor="middle">{lab}</text>
         ))}
-        <text x={L} y={H - 4}>player turn</text>
+        <text x={L} y={H - 4}>{t('aar.charts.playerTurn')}</text>
         {sides.map((s, si) => {
           const ys = data.sides[s] ?? [];
           const pts = ys.map((v, i) => `${x(i)},${y(v)}`);
@@ -100,7 +101,7 @@ export function StrengthChart({ data, sideName }: { data: AarStrength; sideName(
               ))}
               <text x={x(n - 1) + 10} y={labelY[si]} className="lbl">{sideName(s)} {last}</text>
               {ys.map((v, i) => (
-                <rect key={i} x={x(i) - 12} y={y(v) - 12} width={24} height={24} className="hit" {...bind(<><b>{data.labels[i]}</b><br />{sideName(s)}: {v} squad-equivalents</>)} />
+                <rect key={i} x={x(i) - 12} y={y(v) - 12} width={24} height={24} className="hit" {...bind(<><b>{data.labels[i]}</b><br />{t('aar.charts.strengthTip', { side: sideName(s), n: v })}</>)} />
               ))}
             </g>
           );
@@ -129,7 +130,7 @@ export function DiceChart({ hist, sideName }: { hist: Record<string, { hist: num
   const groupW = sides.length * bw + (sides.length - 1) * gap;
   return (
     <div className="aar-chart-wrap">
-      <svg className="aar-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Histogram of dice results 2 to 12 by side">
+      <svg className="aar-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('aar.charts.diceLabel')}>
         {grid.map((g) => (
           <g key={g}>
             <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} className={g === 0 ? 'axis' : 'grid'} />
@@ -147,7 +148,7 @@ export function DiceChart({ hist, sideName }: { hist: Record<string, { hist: num
             const d = h > 4 ? `M${bx},${y(0)} v${-(h - 4)} a4,4 0 0 1 4,-4 h${bw - 8} a4,4 0 0 1 4,4 v${h - 4} z` : `M${bx},${y(0)} v${-h} h${bw} v${h} z`;
             return (
               <g key={`${s}${i}`} className={`side-${s}`}>
-                <path d={d} fill="var(--side)" {...bind(<><b>{sideName(s)} · DR {i + 2}</b><br />{hist[s]!.hist[i] ?? 0} of {hist[s]!.drs} DRs ({p.toFixed(1)}%)<br />expected {((WAYS[i]! / 36) * 100).toFixed(1)}%</>)} />
+                <path d={d} fill="var(--side)" {...bind(<><b>{t('aar.charts.diceTipTitle', { side: sideName(s), result: i + 2 })}</b><br />{t('aar.charts.diceTipCount', { n: hist[s]!.hist[i] ?? 0, drs: hist[s]!.drs, percent: p.toFixed(1) })}<br />{t('aar.charts.diceTipExpected', { percent: ((WAYS[i]! / 36) * 100).toFixed(1) })}</>)} />
               </g>
             );
           }),
@@ -156,7 +157,7 @@ export function DiceChart({ hist, sideName }: { hist: Record<string, { hist: num
         {WAYS.map((w, i) => (
           <circle key={i} cx={x(i)} cy={y((w / 36) * 100)} r={2.5} fill="var(--line-hi)" />
         ))}
-        <text x={W - R} y={H - 4} textAnchor="end">dice result</text>
+        <text x={W - R} y={H - 4} textAnchor="end">{t('aar.charts.diceResult')}</text>
       </svg>
       {node}
     </div>
@@ -186,7 +187,7 @@ export function FireChart({ data, sideName }: { data: AarFire; sideName(side: st
   const every = Math.ceil(n / 14);
   return (
     <div className="aar-chart-wrap">
-      <svg className="aar-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Fire attacks per player turn with and without effect, by side">
+      <svg className="aar-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('aar.charts.fireLabel')}>
         {grid.map((g) => (
           <g key={g}>
             <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} className={g === 0 ? 'axis' : 'grid'} />
@@ -200,7 +201,7 @@ export function FireChart({ data, sideName }: { data: AarFire; sideName(side: st
             const none = data.sides[s]?.none[i] ?? 0;
             if (eff + none === 0) return null;
             const bx = x(i) - groupW / 2 + k * (bw + gap);
-            const tip = <><b>{sideName(s)} · {lab}</b><br />{eff + none} attack{eff + none === 1 ? '' : 's'}: {eff} with effect, {none} without</>;
+            const tip = <><b>{sideName(s)} · {lab}</b><br />{t('aar.charts.fireTip', { count: eff + none, effect: eff, none })}</>;
             return (
               <g key={`${s}${i}`} className={`side-${s}`} {...bind(tip)}>
                 <rect x={bx} y={y(eff)} width={bw} height={Math.max(0, y(0) - y(eff))} fill="var(--side)" />
@@ -234,7 +235,7 @@ export function LuckChart({ data, sideName }: { data: AarLuck; sideName(side: st
   const labelY = spreadLabels(sides.map((s) => y(data.sides[s]?.[n - 1] ?? 0) + 4), 14, 12, H - B);
   return (
     <div className="aar-chart-wrap">
-      <svg className="aar-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Cumulative luck by player turn, both sides">
+      <svg className="aar-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('aar.charts.luckLabel')}>
         {grid.map((g) => (
           <g key={g}>
             <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} className={g === 0 ? 'zero' : 'grid'} />
@@ -244,8 +245,8 @@ export function LuckChart({ data, sideName }: { data: AarLuck; sideName(side: st
         {data.labels.map((lab, i) => (
           <text key={i} x={x(i)} y={H - B + 16} textAnchor="middle">{lab}</text>
         ))}
-        <text x={L + 4} y={T + 10}>lucky ↑</text>
-        <text x={L + 4} y={H - B - 4}>unlucky ↓</text>
+        <text x={L + 4} y={T + 10}>{t('aar.charts.lucky')}</text>
+        <text x={L + 4} y={H - B - 4}>{t('aar.charts.unlucky')}</text>
         {sides.map((s, si) => {
           const ys = data.sides[s] ?? [];
           const last = ys[n - 1] ?? 0;
@@ -253,11 +254,11 @@ export function LuckChart({ data, sideName }: { data: AarLuck; sideName(side: st
             <g key={s} className={`side-${s}`}>
               <polyline points={ys.map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke="var(--side)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
               {(data.marks[s] ?? []).map((m, k) => (
-                <circle key={k} cx={x(m.at)} cy={y(ys[m.at] ?? 0)} r={4.5} fill={m.v === 2 ? 'var(--green)' : 'var(--red-hi)'} stroke="var(--panel)" strokeWidth={2} {...bind(<><b>{sideName(s)} · {data.labels[m.at]}</b><br />original {m.v}</>)} />
+                <circle key={k} cx={x(m.at)} cy={y(ys[m.at] ?? 0)} r={4.5} fill={m.v === 2 ? 'var(--green)' : 'var(--red-hi)'} stroke="var(--panel)" strokeWidth={2} {...bind(<><b>{sideName(s)} · {data.labels[m.at]}</b><br />{t('aar.charts.luckMark', { n: m.v })}</>)} />
               ))}
               <text x={x(n - 1) + 10} y={labelY[si]} className="lbl">{sideName(s)} {last > 0 ? '+' : ''}{last}</text>
               {ys.map((v, i) => (
-                <rect key={i} x={x(i) - 10} y={y(v) - 10} width={20} height={20} className="hit" {...bind(<><b>{data.labels[i]}</b><br />{sideName(s)}: {v > 0 ? '+' : ''}{v} pips vs average</>)} />
+                <rect key={i} x={x(i) - 10} y={y(v) - 10} width={20} height={20} className="hit" {...bind(<><b>{data.labels[i]}</b><br />{t('aar.charts.luckTip', { side: sideName(s), value: `${v > 0 ? '+' : ''}${v}` })}</>)} />
               ))}
             </g>
           );
@@ -291,7 +292,7 @@ export function RaceChart({ data, sideName }: { data: AarRace; sideName(side: st
   const goalY = (s: string) => spread[sides.length + goalSides.indexOf(s)]!;
   return (
     <div className="aar-chart-wrap">
-      <svg className="aar-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${data.label} per player turn, both sides`}>
+      <svg className="aar-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('aar.charts.raceLabel', { label: data.label })}>
         {grid.map((g) => (
           <g key={g}>
             <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} className={g === 0 ? 'axis' : 'grid'} />
@@ -310,7 +311,7 @@ export function RaceChart({ data, sideName }: { data: AarRace; sideName(side: st
               {goal !== undefined && (
                 <>
                   <line x1={L} x2={W - R} y1={y(goal)} y2={y(goal)} stroke="var(--side)" strokeWidth={1} opacity={0.5} />
-                  <text x={W - R + 10} y={goalY(s)} className="goal">{sideName(s)} needs {goal}</text>
+                  <text x={W - R + 10} y={goalY(s)} className="goal">{t('aar.charts.raceGoal', { side: sideName(s), goal })}</text>
                 </>
               )}
               <polyline points={ys.map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke="var(--side)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />

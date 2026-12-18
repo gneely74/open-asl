@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { api, errorOf } from '../firebase';
+import { t, type MessageKey } from '../i18n';
 
-/** Why a player who has set themselves not available offers no challenge. */
-export const NOT_AVAILABLE = 'Not available for challenges right now. You can still chat with them.';
+/** Why a player who has set themselves not available offers no challenge: the key of the tooltip, shown with `t`. */
+export const NOT_AVAILABLE = 'lobby.availability.notAvailableTip' as const satisfies MessageKey;
 
 /**
  * The player's "not available" switch. While it is on, no one may send them a challenge (the server refuses one,
@@ -32,10 +33,10 @@ export function AvailabilityToggle({ notAvailable }: { notAvailable: boolean }) 
       aria-pressed={off}
       disabled={pending !== null}
       onClick={() => void toggle()}
-      title={error ?? (off ? 'Not available: no one can send you a challenge. You still show in the Lobby and can chat. Click to take challenges again.' : 'Available: other players can challenge you. Click to stop challenges while you stay in the Lobby.')}
+      title={error ?? (off ? t('lobby.availability.offTip') : t('lobby.availability.onTip'))}
     >
       <span className="dot" />
-      <span className="label">{off ? 'Not available' : 'Available'}</span>
+      <span className="label">{off ? t('lobby.availability.off') : t('lobby.availability.on')}</span>
     </button>
   );
 }

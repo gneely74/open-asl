@@ -2,6 +2,7 @@ import type { Engine, GameState, LoggedEvent } from '@asl/engine';
 import { playerTurnOf, type ScenarioDef } from '@asl/rules';
 import type { FullViewDoc, MatchDoc } from '@asl/platform';
 import type { Replay } from '../match/replayTimeline';
+import { t } from '../i18n';
 
 /**
  * The commentators' full view as the server serves it (`views/room`, matches with `roomServed`): the whole events of
@@ -36,7 +37,7 @@ export function foldFullView(engine: Engine, start: GameState, steps: LoggedEven
     try {
       state = engine.applyEvents(state, steps[k]!);
     } catch (e) {
-      return { engine, frames, log, error: `The served full view does not fold under the current rules: ${(e as Error).message}` };
+      return { engine, frames, log, error: t('superSpectator.fullView.foldError', { error: (e as Error).message }) };
     }
     log.push(...steps[k]!);
     frames.push({ state, logLen: log.length });
@@ -50,13 +51,13 @@ export function foldFullView(engine: Engine, start: GameState, steps: LoggedEven
  */
 export function fullViewDelay(frames: Replay['frames'], mark: Pick<FullViewDoc, 'seq' | 'held'>, sideName: (side: string) => string): string | null {
   if (!mark.held) return null;
-  const why = `${mark.held === 'hidden' ? 'hidden units' : 'concealment'} in play, A12.1 fn 18`;
+  const why = mark.held === 'hidden' ? t('superSpectator.fullView.whyHidden') : t('superSpectator.fullView.whyConcealment');
   const at = frames[mark.seq];
   const before = frames[mark.seq - 1];
-  if (!at) return `Full view held back (${why})`;
+  if (!at) return t('superSpectator.fullView.heldBack', { why });
   if (before && playerTurnOf(at.state) !== playerTurnOf(before.state)) {
-    const ended = before.state.phase === 'setup' ? 'setup' : `${sideName(before.state.attacker)} Player Turn ${before.state.turn}`;
-    return `Full view: end of ${ended} (${why})`;
+    if (before.state.phase === 'setup') return t('superSpectator.fullView.endOfSetup', { why });
+    return t('superSpectator.fullView.endOfTurn', { side: sideName(before.state.attacker), turn: before.state.turn, why });
   }
-  return `Full view held back to action ${mark.seq} (${why})`;
+  return t('superSpectator.fullView.heldToAction', { seq: mark.seq, why });
 }

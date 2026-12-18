@@ -1,5 +1,6 @@
 import type { Piece, QueryEnv } from '@asl/engine';
 import { CZ_CLAIM, dummyVehicleTypes, isCz, statics } from '@asl/rules';
+import { t } from '../i18n';
 
 /**
  * Full ASL: "Moves as …" on an own 5/8" Dummy stack's wheel in the MPh (ASLRB A12.11; Q&A [K33] to A9.8 & A12.11). The stack
@@ -23,15 +24,15 @@ export function movesAsEntries(env: QueryEnv, owner: string, stack: Piece[], che
   const types = dummyVehicleTypes(env, owner);
   if (claim === 'gun' || !types.length) {
     const action = { type: 'cz.movesAs' as const, units, as: types[0] ?? '' };
-    return [{ label: 'Moves as …', hint: check(action) ?? 'No vehicle type to move as', disabled: true, action }];
+    return [{ label: t('game.cz58Move.movesAs'), hint: check(action) ?? t('game.cz58Move.noType'), disabled: true, action }];
   }
   return types.map((as) => {
     const d = statics(env).counters[as] as { name?: string; mp?: number } | undefined;
     const action = { type: 'cz.movesAs' as const, units, as };
     const why = check(action);
     return {
-      label: `Moves as a ${d?.name ?? as} · ${d?.mp ?? '?'} MP`,
-      hint: why ?? `The Dummy stack drives as a ${d?.name ?? as}: its MP, terrain costs and Covered Arc; the enemy sees the MP it spends, never the type (ASLRB A12.11, A12.16). Then click a green hex ahead, or turn first`,
+      label: t('game.cz58Move.movesAsType', { type: d?.name ?? as, mp: d?.mp ?? '?' }),
+      hint: why ?? t('game.cz58Move.movesAsHint', { type: d?.name ?? as }),
       disabled: !!why,
       action,
     };
@@ -49,11 +50,11 @@ export function moveBadgeText(ms: { units: readonly string[]; allowance: Record<
   const left = (u: string) => (ms.allowance[u] ?? 0) - (ms.spent[u] ?? 0);
   if (Object.keys(ms.allowance).length === 0) {
     const spent = Math.max(0, ...units.map((u) => ms.spent[u] ?? 0), (ms.trail ?? []).reduce((n, t) => n + t.mp, 0));
-    return `${ms.vehicle ? 'MP' : 'MF'} spent ${spent}`;
+    return ms.vehicle ? t('game.cz58Move.mpSpent', { spent }) : t('game.cz58Move.mfSpent', { spent });
   }
   const first = units[0];
   if (first === undefined) return '';
-  if (ms.vehicle) return `MP ${left(first)}/${ms.allowance[first] ?? 0}`;
+  if (ms.vehicle) return t('game.cz58Move.mpLeft', { left: left(first), allowance: ms.allowance[first] ?? 0 });
   const alike = units.every((u) => left(u) === left(first) && ms.allowance[u] === ms.allowance[first]);
-  return alike ? `MF ${left(first)}/${ms.allowance[first] ?? 0}` : `MF ${units.map(left).join(' · ')}`;
+  return alike ? t('game.cz58Move.mfLeft', { left: left(first), allowance: ms.allowance[first] ?? 0 }) : t('game.cz58Move.mfEach', { left: units.map(left).join(' · ') });
 }

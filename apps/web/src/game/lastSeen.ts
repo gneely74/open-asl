@@ -1,5 +1,6 @@
 import type { Engine, GameState, LoggedEvent, Piece, PieceId, SideId } from '@asl/engine';
 import { UNINSPECTED, UNKNOWN_DEF_ID, locKey } from '@asl/rules';
+import { t, type MessageKey } from '../i18n';
 
 /*
  * The "last seen" list of an enemy stack this seat may not inspect (full ASL A12.16): what the seat was last shown of it,
@@ -156,8 +157,8 @@ export function rebuildBook(engine: Engine, empty: GameState, steps: readonly { 
 
 /** "Turn 2, German MPh": when an entry was seen. */
 export function seenWhen(e: SeenEntry, sideName: (side: SideId) => string): string {
-  return `Turn ${e.turn}, ${sideName(e.attacker)} ${e.phase}`;
+  return t('game.lastSeen.when', { turn: e.turn, side: sideName(e.attacker), phase: e.phase });
 }
 
 /** The stack card's line for a stack this seat may not inspect (A12.16). */
-export const UNINSPECTED_TEXT = 'Out of the LOS of your Good Order ground units: not inspectable (A12.16)';
+export const UNINSPECTED_TEXT = 'game.lastSeen.uninspected' as const satisfies MessageKey;

@@ -1,6 +1,7 @@
 import type { Decision } from '@asl/engine';
 import { formatLeft } from '@asl/platform';
 import { czWindowBar } from '../game/czWindowsModel';
+import { t } from '../i18n';
 
 /** What the board reports it shows (`GameScreen`'s `onShown`), and the position (the real state's seq) it reports on. */
 export interface ShownReport {
@@ -46,12 +47,12 @@ export interface PlayBarInput {
  * A window's clock is the time left to act once its choice is shown.
  */
 export function playBar(o: PlayBarInput): string {
-  if (o.resolving) return o.shownOwner === null ? '' : o.shownOwner === o.mySide ? 'Your move' : `Waiting for ${o.seatName(o.shownOwner)}`;
+  if (o.resolving) return o.shownOwner === null ? '' : o.shownOwner === o.mySide ? t('match.matchBar.yourMove') : t('match.matchBar.waitingFor', { name: o.seatName(o.shownOwner) });
   const owner = o.decision?.owner ?? null;
   const expired = o.left !== null && o.left <= 0;
   // A window's time up reads as its badge on the map does ("Time's up"), from the same moment.
-  const clock = o.left === null ? '' : o.window ? (expired ? " · Time's up" : ` · ${Math.ceil(o.left / 1000)}s`) : expired ? ' · out of time' : ` · ${formatLeft(o.left)}`;
+  const clock = o.left === null ? '' : ` · ${o.window ? (expired ? t('match.matchBar.timeUp') : t('match.matchBar.seconds', { n: Math.ceil(o.left / 1000) })) : expired ? t('match.matchBar.outOfTime') : formatLeft(o.left)}`;
   if (o.window) return `${czWindowBar(o.decision, owner !== null && owner === o.mySide, o.mySide === null && owner ? o.sideName(owner) : undefined)}${clock}`;
   if (owner === null) return '';
-  return owner === o.mySide ? `Your move${clock}` : `Waiting for ${o.seatName(owner)}${clock}`;
+  return `${owner === o.mySide ? t('match.matchBar.yourMove') : t('match.matchBar.waitingFor', { name: o.seatName(owner) })}${clock}`;
 }

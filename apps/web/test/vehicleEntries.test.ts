@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { action } from '../src/board/ActionWheel';
 import { SMOKE_DISPENSER_MPH_ONLY, turnAndFireHint, turnEntries, turnWithoutFiringLabel } from '../src/game/vehicleEntries';
+import { t } from '../src/i18n';
 
 describe('fire-phase entries that carry their rule in the label', () => {
   it('a Covered Arc turn at the end of a fire phase says it is instead of firing (SK4 3.2.4, 3.3.2)', () => {
@@ -14,8 +15,8 @@ describe('fire-phase entries that carry their rule in the label', () => {
   });
 
   it('the smoke dispenser in a fire phase is refused for the Movement Phase only (SK4 7.5)', () => {
-    expect(SMOKE_DISPENSER_MPH_ONLY).toMatch(/Only in the Movement Phase \(SK4 7\.5\)/);
-    expect(SMOKE_DISPENSER_MPH_ONLY).toMatch(/fired/);
+    expect(t(SMOKE_DISPENSER_MPH_ONLY)).toMatch(/Only in the Movement Phase \(SK4 7\.5\)/);
+    expect(t(SMOKE_DISPENSER_MPH_ONLY)).toMatch(/fired/);
   });
 
   it('a turreted vehicle\'s turns are one entry that opens onto hull, turret, and both, each still ending its fire (SK4 3.3.2)', () => {

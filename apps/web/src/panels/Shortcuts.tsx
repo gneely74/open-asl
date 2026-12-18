@@ -1,42 +1,49 @@
 import { Modal } from '../ui/Modal';
+import { t, type MessageKey } from '../i18n';
 
 interface Props {
   onClose(): void;
 }
 
-type Row = [keys: string[], what: string];
+/** The controls card's messages: none takes a value. */
+type ShortcutKey = Extract<MessageKey, `panels.shortcuts.${string}`>;
+
+/** A key cap: the key's letter or symbol as printed on it, or the message that names it (Esc, Shift, Click…). */
+type Cap = string | { name: ShortcutKey };
+
+type Row = [keys: Cap[], what: ShortcutKey];
 
 const KEYS: Row[] = [
-  [['?'], 'This list'],
-  [['P'], 'Pass a Defensive First Fire opportunity'],
-  [['T'], 'Hold to hide the counters and see the terrain'],
-  [['M'], 'Hold to take the markers off the counters (Motion, CE, fire, Smoke…) and read the counters underneath'],
-  [['L'], 'Dice log: the last rolls'],
-  [['B'], 'Mission briefing'],
-  [['C'], 'Charts: IFT, Close Combat, To Hit, terrain, sequence of play'],
-  [['['], 'Turn the map a quarter turn counterclockwise'],
-  [[']'], 'Turn the map a quarter turn clockwise'],
-  [['Q', 'E'], 'Moving vehicle: turn the hull a hexspine counterclockwise / clockwise (1 MP each; free after a Motion attempt)'],
-  [['A', 'D'], 'Moving vehicle: point the turret a hexspine counterclockwise / clockwise (free)'],
-  [['S'], 'Moving vehicle, stopped: Delay 1 MP (the side panel takes any number)'],
-  [['Esc'], 'Back up a level on the action wheel, or close it; close any dialog'],
+  [['?'], 'panels.shortcuts.help'],
+  [['P'], 'panels.shortcuts.pass'],
+  [['T'], 'panels.shortcuts.terrain'],
+  [['M'], 'panels.shortcuts.markers'],
+  [['L'], 'panels.shortcuts.diceLog'],
+  [['B'], 'panels.shortcuts.briefing'],
+  [['C'], 'panels.shortcuts.charts'],
+  [['['], 'panels.shortcuts.turnLeft'],
+  [[']'], 'panels.shortcuts.turnRight'],
+  [['Q', 'E'], 'panels.shortcuts.hull'],
+  [['A', 'D'], 'panels.shortcuts.turret'],
+  [['S'], 'panels.shortcuts.delay'],
+  [[{ name: 'panels.shortcuts.keyEsc' }], 'panels.shortcuts.back'],
 ];
 
 const MOUSE: Row[] = [
-  [['Right-click'], 'Open the action wheel: every order lives there (on a Mac trackpad, click with two fingers)'],
-  [['Press and hold'], 'Open the action wheel on that hex: hold the button still on it, for a trackpad without a secondary click'],
-  [['Click'], 'Select your stack, or pick a target or destination hex; a moving vehicle turns its hull toward a neighbouring hex it cannot enter'],
-  [['Shift', 'Click'], 'Add a stack to the selection (fire groups)'],
-  [['Ctrl', 'Click'], 'Ping a hex: a pulse in your colour, with a chime, that your opponent sees too (⌘ on a Mac)'],
-  [['Drag'], 'Pan the map; in setup, carry a counter to a hex'],
-  [['Scroll'], 'Zoom the map around the pointer'],
+  [[{ name: 'panels.shortcuts.rightClick' }], 'panels.shortcuts.wheel'],
+  [[{ name: 'panels.shortcuts.pressHold' }], 'panels.shortcuts.wheelHold'],
+  [[{ name: 'panels.shortcuts.click' }], 'panels.shortcuts.select'],
+  [[{ name: 'panels.shortcuts.keyShift' }, { name: 'panels.shortcuts.click' }], 'panels.shortcuts.addStack'],
+  [[{ name: 'panels.shortcuts.keyCtrl' }, { name: 'panels.shortcuts.click' }], 'panels.shortcuts.ping'],
+  [[{ name: 'panels.shortcuts.drag' }], 'panels.shortcuts.pan'],
+  [[{ name: 'panels.shortcuts.scroll' }], 'panels.shortcuts.zoom'],
 ];
 
 const TOUCH: Row[] = [
-  [['Press and hold'], 'Open the action wheel on that hex'],
-  [['Tap'], 'Select your stack, or pick a target or destination hex'],
-  [['Drag'], 'Pan the map; in setup, carry a counter to a hex'],
-  [['Pinch'], 'Zoom the map'],
+  [[{ name: 'panels.shortcuts.pressHold' }], 'panels.shortcuts.wheelHoldTouch'],
+  [[{ name: 'panels.shortcuts.tap' }], 'panels.shortcuts.selectTouch'],
+  [[{ name: 'panels.shortcuts.drag' }], 'panels.shortcuts.pan'],
+  [[{ name: 'panels.shortcuts.pinch' }], 'panels.shortcuts.zoomTouch'],
 ];
 
 /** The keyboard, mouse and touch controls, on one card. Opened with ? or the top-bar button. */
@@ -48,33 +55,33 @@ export function ShortcutsDialog({ onClose }: Props) {
           <tr key={what}>
             <th scope="row">
               {keys.map((k, i) => (
-                <span key={k}>
+                <span key={typeof k === 'string' ? k : k.name}>
                   {i > 0 && <span className="plus">+</span>}
-                  <kbd>{k}</kbd>
+                  <kbd>{typeof k === 'string' ? k : t(k.name)}</kbd>
                 </span>
               ))}
             </th>
-            <td>{what}</td>
+            <td>{t(what)}</td>
           </tr>
         ))}
       </tbody>
     </table>
   );
   return (
-    <Modal title="Controls" kicker="Shortcuts" onClose={onClose}>
+    <Modal title={t('panels.shortcuts.title')} kicker={t('panels.shortcuts.kicker')} onClose={onClose}>
       <section>
-        <h3>Keyboard</h3>
+        <h3>{t('panels.shortcuts.keyboard')}</h3>
         {table(KEYS)}
       </section>
       <section>
-        <h3>Mouse</h3>
+        <h3>{t('panels.shortcuts.mouse')}</h3>
         {table(MOUSE)}
       </section>
       <section>
-        <h3>Touch</h3>
+        <h3>{t('panels.shortcuts.touch')}</h3>
         {table(TOUCH)}
       </section>
-      <p className="hint">End phase, Confirm setup and Pass also sit in the top bar when they apply. The › at the top of the orders panel folds it away to give the map more room.</p>
+      <p className="hint">{t('panels.shortcuts.hint')}</p>
     </Modal>
   );
 }

@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 /** A locked game is a safe point to replace stale website code and reopen the saved position. */
 const KEY = 'openasl.gameRecoveryReload';
 const UPDATE_PARAM = '__asl_update';
@@ -43,7 +45,7 @@ export function gameUpdateUrl(href: string, latestEntry: string): string {
 /** Stay on the loading screen while navigation starts; never turn successful recovery into a load error. */
 export async function loadGameUpdate(refresh = () => refreshStaleGame(true)): Promise<never> {
   if (await refresh()) return new Promise<never>(() => {});
-  throw new Error('The game update could not be loaded. Check your connection and try opening this game again.');
+  throw new Error(t('diagnostics.gameRecovery.updateFailed'));
 }
 
 let navigating = false;

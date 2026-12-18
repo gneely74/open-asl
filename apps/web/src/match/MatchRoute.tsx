@@ -30,6 +30,7 @@ import { ChatDock } from '../chat/ChatDock';
 import { SUPPORT_NAME } from '../siteConfig';
 import { SsSettings } from '../superSpectator/SsSettings';
 import { boardShown, playBar, type ShownReport } from './matchBar';
+import { t, tx } from '../i18n';
 
 type Loaded = { match: MatchDoc; scenario: ScenarioDef; actions: Action[]; runtimeId?: string };
 
@@ -60,9 +61,9 @@ export function MatchRoute() {
         // Local pending writes (and their rollback) are not another device playing.
         if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
         const match = snap.data() as MatchDoc | undefined;
-        if (!match) return setLoaded({ error: 'No such match.' });
+        if (!match) return setLoaded({ error: t('match.matchRoute.noSuchMatch') });
         const scenario = scenarioForMatch(match);
-        if (!scenario) return setLoaded({ error: `Unknown scenario ${match.scenarioId}.` });
+        if (!scenario) return setLoaded({ error: t('match.matchRoute.unknownScenario', { id: match.scenarioId }) });
         if (first) {
           const token = ++loadToken;
           // A hotseat recording is read once; after that this browser is the one writing it.
@@ -82,18 +83,18 @@ export function MatchRoute() {
     return () => { live = false; stop(); };
   }, [id, generation]);
 
-  if (!id || !loaded) return <Splash text="Unpacking the map…" />;
-  if ('error' in loaded) return <Gate title="Match unavailable" text={loaded.error} />;
+  if (!id || !loaded) return <Splash text={t('match.matchRoute.unpacking')} />;
+  if ('error' in loaded) return <Gate title={t('match.matchRoute.unavailable')} text={loaded.error} />;
   if (loaded.match.mode === 'online') {
     if (loaded.match.status === 'open' || loaded.match.status === 'cancelled') return <WaitingRoom matchId={id} match={loaded.match} scenario={loaded.scenario} />;
     return <OnlineMatch matchId={id} match={loaded.match} scenario={loaded.scenario} />;
   }
   if (loaded.match.mode === 'computer') {
-    if (!COMPUTER_AVAILABLE) return <Gate title="No computer opponent" text="This build of Open ASL has no computer opponent." />;
-    if (loaded.match.createdBy !== user.uid) return <Gate title="Not your table" text={`Games against ${COMPUTER_NAME} are played on their owner's screen.`} />;
+    if (!COMPUTER_AVAILABLE) return <Gate title={t('match.matchRoute.noComputer')} text={t('match.matchRoute.noComputerText')} />;
+    if (loaded.match.createdBy !== user.uid) return <Gate title={t('match.matchRoute.notYours')} text={t('match.matchRoute.notYoursComputer', { computer: COMPUTER_NAME })} />;
     return <ComputerMatch key={generation} matchId={id} match={loaded.match} scenario={loaded.scenario} actions={loaded.actions} runtimeId={loaded.runtimeId} onReload={reload} />;
   }
-  if (loaded.match.createdBy !== user.uid) return <Gate title="Not your table" text="Hotseat games are played on their owner's screen." />;
+  if (loaded.match.createdBy !== user.uid) return <Gate title={t('match.matchRoute.notYours')} text={t('match.matchRoute.notYoursHotseat')} />;
   return <HotseatMatch key={generation} matchId={id} match={loaded.match} scenario={loaded.scenario} actions={loaded.actions} runtimeId={loaded.runtimeId} onReload={reload} />;
 }
 
@@ -104,15 +105,12 @@ function Gate({ title, text, warn = true }: { title: string; text: string; warn?
         <h1>{title}</h1>
         <p className={warn ? 'warn' : undefined}>{text}</p>
         <Link to="/app" className="btn">
-          Back to the lobby
+          {t('match.matchRoute.backToLobby')}
         </Link>
       </div>
     </div>
   );
 }
-
-const OLD_RULES = 'This game was saved by an earlier version of the rules and cannot be resumed.';
-const PRIVATE_NOTE = 'This was a private game. Public games get a shareable report with casualties, dice luck and highlights.';
 
 /**
  * What the victory screen says about the after action report: a private online or computer game
@@ -121,9 +119,9 @@ const PRIVATE_NOTE = 'This was a private game. Public games get a shareable repo
  * game (`failure`) no report is coming, and the screen says why instead of waiting for ever.
  */
 function aarCue(matchId: string, match: MatchDoc, ready: boolean, failure: string | null = null): AarCue {
-  if (match.mode !== 'hotseat' && (match.visibility ?? 'public') === 'private') return { kind: 'none', note: PRIVATE_NOTE };
+  if (match.mode !== 'hotseat' && (match.visibility ?? 'public') === 'private') return { kind: 'none', note: t('match.matchRoute.privateNote') };
   if (ready) return { kind: 'link', href: aarPath(matchId) };
-  if (failure) return { kind: 'none', note: `The result was not recorded: ${failure.replace(/\.$/, '')}. ${SUPPORT_NAME ? `Tell us on ${SUPPORT_NAME} and we can restore it.` : 'The people who run this site can restore it.'}` };
+  if (failure) return { kind: 'none', note: `${t('match.matchRoute.notRecorded', { reason: failure.replace(/\.$/, '') })} ${SUPPORT_NAME ? t('match.matchRoute.tellUs', { support: SUPPORT_NAME }) : t('match.matchRoute.siteCanRestore')}` };
   return { kind: 'pending' };
 }
 
@@ -152,18 +150,18 @@ function OutdatedGate({ matchId, text, canEnd }: { matchId: string; text: string
   return (
     <div className="gate">
       <div className="gate-card">
-        <h1>Recorded under older rules</h1>
+        <h1>{t('match.matchRoute.olderRules')}</h1>
         <p className="warn">{text}</p>
-        {canEnd && <p>Either player can end it. It counts for nothing: no result, no rating change.</p>}
+        {canEnd && <p>{t('match.matchRoute.eitherCanEnd')}</p>}
         {error && <p className="warn">{error}</p>}
         <div className="row">
           {canEnd && (
             <button className="primary" disabled={busy} onClick={end}>
-              End this match
+              {t('match.matchRoute.endMatch')}
             </button>
           )}
           <Link to="/app" className="btn">
-            Back to the lobby
+            {t('match.matchRoute.backToLobby')}
           </Link>
         </div>
       </div>
@@ -177,14 +175,14 @@ function HotseatMatch({ matchId, match, scenario, actions, runtimeId, onReload }
   const { session, writeError, scored, lock } = usePersistedGame(matchId, match, scenario, actions, { runtimeId });
   // Development builds: `?fixture=<id>` starts the game at a dev fixture position.
   const fixtureError = useDevFixture(session);
-  if (session.replayError && match.recording) return <Gate title="Saved game unavailable" text={`${session.replayError} Your recording is preserved. Reload to try again.`} />;
-  if (session.replayError) return <OutdatedGate matchId={matchId} text={`${session.replayError} ${OLD_RULES}`} canEnd={match.status === 'active'} />;
+  if (session.replayError && match.recording) return <Gate title={t('match.matchRoute.savedUnavailable')} text={`${session.replayError} ${t('match.matchRoute.preserved')}`} />;
+  if (session.replayError) return <OutdatedGate matchId={matchId} text={`${session.replayError} ${t('match.matchRoute.oldRules')}`} canEnd={match.status === 'active'} />;
   return (
     <>
       <GameScreen scenario={scenario} players={seatNames(match)} session={session} matchId={matchId} onQuit={() => navigate('/app')} aar={aarCue(matchId, match, scored === 'done' || match.status === 'complete', scoreFailure(scored))} awards={myAwards(match, user.uid)} />
       {lock && <LockedBoard lock={lock} onReload={lock !== 'ended' || match.result ? onReload : null} />}
-      {fixtureError && <div className="save-warning">Dev fixture: {fixtureError}</div>}
-      {!lock && (writeError || (scoreFailure(scored) && match.status !== 'complete')) && <div className="save-warning">{writeError ? `Not saved: ${writeError}` : `Result not recorded: ${scored}`}</div>}
+      {fixtureError && <div className="save-warning">{t('match.matchRoute.devFixture', { error: fixtureError })}</div>}
+      {!lock && (writeError || (scoreFailure(scored) && match.status !== 'complete')) && <div className="save-warning">{writeError ? t('match.matchRoute.notSaved', { error: writeError }) : t('match.matchRoute.resultNotRecorded', { error: scored })}</div>}
     </>
   );
 }
@@ -224,14 +222,14 @@ function ComputerMatch({ matchId, match, scenario, actions, runtimeId, onReload 
   };
   const computer = useComputerOpponent(played, match.scenarioId, match.balance, match.status === 'active' && !lock ? ai : null, { paused: revealing, speed, onMove: (ms) => (thinkMs.current = ms), campaign: match.campaign ?? null });
   const session: Session = { ...played, mySide: match.status === 'active' ? mySide : null, undo: () => {}, canUndo: false, pings: computer.pings };
-  if (session.replayError && match.recording) return <Gate title="Saved game unavailable" text={`${session.replayError} Your recording is preserved. Reload to try again.`} />;
-  if (session.replayError) return <OutdatedGate matchId={matchId} text={`${session.replayError} ${OLD_RULES}`} canEnd={match.status === 'active'} />;
+  if (session.replayError && match.recording) return <Gate title={t('match.matchRoute.savedUnavailable')} text={`${session.replayError} ${t('match.matchRoute.preserved')}`} />;
+  if (session.replayError) return <OutdatedGate matchId={matchId} text={`${session.replayError} ${t('match.matchRoute.oldRules')}`} canEnd={match.status === 'active'} />;
   const sideName = (s: string | undefined) => (s ? (scenario.sides.find((x) => x.side === s)?.name ?? s) : '');
   const theirTurn = session.engine.currentDecision(session.state)?.owner === ai?.side;
   // A season battle may be conceded only from half its Player Turns on (the server checks the recording itself).
   const from = officialProgressFrom(scenario);
   const campaignConcedeFrom = match.campaign && !reachedOfficialProgress({ turn: session.state.turn, attacker: session.state.attacker }, scenario)
-    ? `${from.second ? 'the second half of ' : ''}Turn ${from.turn}`
+    ? (from.second ? t('match.matchRoute.concedeFromSecondHalf', { turn: from.turn }) : t('match.matchRoute.concedeFromTurn', { turn: from.turn }))
     : null;
   // A computer game is not scored, so conceding one abandons it, as the lobby's Abandon does.
   const concede = async () => {
@@ -246,61 +244,61 @@ function ComputerMatch({ matchId, match, scenario, actions, runtimeId, onReload 
   };
   return (
     <>
-      <GameScreen scenario={scenario} players={seatNames(match)} session={session} matchId={matchId} onQuit={() => navigate(match.campaign ? '/app/starter-kit/season' : '/app')} quitLabel={match.campaign ? 'Back to the campaign' : undefined} onResolvingChange={setRevealing} slow={speed === 'slow'} aar={aarCue(matchId, match, scored === 'done' || match.status === 'complete', scoreFailure(scored))} awards={myAwards(match, user.uid)} />
+      <GameScreen scenario={scenario} players={seatNames(match)} session={session} matchId={matchId} onQuit={() => navigate(match.campaign ? '/app/starter-kit/season' : '/app')} quitLabel={match.campaign ? t('match.matchRoute.backToCampaign') : undefined} onResolvingChange={setRevealing} slow={speed === 'slow'} aar={aarCue(matchId, match, scored === 'done' || match.status === 'complete', scoreFailure(scored))} awards={myAwards(match, user.uid)} />
       {!session.state.result && (
         <div className={`online-strip ${computer.thinking ? '' : 'mine'}`}>
           <span>
-            <b className={`side-${mySide}`}>{sideName(mySide ?? undefined)}</b> vs {COMPUTER_NAME} <small className="muted">({sideName(ai?.side)})</small>
+            {tx('match.matchRoute.vsComputer', { side: <b className={`side-${mySide}`}>{sideName(mySide ?? undefined)}</b>, computer: COMPUTER_NAME, computerSide: <small className="muted">({sideName(ai?.side)})</small> })}
           </span>
           <span className="status">
-            {theirTurn ? (computer.caption ? `${sideName(ai?.side)} ${computer.caption}` : `${COMPUTER_NAME} is thinking…`) : computer.caption ? `Your move · last: ${sideName(ai?.side)} ${computer.caption}` : 'Your move'}
+            {theirTurn ? (computer.caption ? `${sideName(ai?.side)} ${computer.caption}` : t('match.matchRoute.thinking', { computer: COMPUTER_NAME })) : computer.caption ? t('match.matchRoute.yourMoveLast', { move: `${sideName(ai?.side)} ${computer.caption}` }) : t('match.matchBar.yourMove')}
           </span>
-          <span className="seg small" title={`How fast ${COMPUTER_NAME}'s moves are played out`}>
+          <span className="seg small" title={t('match.matchRoute.speedTip', { computer: COMPUTER_NAME })}>
             {(['slow', 'normal', 'fast'] as const).map((s) => (
               <button key={s} className={speed === s ? 'on' : ''} onClick={() => pickSpeed(s)}>
-                {s === 'slow' ? 'Slow' : s === 'normal' ? 'Normal' : 'Fast'}
+                {s === 'slow' ? t('match.matchRoute.slow') : s === 'normal' ? t('match.matchRoute.normal') : t('match.matchRoute.fast')}
               </button>
             ))}
           </span>
           {match.status === 'active' && (campaignConcedeFrom
-            ? <span className="concede-locked" title="Campaign battles cannot be conceded before half their Player Turns have been played">
-                <button className="ghost small" disabled>Concede</button>
-                <small>from {campaignConcedeFrom}</small>
+            ? <span className="concede-locked" title={t('match.matchRoute.campaignConcedeTip')}>
+                <button className="ghost small" disabled>{t('match.matchRoute.concede')}</button>
+                <small>{campaignConcedeFrom}</small>
               </span>
             : <button className="ghost small" onClick={() => setConceding('ask')}>
-                Concede
+                {t('match.matchRoute.concede')}
               </button>
           )}
         </div>
       )}
       {conceding && (
-        <Modal title="Concede the game?" kicker="Surrender" onClose={conceding === 'ask' ? () => setConceding(null) : undefined}>
+        <Modal title={t('match.matchRoute.concedeGame')} kicker={t('match.matchRoute.surrender')} onClose={conceding === 'ask' ? () => setConceding(null) : undefined}>
           {match.campaign
-            ? <p><b>This battle will be lost for good.</b> It cannot be fought again: the campaign moves on to the next battle, it scores nothing, and the enemy will have its balance provision in the next battle unless you buy it off. It still counts as a battle fought toward the wreaths and the campaign ribbon.</p>
-            : <p>The game ends here and cannot be resumed. A game against {COMPUTER_NAME} is not scored, so nothing is recorded either way.</p>}
+            ? <p>{tx('match.matchRoute.campaignConcede', { lost: <b>{t('match.matchRoute.lostForGood')}</b> })}</p>
+            : <p>{t('match.matchRoute.computerConcede', { computer: COMPUTER_NAME })}</p>}
           {concedeError && <p className="warn">{concedeError}</p>}
           <div className="buttons">
             <button className="ghost" disabled={conceding === 'busy'} onClick={() => setConceding(null)}>
-              Keep fighting
+              {t('match.matchRoute.keepFighting')}
             </button>
             <button className="primary" disabled={conceding === 'busy'} onClick={concede}>
-              Concede
+              {t('match.matchRoute.concede')}
             </button>
           </div>
         </Modal>
       )}
       {lock && <LockedBoard lock={lock} onReload={lock !== 'ended' || match.result ? onReload : null} />}
       {!lock && computer.stalled && (
-        <Modal title={`${COMPUTER_NAME} could not start`} kicker="Site updated">
-          <p>Open ASL was updated since this page was loaded, and this page can no longer start {COMPUTER_NAME}. Reload the page to pick up the game where you left it.</p>
+        <Modal title={t('match.matchRoute.stalledTitle', { computer: COMPUTER_NAME })} kicker={t('match.matchRoute.siteUpdated')}>
+          <p>{t('match.matchRoute.stalledText', { computer: COMPUTER_NAME })}</p>
           <div className="buttons">
             <button className="primary" onClick={() => window.location.reload()}>
-              Reload the page
+              {t('match.matchRoute.reload')}
             </button>
           </div>
         </Modal>
       )}
-      {!lock && (writeError || (scoreFailure(scored) && match.status !== 'complete')) && <div className="save-warning">{writeError ? `Not saved: ${writeError}` : `Result not recorded: ${scored}`}</div>}
+      {!lock && (writeError || (scoreFailure(scored) && match.status !== 'complete')) && <div className="save-warning">{writeError ? t('match.matchRoute.notSaved', { error: writeError }) : t('match.matchRoute.resultNotRecorded', { error: scored })}</div>}
     </>
   );
 }
@@ -326,21 +324,21 @@ function LockedBoard({ lock, onReload }: { lock: HotseatLock; onReload: (() => v
     else if (!await refreshStaleGame()) onReload?.();
   };
   return (
-    <Modal title={updated ? 'Game update ready' : failed ? 'Move could not be saved' : moved ? 'Played elsewhere' : 'Ended elsewhere'} kicker="Out of step">
+    <Modal title={updated ? t('match.matchRoute.updatedTitle') : failed ? t('match.matchRoute.failedTitle') : moved ? t('match.matchRoute.movedTitle') : t('match.matchRoute.endedTitle')} kicker={t('match.matchRoute.outOfStep')}>
       <p>
-        {updated ? 'The game rules were updated while this board was open. Continue from your saved position with the updated rules. The last unsaved move will need to be played again.'
-          : failed ? 'The last move could not be saved. Your saved game is still available. Reopen it to continue; there is no need to abandon it.'
+        {updated ? t('match.matchRoute.updatedText')
+          : failed ? t('match.matchRoute.failedText')
           : moved
-          ? 'This game has been played on another screen since this one was opened. This board no longer matches the saved game, and anything done here since then was not saved.'
-          : 'This game was ended on another screen. This board no longer matches the saved game.'}
+          ? t('match.matchRoute.movedText')
+          : t('match.matchRoute.endedText')}
       </p>
       <div className="buttons">
         <Link to="/app" className="btn">
-          Back to the lobby
+          {t('match.matchRoute.backToLobby')}
         </Link>
         {onReload && (
           <button className="primary" onClick={recover}>
-            {updated || failed ? 'Continue saved game' : moved ? 'Pick up the game' : 'See how it ended'}
+            {updated || failed ? t('match.matchRoute.continue') : moved ? t('match.matchRoute.pickUp') : t('match.matchRoute.seeEnd')}
           </button>
         )}
       </div>
@@ -406,17 +404,17 @@ function OnlineMatchBody({ matchId, match, scenario, mySide, session }: { matchI
   const [claimError, setClaimError] = useState<string | null>(null);
   // A window's few seconds tick as finely as its badge on the map does, so the two read alike.
   const now = useNow(match.status === 'active' ? (match.deadline?.class === 'window' ? 250 : 1000) : 60_000, match.status === 'active' && match.deadline?.class === 'window' ? (toDate(match.deadline.at)?.getTime() ?? null) : null);
-  const undo = useUndoRequest(matchId, match, session, Object.entries(match.seats).find(([side]) => side !== mySide)?.[1]?.displayName ?? 'Your opponent');
+  const undo = useUndoRequest(matchId, match, session, Object.entries(match.seats).find(([side]) => side !== mySide)?.[1]?.displayName ?? t('match.matchRoute.yourOpponent'));
   const win = useWindowClose(matchId, match, session, mySide, now);
   // What the board shows (it may still be revealing results): the bar follows it, never the latest position ahead of it.
   const [report, setReport] = useState<ShownReport | null>(null);
   const onShown = useCallback((x: ShownReport) => setReport((y) => (y && y.resolving === x.resolving && y.owner === x.owner && y.seq === x.seq ? y : x)), []);
   const shown = boardShown(report, session.state.seq);
 
-  if (session.loadError) return <Gate title="Match unavailable" text={session.loadError} />;
-  if (session.replayError && match.recording) return <Gate title="Saved game unavailable" text={`${session.replayError} Your recording is preserved. Reload to try again.`} />;
-  if (session.replayError) return <OutdatedGate matchId={matchId} text={`${session.replayError} ${OLD_RULES}`} canEnd={match.status === 'active' && mySide !== null} />;
-  if (!session.ready) return <Splash text="Reading the position…" />;
+  if (session.loadError) return <Gate title={t('match.matchRoute.unavailable')} text={session.loadError} />;
+  if (session.replayError && match.recording) return <Gate title={t('match.matchRoute.savedUnavailable')} text={`${session.replayError} ${t('match.matchRoute.preserved')}`} />;
+  if (session.replayError) return <OutdatedGate matchId={matchId} text={`${session.replayError} ${t('match.matchRoute.oldRules')}`} canEnd={match.status === 'active' && mySide !== null} />;
+  if (!session.ready) return <Splash text={t('match.publicReplay.readingPosition')} />;
   // Ended without the engine reaching a result: a concession.
   if (match.status !== 'active' && !session.state.result) return <WaitingRoom matchId={matchId} match={match} scenario={scenario} />;
 
@@ -435,10 +433,10 @@ function OnlineMatchBody({ matchId, match, scenario, mySide, session }: { matchI
   const windowOpen = deadline?.class === 'window';
   const status = session.state.result
     ? match.result
-      ? `Scored${match.result.eloDelta ? ` · ±${match.result.eloDelta} Elo` : ''}`
-      : 'Scoring…'
+      ? match.result.eloDelta ? t('match.matchRoute.scoredElo', { delta: match.result.eloDelta }) : t('match.matchRoute.scored')
+      : t('match.matchRoute.scoring')
     : session.sending
-      ? 'Sending your orders…'
+      ? t('match.matchRoute.sending')
       : playBar({ resolving: shown.resolving || atOnce, shownOwner: shown.owner, mySide, decision: latest, left, window: windowOpen, seatName: (s) => match.seats[s]?.displayName ?? sideName(s), sideName });
   const officialConcession = reachedOfficialProgress(match.summary, scenario);
 
@@ -467,68 +465,68 @@ function OnlineMatchBody({ matchId, match, scenario, mySide, session }: { matchI
 
   return (
     <>
-      <GameScreen scenario={scenario} players={seatNames(match)} session={mySide && match.status === 'active' ? { ...session, canUndo: undo.canUndo, askUndo: undo.askUndo, czWindow: win, windowDueAt: win.dueAt } : { ...session, windowDueAt: win.dueAt }} onShown={onShown} matchId={matchId} onQuit={() => navigate('/app')} aside={mySide ? <ChatDock variant="rail" channelId={matchId} title="Table chat" storageKey="asl.matchChat" /> : undefined} aar={aarCue(matchId, match, match.status === 'complete' && !!match.result)} awards={myAwards(match, user.uid)} settingsExtra={mySide ? undefined : <SsSettings matchId={matchId} match={match} on={false} />} />
+      <GameScreen scenario={scenario} players={seatNames(match)} session={mySide && match.status === 'active' ? { ...session, canUndo: undo.canUndo, askUndo: undo.askUndo, czWindow: win, windowDueAt: win.dueAt } : { ...session, windowDueAt: win.dueAt }} onShown={onShown} matchId={matchId} onQuit={() => navigate('/app')} aside={mySide ? <ChatDock variant="rail" channelId={matchId} title={t('match.matchRoute.tableChat')} storageKey="asl.matchChat" /> : undefined} aar={aarCue(matchId, match, match.status === 'complete' && !!match.result)} awards={myAwards(match, user.uid)} settingsExtra={mySide ? undefined : <SsSettings matchId={matchId} match={match} on={false} />} />
       <div className={`online-strip ${toMove && toMove === mySide && !session.sending ? 'mine' : ''}`}>
         {mySide ? (
           <span>
-            <b className={`side-${mySide}`}>{sideName(mySide)}</b> vs {opponent ? <Link to={`/app/profile/${opponent.uid}`}>{opponent.displayName}</Link> : '—'}
+            {tx('match.matchRoute.vsOpponent', { side: <b className={`side-${mySide}`}>{sideName(mySide)}</b>, opponent: opponent ? <Link to={`/app/profile/${opponent.uid}`}>{opponent.displayName}</Link> : '—' })}
           </span>
         ) : (
-          <span>Watching</span>
+          <span>{t('match.matchRoute.watching')}</span>
         )}
         <span className={`status ${shown.resolving ? '' : expired ? 'expired' : left !== null && left < 60_000 ? 'urgent' : ''}`}>{status}</span>
         {session.state.result && match.result && (match.visibility ?? 'public') === 'public' && (
           <Link className="btn ghost small" to={aarPath(matchId)}>
-            After action report
+            {t('match.waitingRoom.aar')}
           </Link>
         )}
         {expired && deadline && mySide && deadline.side !== mySide && deadline.class === 'interrupt' && (
-          <button className="ghost small" disabled={claiming === 'busy'} onClick={() => claim('pass')} title="Their first-fire window has lapsed: pass it for them and play on">
-            Pass for them
+          <button className="ghost small" disabled={claiming === 'busy'} onClick={() => claim('pass')} title={t('match.matchRoute.passTip')}>
+            {t('match.matchRoute.pass')}
           </button>
         )}
         {expired && deadline && mySide && deadline.side !== mySide && !windowOpen && (
-          <button className="primary small" disabled={claiming === 'busy'} onClick={() => setClaiming('ask')} title="Their clock has run out: you may claim the match as a forfeit win">
-            Claim the win
+          <button className="primary small" disabled={claiming === 'busy'} onClick={() => setClaiming('ask')} title={t('match.matchRoute.claimTip')}>
+            {t('match.matchRoute.claim')}
           </button>
         )}
         {mySide && match.status === 'active' && (
           <button className="ghost small" onClick={() => setConceding('ask')}>
-            Concede
+            {t('match.matchRoute.concede')}
           </button>
         )}
       </div>
-      {(session.sendError || claimError) && <div className="save-warning">{session.sendError ? `Order refused: ${session.sendError}` : claimError}</div>}
+      {(session.sendError || claimError) && <div className="save-warning">{session.sendError ? t('match.matchRoute.refused', { error: session.sendError }) : claimError}</div>}
       {undo.dialogs}
       {claiming === 'ask' && (
-        <Modal title="Claim the win?" kicker="Out of time" onClose={() => setClaiming(null)}>
-          <p>{opponent?.displayName ?? sideName(deadline?.side)} has run out of time. {officialConcession ? `Claiming scores the match as a forfeit win for ${sideName(mySide)}.` : 'The match has not reached its halfway point, so claiming now abandons it: no winner, no rating change, no battle record and no after action report.'} Nothing happens unless you claim: you can keep waiting as long as you like.</p>
+        <Modal title={t('match.matchRoute.claimTitle')} kicker={t('match.matchRoute.outOfTime')} onClose={() => setClaiming(null)}>
+          <p>{t('match.matchRoute.ranOut', { name: opponent?.displayName ?? sideName(deadline?.side) })} {officialConcession ? t('match.matchRoute.claimScores', { side: sideName(mySide) }) : t('match.matchRoute.claimAbandons')} {t('match.matchRoute.claimWait')}</p>
           <div className="buttons">
             <button className="ghost" onClick={() => setClaiming(null)}>
-              Keep waiting
+              {t('match.matchRoute.keepWaiting')}
             </button>
             <button className="primary" onClick={() => claim('forfeit')}>
-              Claim the win
+              {t('match.matchRoute.claim')}
             </button>
           </div>
         </Modal>
       )}
       {conceding && (
-        <Modal title="Concede the match?" kicker="Surrender" onClose={conceding === 'ask' ? () => setConceding(null) : undefined}>
+        <Modal title={t('match.matchRoute.concedeMatch')} kicker={t('match.matchRoute.surrender')} onClose={conceding === 'ask' ? () => setConceding(null) : undefined}>
           <p>
             {!officialConcession
-              ? 'The match has not reached its halfway point, so conceding now abandons it: no winner, no rating change, no battle record and no after action report, for either player.'
+              ? t('match.matchRoute.concedeAbandons')
               : match.competition === 'friendly'
-                ? `The match is scored as a friendly win for ${sideName(Object.keys(match.seats).find((s) => s !== mySide))}. You still earn participation XP, but ratings and ranked records do not change.`
-                : `The match is scored as a ranked win for ${sideName(Object.keys(match.seats).find((s) => s !== mySide))}. Your rating and record take the loss.`}
+                ? t('match.matchRoute.concedeFriendly', { side: sideName(Object.keys(match.seats).find((s) => s !== mySide)) })
+                : t('match.matchRoute.concedeRanked', { side: sideName(Object.keys(match.seats).find((s) => s !== mySide)) })}
           </p>
           {concedeError && <p className="warn">{concedeError}</p>}
           <div className="buttons">
             <button className="ghost" disabled={conceding === 'busy'} onClick={() => setConceding(null)}>
-              Keep fighting
+              {t('match.matchRoute.keepFighting')}
             </button>
             <button className="primary" disabled={conceding === 'busy'} onClick={concede}>
-              Concede
+              {t('match.matchRoute.concede')}
             </button>
           </div>
         </Modal>

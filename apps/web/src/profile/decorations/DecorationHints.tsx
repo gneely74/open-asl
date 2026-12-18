@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { ScenarioDef } from '@asl/rules';
 import { advancedBy, measureShare, medalById, type Pool, type UserDoc } from '@asl/platform';
 import { useOwnMeasures } from './shared';
+import { t } from '../../i18n';
 
 const SHOWN = 4;
 
@@ -22,18 +23,18 @@ export function DecorationHints({ user, scenario, side, sideName, pool, profileB
   if (!moved.length) return null;
   const list = all ? moved : moved.slice(0, SHOWN);
   return <div className="decor-hints">
-    <span className="option-label">A win as the {sideName} counts toward</span>
+    <span className="option-label">{t('profile.decorationHints.title', { side: sideName })}</span>
     <ul>
       {list.map(({ id, before, after }) => {
         const m = medalById(id);
         const earns = after.level > before.level;
         // Where the headline count would stand after the win.
         const part = after.parts.find((p) => p.label === before.parts[0]?.label) ?? before.parts[0];
-        const text = earns ? (before.level ? (m.classes ? 'the next class' : 'another star') : 'earns it') : part ? `${Math.min(part.value, part.goal)} / ${part.goal} ${part.label.toLowerCase()}` : '';
+        const text = earns ? (before.level ? (m.classes ? t('profile.decorationHints.nextClass') : t('profile.decorationHints.anotherStar')) : t('profile.decorationHints.earns')) : part ? `${Math.min(part.value, part.goal)} / ${part.goal} ${part.label.toLowerCase()}` : '';
         const label = <><b>{m.name}</b><small>{text}</small></>;
         return <li key={id} className={earns ? 'earns' : ''}>{profileBase ? <Link to={`${profileBase}/decorations/${id}`}>{label}</Link> : label}</li>;
       })}
     </ul>
-    {moved.length > SHOWN && <button type="button" className="link" onClick={() => setAll(!all)}>{all ? 'Fewer' : `${moved.length - SHOWN} more`}</button>}
+    {moved.length > SHOWN && <button type="button" className="link" onClick={() => setAll(!all)}>{all ? t('profile.decorationHints.fewer') : t('profile.decorationHints.more', { n: moved.length - SHOWN })}</button>}
   </div>;
 }

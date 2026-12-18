@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router';
 import { newsDate, useAnnouncements, VideoEmbed } from './news';
+import { t } from '../i18n';
 
 /** Every published announcement in full: hero image or video, summary, and the dispatch body. */
 export function NewsPage() {
@@ -17,12 +18,12 @@ export function NewsPage() {
         {data.imageURL && <img src={data.imageURL} alt="" />}
         {data.videoURL && <VideoEmbed url={data.videoURL} title={data.title} />}
         <div>
-          <p className="news-meta">{data.pinned && <span className="news-pin">Pinned</span>}<time>{newsDate(row)}</time></p>
+          <p className="news-meta">{data.pinned && <span className="news-pin">{t('lobby.newsPage.pinned')}</span>}<time>{newsDate(row)}</time></p>
           <h2>{data.title}</h2>
           <p className="news-summary">{data.summary}</p>
           {data.body && <p className="news-body">{data.body}</p>}
         </div>
       </article>;
-    })}</div> : <p className="empty-state">Field reports and announcements will appear here.</p>}
+    })}</div> : <p className="empty-state">{t('lobby.newsPage.empty')}</p>}
   </main>;
 }

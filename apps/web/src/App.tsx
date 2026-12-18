@@ -19,6 +19,7 @@ import { PublicReplay } from './match/PublicReplay';
 import { ProfileRedirect } from './profile/ProfileRedirect';
 import { SsBoardRoute } from './superSpectator/SsBoard';
 import { SsControlsWindow } from './superSpectator/SsControlsWindow';
+import { t } from './i18n';
 
 const ScenarioExplorer = lazy(() => import('./lobby-v2/ScenarioExplorer').then((m) => ({ default: m.ScenarioExplorer })));
 const PublicProfilePage = lazy(() => import('./profile/PublicProfilePage').then((m) => ({ default: m.PublicProfilePage })));
@@ -45,14 +46,14 @@ export function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/not-invited" element={<NotInvited />} />
-        <Route path="/profile/:nickname" element={<Suspense fallback={<Splash text="Reading service record…" />}><PublicProfilePage /></Suspense>} />
-        <Route path="/profile/:nickname/decorations" element={<Suspense fallback={<Splash text="Reading service record…" />}><DecorationsPage /></Suspense>} />
-        <Route path="/profile/:nickname/decorations/:id" element={<Suspense fallback={<Splash text="Reading service record…" />}><DecorationsPage /></Suspense>} />
+        <Route path="/profile/:nickname" element={<Suspense fallback={<Splash text={t('app.app.readingServiceRecord')} />}><PublicProfilePage /></Suspense>} />
+        <Route path="/profile/:nickname/decorations" element={<Suspense fallback={<Splash text={t('app.app.readingServiceRecord')} />}><DecorationsPage /></Suspense>} />
+        <Route path="/profile/:nickname/decorations/:id" element={<Suspense fallback={<Splash text={t('app.app.readingServiceRecord')} />}><DecorationsPage /></Suspense>} />
         <Route path="/match/:id/replay" element={<PublicReplay />} />
-        <Route path="/aar/:matchId" element={<Suspense fallback={<Splash text="Reading the after action report…" />}><AarPage /></Suspense>} />
+        <Route path="/aar/:matchId" element={<Suspense fallback={<Splash text={t('app.app.readingReport')} />}><AarPage /></Suspense>} />
         {/* The charts popped out of a game into a window of their own. */}
         {siteRoutes()}
-        <Route path="/charts" element={<Suspense fallback={<Splash text="Opening the charts…" />}><ChartsWindow /></Suspense>} />
+        <Route path="/charts" element={<Suspense fallback={<Splash text={t('app.app.openingCharts')} />}><ChartsWindow /></Suspense>} />
         <Route
           path="/app"
           element={
@@ -65,7 +66,7 @@ export function App() {
           <Route path=":ruleset" element={<LobbyShell />}>
             <Route index element={<Navigate to="home" replace />} />
             <Route path="home" element={<LobbyHome />} />
-            <Route path="scenarios" element={<Suspense fallback={<Splash text="Unfolding the atlas…" />}><ScenarioExplorer /></Suspense>} />
+            <Route path="scenarios" element={<Suspense fallback={<Splash text={t('app.app.unfoldingAtlas')} />}><ScenarioExplorer /></Suspense>} />
             <Route path="games" element={<GamesHub />} />
             <Route path="players" element={<Navigate to="../home" replace />} />
             <Route path="chat" element={<ChatPage />} />

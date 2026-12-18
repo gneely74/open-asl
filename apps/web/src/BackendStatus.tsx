@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, errorOf, usingEmulators } from './firebase';
 import { useAuth } from './auth/AuthProvider';
+import { t } from './i18n';
 
 type Status = { state: 'checking' } | { state: 'ok'; versionHash: string } | { state: 'down'; error: string };
 
@@ -22,17 +23,16 @@ export function BackendStatus() {
   }, [uid]);
 
   // Production never names the hosting provider; the ruleset hash stays because it pins what a bug report ran on.
-  if (status.state === 'checking') return <p className="muted small">{usingEmulators ? 'Connecting to local emulators…' : 'Connecting…'}</p>;
+  if (status.state === 'checking') return <p className="muted small">{usingEmulators ? t('app.backendStatus.connectingEmulators') : t('app.backendStatus.connecting')}</p>;
   if (status.state === 'down')
     return (
       <p className="warn small">
-        {usingEmulators ? 'Local emulators unavailable' : 'Server unavailable'}: {status.error}
-        {usingEmulators && ' — start it with pnpm dev'}
+        {t(usingEmulators ? 'app.backendStatus.emulatorsDown' : 'app.backendStatus.serverDown', { error: status.error })}
       </p>
     );
   return (
     <p className="muted small">
-      {usingEmulators ? 'Local emulators' : 'Server online'} · ruleset {status.versionHash.slice(0, 12)}
+      {t(usingEmulators ? 'app.backendStatus.emulatorsUp' : 'app.backendStatus.serverUp', { hash: status.versionHash.slice(0, 12) })}
     </p>
   );
 }

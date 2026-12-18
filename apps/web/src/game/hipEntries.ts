@@ -1,5 +1,6 @@
 import type { Piece, QueryEnv } from '@asl/engine';
 import { comeOutIllegal, comeOutUnits, defOf, isWeaponDef, locOf } from '@asl/rules';
+import { t } from '../i18n';
 
 /** The wheel entry that brings a Location's hidden units out beneath a "?" (ASLRB A12.31), offered or greyed with the reason. */
 export interface ComeOutEntry {
@@ -8,8 +9,6 @@ export interface ComeOutEntry {
   disabled: boolean;
   action: { type: 'hip.comeOut'; units: string[] };
 }
-
-const HINT = 'Free, and no activity: your hidden units here are placed beneath a "?", showing nothing more; the "?" stays until a cause of the Concealment Table costs it (ASLRB A12.31, A12.14)';
 
 /**
  * "Come out beneath a '?'" for `owner`'s hidden units among `here` (the pieces of one hex), one entry per Location holding
@@ -22,16 +21,15 @@ export function comeOutEntries(env: QueryEnv, owner: string, here: Piece[], chec
   const locs = [...new Set(mine.map((p) => locOf(env.state, p)!))].sort();
   return locs.map((loc) => {
     const units = comeOutUnits(env, owner, loc);
-    const where = locs.length > 1 ? ` (${loc.includes(':') ? `${loc.split(':')[1]}` : 'ground'})` : '';
-    const label = `Come out beneath a "?"${where}`;
+    const label = locs.length <= 1 ? t('game.hipEntries.comeOut') : loc.includes(':') ? t('game.hipEntries.comeOutLevel', { level: `${loc.split(':')[1]}` }) : t('game.hipEntries.comeOutGround');
     const action = { type: 'hip.comeOut' as const, units };
     if (!units.length) {
       const first = mine.find((p) => locOf(env.state, p) === loc)!;
-      return { label, hint: comeOutIllegal(env, owner, first.id) ?? HINT, disabled: true, action };
+      return { label, hint: comeOutIllegal(env, owner, first.id) ?? t('game.hipEntries.hint'), disabled: true, action };
     }
     const why = check(action);
     // While a "?" window waits for its owner, nothing else is done; its own answer brings hidden units out where it applies.
-    const shown = why && /cannot answer a "asl\.cz\.window" decision/.test(why) ? 'Answer the open "?" window first: its choices bring your hidden units out where they apply (ASLRB A12.32)' : why;
-    return { label, hint: shown ?? HINT, disabled: !!why, action };
+    const shown = why && /cannot answer a "asl\.cz\.window" decision/.test(why) ? t('game.hipEntries.windowFirst') : why;
+    return { label, hint: shown ?? t('game.hipEntries.hint'), disabled: !!why, action };
   });
 }

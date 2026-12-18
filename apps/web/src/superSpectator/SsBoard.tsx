@@ -31,6 +31,7 @@ import { CHANCE_LEGEND, DANGER_LEGEND, chanceColor, dangerColor, nextHeat, typic
 import { useDanger } from './useDanger';
 import { losCheck, ordnanceCheck, shotCheck, shotFirers } from './checks';
 import { SsLosCard, SsOrdnanceCard, SsShotCard } from './SsCheckCard';
+import { t } from '../i18n';
 
 /** Firing hexes, target and LOS ends of a check, lit on the board. */
 const FIRER_MARK = 0x3cc8ff;
@@ -51,12 +52,12 @@ export function SsBoardRoute() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [match?.scenarioId, balance, match?.recording?.scenarioJson]);
 
-  if (!id || claim === null) return <Splash text="Checking your press pass…" />;
-  if (!claim) return <Gate title="Commentators only" text="This board is for invited commentators." />;
-  if (match === undefined) return <Splash text="Unpacking the map…" />;
-  if (!match || !scenario) return <Gate title="Match unavailable" text="No such match, or its scenario is unknown here." />;
+  if (!id || claim === null) return <Splash text={t('superSpectator.ssBoard.checkingPass')} />;
+  if (!claim) return <Gate title={t('superSpectator.ssBoard.commentatorsOnly')} text={t('superSpectator.ssBoard.commentatorsOnlyText')} />;
+  if (match === undefined) return <Splash text={t('superSpectator.ssBoard.unpacking')} />;
+  if (!match || !scenario) return <Gate title={t('superSpectator.ssBoard.matchUnavailable')} text={t('superSpectator.ssBoard.matchUnavailableText')} />;
   // A commentator who plays in this match gets the board of a player, never the room (it would show them the other side).
-  if (match.playerIds?.includes(user.uid)) return <Gate title="You play in this match" text="Commentary is closed to the match's own players." />;
+  if (match.playerIds?.includes(user.uid)) return <Gate title={t('superSpectator.ssBoard.youPlay')} text={t('superSpectator.ssBoard.youPlayText')} />;
   // Where a "?" or a hidden unit can be in play the server serves the room its full view, held back while one is
   // (A12.1 footnote 18); the recording and the seed open only once the match is over.
   if (servesFullView(match)) return <ServedSsBoard matchId={id} match={match} scenario={scenario} />;
@@ -93,9 +94,9 @@ function ReplayedSsBoard({ matchId, match, scenario }: { matchId: string; match:
     });
     return () => { generation++; stop(); };
   }, [matchId, match.recording?.initialRuntimeId]);
-  if (error) return <Gate title="Recording unavailable" text={error} />;
-  if (seed === null || actions === null) return <Splash text="Reading the recording…" />;
-  if (!seed) return <Gate title="Recording unavailable" text="This match's dice could not be read." />;
+  if (error) return <Gate title={t('superSpectator.ssBoard.recordingUnavailable')} text={error} />;
+  if (seed === null || actions === null) return <Splash text={t('superSpectator.ssBoard.readingRecording')} />;
+  if (!seed) return <Gate title={t('superSpectator.ssBoard.recordingUnavailable')} text={t('superSpectator.ssBoard.diceUnread')} />;
   return <ReplayedBoard matchId={matchId} match={match} scenario={scenario} seed={seed} actions={actions} />;
 }
 
@@ -108,8 +109,8 @@ function ReplayedBoard({ matchId, match, scenario, seed, actions }: { matchId: s
 function ServedSsBoard({ matchId, match, scenario }: { matchId: string; match: MatchDoc; scenario: ScenarioDef }) {
   const full = useFullView(matchId, scenario);
   const env = useMemo(() => (full.replay.frames.length ? full.replay.engine.env(full.replay.frames[0]!.state) : null), [full.replay]);
-  if (!full.ready && !full.replay.error && !full.replay.frames.length) return <Splash text="Reading the full view…" />;
-  if (!full.replay.frames.length) return <Gate title="Full view unavailable" text={full.replay.error ?? "This match's full view could not be read."} />;
+  if (!full.ready && !full.replay.error && !full.replay.frames.length) return <Splash text={t('superSpectator.ssBoard.readingFullView')} />;
+  if (!full.replay.frames.length) return <Gate title={t('superSpectator.ssBoard.fullViewUnavailable')} text={full.replay.error ?? t('superSpectator.ssBoard.fullViewUnread')} />;
   const text = full.mark ? fullViewDelay(full.replay.frames, full.mark, (s) => (env ? sideNameOf(env, s) : s)) : null;
   const behind = full.mark?.held ? Math.max(0, match.actionCount - full.mark.seq) : 0;
   return <SsBoard matchId={matchId} match={match} scenario={scenario} replay={full.replay} delay={text ? { text, behind } : null} />;
@@ -121,7 +122,7 @@ function Gate({ title, text }: { title: string; text: string }) {
       <div className="gate-card">
         <h1>{title}</h1>
         <p className="warn">{text}</p>
-        <Link to="/app" className="btn">Back to the lobby</Link>
+        <Link to="/app" className="btn">{t('superSpectator.ssBoard.backToLobby')}</Link>
       </div>
     </div>
   );
@@ -134,7 +135,7 @@ function Gate({ title, text }: { title: string; text: string }) {
 function SsBoard({ matchId, match, scenario, replay, delay }: { matchId: string; match: MatchDoc; scenario: ScenarioDef; replay: Replay; delay: { text: string; behind: number } | null }) {
   const navigate = useNavigate();
   const { user, profile } = useMember();
-  const room = useSsRoom(matchId, user.uid, profile.displayName || 'Commentator');
+  const room = useSsRoom(matchId, user.uid, profile.displayName || t('superSpectator.ssBoard.defaultName'));
   const r = room.room;
   const last = replay.frames.length - 1;
   const live = match.status === 'active' || match.status === 'open';
@@ -390,7 +391,8 @@ function SsBoard({ matchId, match, scenario, replay, delay }: { matchId: string;
   const env = useMemo(() => frameEngine.env(frame.state), [frameEngine, frame.state]);
   const sideName = (s: string) => sideNameOf(env, s);
   // The Defensive Fire Phase is named for the DEFENDER, as in the replay bar.
-  const where = frame.state.phase === 'setup' ? 'Setup' : `Turn ${frame.state.turn} · ${sideName(phaseSide(frame.state.phase, frame.state.attacker, frame.state.sides))} ${PHASE_NAME[frame.state.phase] ?? frame.state.phase}`;
+  const where = frame.state.phase === 'setup' ? t('superSpectator.ssBoard.setup') : t('superSpectator.ssBoard.where', { turn: frame.state.turn, side: sideName(phaseSide(frame.state.phase, frame.state.attacker, frame.state.sides)), phase: PHASE_NAME[frame.state.phase] ?? frame.state.phase });
+  const driverName = r?.play ? room.members.find((m) => m.uid === r.play)?.name : undefined;
   const controls: SsControlsState = {
     title: match.scenarioTitle,
     sides: sides.map((s) => ({ side: s, name: sideName(s) })),
@@ -417,7 +419,7 @@ function SsBoard({ matchId, match, scenario, replay, delay }: { matchId: string;
     heat: heatSetting,
     heatProgress: danger.progress,
     playing: !!r?.play,
-    driver: r?.play ? (r.play === user.uid ? 'you' : (room.members.find((m) => m.uid === r.play)?.name ?? 'a commentator who left')) : null,
+    driver: r?.play ? (r.play === user.uid ? 'you' : driverName !== undefined ? { name: driverName } : 'gone') : null,
     speed,
   };
   const { popped } = useBoardBridge(matchId, controls, run);
@@ -428,8 +430,8 @@ function SsBoard({ matchId, match, scenario, replay, delay }: { matchId: string;
       engine: frameEngine as Engine,
       state,
       log: replay.log.slice(0, frame.logLen),
-      act: () => 'Commentators watch; the players play',
-      check: () => 'Commentators watch; the players play',
+      act: () => t('superSpectator.ssBoard.watchOnly'),
+      check: () => t('superSpectator.ssBoard.watchOnly'),
       undo: () => {},
       canUndo: false,
       actionCount: step,
@@ -489,15 +491,14 @@ function SsBoard({ matchId, match, scenario, replay, delay }: { matchId: string;
         {card && <div className="ss-card-slot">{card}</div>}
         {heatSetting && (
           <div className="ss-legend" role="status">
-            <b>Danger to {sideName(heatSetting.side)} units</b>
+            <b>{t('superSpectator.ssBoard.dangerTo', { side: sideName(heatSetting.side) })}</b>
             <span className="ss-legend-sub">
               {byFp
-                ? `${sideName(sides.find((s) => s !== heatSetting.side) ?? '')} FP that can reach each hex`
-                : `Chance a Good Order ${sideName(heatSetting.side)} squad (Morale ${typicalMorale(fullEnv, heatSetting.side)}) there is broken or worse: TEM, hindrance and leaders counted`}
+                ? t('superSpectator.ssBoard.fpReach', { side: sideName(sides.find((s) => s !== heatSetting.side) ?? '') })
+                : t('superSpectator.ssBoard.breakChance', { side: sideName(heatSetting.side), morale: typicalMorale(fullEnv, heatSetting.side) })}
               {' · '}
-              {heatSetting.mode === 'advancing' ? 'Advancing Fire' : heatSetting.mode === 'first' ? 'Defensive First Fire' : 'Prep Fire'}
-              {heatSetting.sw ? ', SW included' : ', units only'}
-              {danger.progress < 1 ? ` · working out ${Math.round(danger.progress * 100)}%` : ''}
+              {t(heatSetting.sw ? 'superSpectator.ssBoard.swIncluded' : 'superSpectator.ssBoard.unitsOnly', { mode: heatSetting.mode === 'advancing' ? t('superSpectator.ssBoard.advancingFire') : heatSetting.mode === 'first' ? t('superSpectator.ssBoard.firstFire') : t('superSpectator.ssBoard.prepFire') })}
+              {danger.progress < 1 ? ` · ${t('superSpectator.ssBoard.workingOut', { percent: Math.round(danger.progress * 100) })}` : ''}
             </span>
             <div className="ss-legend-ramp">
               {(byFp ? DANGER_LEGEND : CHANCE_LEGEND).map((l) => (
@@ -506,12 +507,11 @@ function SsBoard({ matchId, match, scenario, replay, delay }: { matchId: string;
             </div>
             {hoverHex && (
               <span className="ss-legend-hover">
-                {hoverHex.replace(/^[a-z]+/, '')}:{' '}
                 {hoverCell
                   ? byFp
-                    ? `${hoverCell.fp} FP from ${hoverCell.sources.map((s) => `${s.hex.replace(/^[a-z]+/, '')} (${s.fp})`).join(', ')}`
-                    : `${pct(hoverCell.p)} from ${hoverCell.sources.map((s) => `${s.hex.replace(/^[a-z]+/, '')} ${s.fp} FP ${s.drm >= 0 ? '+' : ''}${s.drm} (${pct(s.p)})`).join(', ')}`
-                  : 'no fire reaches it'}
+                    ? t('superSpectator.ssBoard.hoverFp', { hex: hoverHex.replace(/^[a-z]+/, ''), fp: hoverCell.fp, sources: hoverCell.sources.map((s) => `${s.hex.replace(/^[a-z]+/, '')} (${s.fp})`).join(', ') })
+                    : t('superSpectator.ssBoard.hoverChance', { hex: hoverHex.replace(/^[a-z]+/, ''), chance: pct(hoverCell.p), sources: hoverCell.sources.map((s) => t('superSpectator.ssBoard.hoverSource', { hex: s.hex.replace(/^[a-z]+/, ''), fp: s.fp, drm: `${s.drm >= 0 ? '+' : ''}${s.drm}`, chance: pct(s.p) })).join(', ') })
+                  : t('superSpectator.ssBoard.hoverNone', { hex: hoverHex.replace(/^[a-z]+/, '') })}
               </span>
             )}
           </div>

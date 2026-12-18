@@ -11,6 +11,18 @@ import { Modal } from '../ui/Modal';
 import { usePublicProfile } from '../profile/usePublicProfile';
 import { Avatar } from '../profile/Avatar';
 import { ScenarioLink } from '../lobby-v2/ScenarioLink';
+import { t, tx, type MessageKey } from '../i18n';
+
+/** The side the challenger takes, by its id, as the invitation names it ("takes the Germans"). */
+const FROM_SIDE = {
+  am: 'invites.inviteModal.sideAm',
+  ge: 'invites.inviteModal.sideGe',
+  ru: 'invites.inviteModal.sideRu',
+  br: 'invites.inviteModal.sideBr',
+  al: 'invites.inviteModal.sideAl',
+  it: 'invites.inviteModal.sideIt',
+} as const satisfies Record<string, MessageKey>;
+const fromSide = (side: string) => (Object.hasOwn(FROM_SIDE, side) ? t(FROM_SIDE[side as keyof typeof FROM_SIDE]) : side);
 
 interface Row {
   id: string;
@@ -62,27 +74,27 @@ function InviteModal({ id, invite }: { id: string; invite: InviteDoc }) {
     }
   };
   return (
-    <Modal kicker="Challenge received" title={`${invite.fromName} wants a fight`}>
+    <Modal kicker={t('invites.inviteModal.kicker')} title={t('invites.inviteModal.title', { name: invite.fromName })}>
       <div className="invite-body">
         <SenderCard uid={invite.fromUid} profile={sender} />
         <p>
           <b><ScenarioLink scenarioId={invite.scenarioId} balance={invite.balance}>{invite.scenarioTitle}</ScenarioLink></b>.{' '}
           {invite.fromSide === RANDOM_SIDE
-            ? 'Sides are drawn by lot when you accept.'
-            : `${invite.fromName} takes the ${{ am: 'Americans', ge: 'Germans', ru: 'Russians', br: 'British', al: 'Allies', it: 'Italians' }[invite.fromSide] ?? invite.fromSide}; you get the other side.`}
-          {balanceSidesOf(invite.balance).length > 0 && <span className="muted small"> Balance in favour of {balanceSidesOf(invite.balance).join(', ')}.</span>}
+            ? t('invites.inviteModal.byLot')
+            : t('invites.inviteModal.takes', { name: invite.fromName, side: fromSide(invite.fromSide) })}
+          {balanceSidesOf(invite.balance).length > 0 && <span className="muted small"> {t('invites.inviteModal.balance', { sides: balanceSidesOf(invite.balance).join(', ') })}</span>}
           {optionalRulesNote(invite.scenarioId, invite.balance) && <span className="muted small"> {optionalRulesNote(invite.scenarioId, invite.balance)}.</span>}
         </p>
         <p className="muted small">
-          <b>{invite.competition === 'friendly' ? 'Friendly' : 'Ranked'}</b> · {invite.visibility === 'private' ? 'private' : 'public'} · Clock: <b>{paceDef(invite.pace).name}</b> · {paceDef(invite.pace).blurb}. Accepting opens the board for you both.
+          {tx('invites.inviteModal.terms', { competition: <b>{invite.competition === 'friendly' ? t('invites.inviteModal.friendly') : t('invites.inviteModal.ranked')}</b>, visibility: invite.visibility === 'private' ? t('invites.inviteModal.private') : t('invites.inviteModal.public'), clock: <b>{paceDef(invite.pace).name}</b>, blurb: paceDef(invite.pace).blurb })}
         </p>
         {error && <p className="warn">{error}</p>}
         <div className="buttons">
           <button className="primary" disabled={busy} onClick={() => respond('accept')}>
-            Accept
+            {t('invites.inviteModal.accept')}
           </button>
           <button disabled={busy} onClick={() => respond('decline')}>
-            Decline
+            {t('invites.inviteModal.decline')}
           </button>
         </div>
       </div>
@@ -98,7 +110,7 @@ function SenderCard({ uid, profile }: { uid: string; profile: PublicProfileDoc |
       <span className="user-name">
         <b>{profile.nickname}</b>
         <small>
-          {rankFor(profile.xp).title} · rating {profile.elo} · {profile.wins}–{profile.losses}–{profile.draws}
+          {t('invites.senderCard.record', { rank: rankFor(profile.xp).title, elo: profile.elo, wins: profile.wins, losses: profile.losses, draws: profile.draws })}
         </small>
       </span>
     </div>
@@ -129,7 +141,7 @@ export function OutgoingInvites() {
         <div key={id} className="outgoing-row">
           <span className="dot checking" />
           <span>
-            Challenge sent to <b>{invite.toName}</b> · <ScenarioLink scenarioId={invite.scenarioId} balance={invite.balance}>{invite.scenarioTitle}</ScenarioLink> · waiting for an answer
+            {tx('invites.outgoingInvites.sent', { name: <b>{invite.toName}</b>, scenario: <ScenarioLink scenarioId={invite.scenarioId} balance={invite.balance}>{invite.scenarioTitle}</ScenarioLink> })}
           </span>
           <span className="spacer" />
           <button
@@ -144,7 +156,7 @@ export function OutgoingInvites() {
               }
             }}
           >
-            Cancel
+            {t('invites.outgoingInvites.cancel')}
           </button>
         </div>
       ))}

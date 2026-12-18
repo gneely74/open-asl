@@ -15,6 +15,7 @@ import {
 } from '@asl/rules';
 import { counterImage } from '../game/assets';
 import { hexNamer, pieceLabel } from '../game/describe';
+import { t, tx } from '../i18n';
 
 /*
  * The scatter setup's two steps on screen (S22 SSR 1 and 3). The plan: every unit and SW of the side's
@@ -69,7 +70,7 @@ export function useScatterPlanner({ env, decision, owner, viewer, run, setError,
     if (!moving) return;
     const home = members.get(moving);
     if (home !== null && home !== undefined && home !== gi) {
-      setError(`${pieceLabel(env, env.state.pieces[moving])} belongs to ${params!.groups[home]!.label}`);
+      setError(t('panels.scatterPlanner.belongsTo', { unit: pieceLabel(env, env.state.pieces[moving]), group: params!.groups[home]!.label }));
       return;
     }
     const groups = plan.groups.map((g) => g.map((s) => s.filter((id) => id !== moving)));
@@ -91,12 +92,12 @@ export function useScatterPlanner({ env, decision, owner, viewer, run, setError,
     const map = statics(env).map;
     const id = map.hex(hex)?.id;
     if (!id) {
-      setError('Pick a hex on the map');
+      setError(t('panels.scatterPlanner.pickHex'));
       return true;
     }
     const rendezvous = [...plan.rendezvous];
     if (rendezvous.some((h, i) => h === id && i !== picking)) {
-      setError('Each group needs a different rendezvous hex');
+      setError(t('panels.scatterPlanner.differentHex'));
       return true;
     }
     rendezvous[picking] = id;
@@ -129,7 +130,7 @@ export function useScatterPlanner({ env, decision, owner, viewer, run, setError,
       <button
         key={id}
         className={`tray-counter ${moving === id ? 'picked' : ''}`}
-        title={`${pieceLabel(env, p)} (${scatterKind(env, id).toUpperCase()}${members.get(id) === null ? ', may join either group' : ''}): click, then click a stack to move it there`}
+        title={t(members.get(id) === null ? 'panels.scatterPlanner.counterTitleEither' : 'panels.scatterPlanner.counterTitle', { unit: pieceLabel(env, p), kind: scatterKind(env, id).toUpperCase() })}
         onClick={(e) => {
           e.stopPropagation();
           setMoving(moving === id ? null : id);
@@ -142,31 +143,43 @@ export function useScatterPlanner({ env, decision, owner, viewer, run, setError,
 
   let panel: ReactNode = null;
   if (planning && params) {
+    // The later group lands after the other side's choices, named when the card names it.
+    const laterText = () => {
+      const other = statics(env).scenario.sides.find((s) => s.side !== params.side)?.name;
+      return other !== undefined ? t('panels.scatterPlanner.laterSide', { side: other }) : t('panels.scatterPlanner.laterOther');
+    };
     panel = (
       <div className="composer scatter">
         <p className="hint">{statics(env).scenario.ssr.find((r) => r.module === 'scatter-setup')?.text}</p>
         <p className="hint">
-          Click a counter, then a stack (or <b>new stack</b>) to move it: at most {params.stack.mmc} MMC, {params.stack.smc} SMC and {params.stack.sw} SW to a stack. Then click the map for each group’s rendezvous hex and <b>Confirm plan</b> in the top bar. The dice then place {params.groups.filter((g) => !g.later).map((g) => g.label).join(' and ')}.
+          {tx('panels.scatterPlanner.howTo', {
+            newStack: <b>{t('panels.scatterPlanner.newStack')}</b>,
+            mmc: params.stack.mmc,
+            smc: params.stack.smc,
+            sw: params.stack.sw,
+            confirm: <b>{t('panels.scatterPlanner.confirm')}</b>,
+            groups: params.groups.filter((g) => !g.later).map((g) => g.label).join(' and '),
+          })}
         </p>
         {params.groups.map((g, gi) => (
           <div key={g.label} className="scatter-group">
             <div className="scatter-head">
               <b>{g.label}</b>
-              {' · rendezvous '}
-              {plan.rendezvous[gi] ? <b>{hexLabel(plan.rendezvous[gi]!)}</b> : <span className="muted">not picked</span>}
-              {g.later ? <span className="muted"> (secret; lands after the {statics(env).scenario.sides.find((s) => s.side !== params.side)?.name ?? 'other'} choices)</span> : null}{' '}
-              <button className={`ghost small ${picking === gi ? 'on' : ''}`} onClick={() => setPicking(gi)} title="The next map click sets this group's rendezvous hex">
-                {picking === gi ? 'click the map…' : 'pick on map'}
+              {' · '}
+              {tx('panels.scatterPlanner.rendezvous', { hex: plan.rendezvous[gi] ? <b>{hexLabel(plan.rendezvous[gi]!)}</b> : <span className="muted">{t('panels.scatterPlanner.notPicked')}</span> })}
+              {g.later ? <span className="muted"> {laterText()}</span> : null}{' '}
+              <button className={`ghost small ${picking === gi ? 'on' : ''}`} onClick={() => setPicking(gi)} title={t('panels.scatterPlanner.pickTitle')}>
+                {picking === gi ? t('panels.scatterPlanner.clickMap') : t('panels.scatterPlanner.pickOnMap')}
               </button>
             </div>
             <ol className="scatter-stacks">
               {(plan.groups[gi] ?? []).map((stack, si) => (
-                <li key={si} className={moving ? 'drop' : ''} onClick={() => moveTo(gi, si)} title={moving ? 'Move the chosen counter into this stack' : undefined}>
+                <li key={si} className={moving ? 'drop' : ''} onClick={() => moveTo(gi, si)} title={moving ? t('panels.scatterPlanner.moveHere') : undefined}>
                   {stack.map(counter)}
                 </li>
               ))}
               <li className={`new ${moving ? 'drop' : ''}`} onClick={() => moveTo(gi, -1)}>
-                {moving ? '+ new stack' : <span className="muted">new stack</span>}
+                {moving ? t('panels.scatterPlanner.addStack') : <span className="muted">{t('panels.scatterPlanner.newStack')}</span>}
               </li>
             </ol>
           </div>
@@ -180,16 +193,16 @@ export function useScatterPlanner({ env, decision, owner, viewer, run, setError,
       <div className="composer scatter">
         <p className="hint">{statics(env).scenario.ssr.filter((r) => r.module === 'scatter-setup').at(-1)?.text}</p>
         <p className="hint">
-          Roll for each stack of <b>{g.label}</b> around its rendezvous hex: <b>Roll for {g.label}</b> in the top bar.
+          {tx('panels.scatterPlanner.rollHint', { group: <b>{g.label}</b>, action: <b>{t('panels.scatterPlanner.rollFor', { group: g.label })}</b> })}
         </p>
       </div>
     );
   }
 
   const confirm = planning
-    ? { label: 'Confirm plan', icon: '✔', blocked, onClick: () => run({ type: 'scatter.plan', groups: plan.groups, rendezvous: plan.rendezvous }), hint: 'Lock in the stacks and rendezvous hexes; the dice place the first group' }
+    ? { label: t('panels.scatterPlanner.confirm'), icon: '✔', blocked, onClick: () => run({ type: 'scatter.plan', groups: plan.groups, rendezvous: plan.rendezvous }), hint: t('panels.scatterPlanner.confirmHint') }
     : rolling && params
-      ? { label: `Roll for ${params.groups[rolling.data?.['group'] as number]!.label}`, icon: '🎲', blocked: null, onClick: () => run({ type: 'scatter.roll', group: rolling.data?.['group'] as number }) }
+      ? { label: t('panels.scatterPlanner.rollFor', { group: params.groups[rolling.data?.['group'] as number]!.label }), icon: '🎲', blocked: null, onClick: () => run({ type: 'scatter.roll', group: rolling.data?.['group'] as number }) }
       : null;
 
   return {

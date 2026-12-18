@@ -3,6 +3,7 @@ import type { MatchDoc } from '@asl/platform';
 import { api, errorOf } from '../firebase';
 import type { OnlineSession } from '../game/onlineSession';
 import { Modal } from '../ui/Modal';
+import { t } from '../i18n';
 
 /**
  * Online undo: a player asks to take back their own last action and the opponent allows or
@@ -69,25 +70,25 @@ export function useUndoRequest(matchId: string, match: MatchDoc, session: Online
   let dialog: ReactNode = null;
   if (asking) {
     dialog = (
-      <Modal title="Ask to undo?" kicker="Undo" onClose={asking === 'confirm' ? () => setAsking(null) : undefined}>
-        <p>Ask your opponent to undo the last action?</p>
+      <Modal title={t('match.useUndoRequest.askTitle')} kicker={t('match.useUndoRequest.kicker')} onClose={asking === 'confirm' ? () => setAsking(null) : undefined}>
+        <p>{t('match.useUndoRequest.askText')}</p>
         <div className="buttons">
           <button className="ghost" disabled={asking === 'busy'} onClick={() => setAsking(null)}>
-            Cancel
+            {t('match.useUndoRequest.cancel')}
           </button>
           <button className="primary" disabled={asking === 'busy'} onClick={request}>
-            Ask
+            {t('match.useUndoRequest.ask')}
           </button>
         </div>
       </Modal>
     );
   } else if (watching !== null && mine?.status === 'pending') {
     dialog = (
-      <Modal title="Waiting for opponent to decide" kicker="Undo">
-        <p>{opponentName} is deciding whether to allow the undo. You can cancel the request and carry on with your turn.</p>
+      <Modal title={t('match.useUndoRequest.waitingTitle')} kicker={t('match.useUndoRequest.kicker')}>
+        <p>{t('match.useUndoRequest.waitingText', { name: opponentName })}</p>
         <div className="buttons">
           <button className="ghost" onClick={cancel}>
-            Cancel request
+            {t('match.useUndoRequest.cancelRequest')}
           </button>
         </div>
       </Modal>
@@ -95,30 +96,30 @@ export function useUndoRequest(matchId: string, match: MatchDoc, session: Online
   } else if (watching !== null) {
     const text =
       mine?.status === 'allowed'
-        ? `${opponentName} allowed the undo. Your last action has been taken back.`
+        ? t('match.useUndoRequest.allowedText', { name: opponentName })
         : mine?.status === 'refused'
-          ? `${opponentName} refused the undo. The action stands, and cannot be asked about again until another action is played.`
-          : 'The game moved on before your opponent answered. The action stands.';
+          ? t('match.useUndoRequest.refusedText', { name: opponentName })
+          : t('match.useUndoRequest.movedOn');
     dialog = (
-      <Modal title={mine?.status === 'allowed' ? 'Undo allowed' : 'Undo refused'} kicker="Undo" onClose={() => setWatching(null)}>
+      <Modal title={mine?.status === 'allowed' ? t('match.useUndoRequest.allowedTitle') : t('match.useUndoRequest.refusedTitle')} kicker={t('match.useUndoRequest.kicker')} onClose={() => setWatching(null)}>
         <p>{text}</p>
         <div className="buttons">
           <button className="primary" onClick={() => setWatching(null)}>
-            OK
+            {t('match.useUndoRequest.ok')}
           </button>
         </div>
       </Modal>
     );
   } else if (mySide && undo?.status === 'pending' && undo.side !== mySide) {
     dialog = (
-      <Modal title={`Allow ${opponentName} to undo their last action?`} kicker="Undo">
-        <p>The action is taken back and {opponentName} plays on from before it. The dice stay as they were: playing it again gives the same rolls.</p>
+      <Modal title={t('match.useUndoRequest.allowTitle', { name: opponentName })} kicker={t('match.useUndoRequest.kicker')}>
+        <p>{t('match.useUndoRequest.allowText', { name: opponentName })}</p>
         <div className="buttons">
           <button className="ghost" disabled={answering} onClick={() => answer(false)}>
-            Refuse
+            {t('match.useUndoRequest.refuse')}
           </button>
           <button className="primary" disabled={answering} onClick={() => answer(true)}>
-            Allow
+            {t('match.useUndoRequest.allow')}
           </button>
         </div>
       </Modal>

@@ -1,5 +1,6 @@
 import type { HexId, PieceId, QueryEnv, SideId } from '@asl/engine';
 import { fortificationView, hexOfLoc, pillboxKnownToSide, pillboxLoc, pillboxMf } from '@asl/rules';
+import { t } from '../i18n';
 
 /** How a pillbox reads to a broken unit about to rout (full ASL, ASLRB B30.5: a building for rout). */
 export interface PillboxRoutMark {
@@ -38,16 +39,19 @@ export function pillboxRoutMarks(
     const end = !!ends && (ends.has(pillboxLoc(c.hex)) || endHexes.has(c.hex));
     const near = c.hex === at || neighbors(at).includes(c.hex);
     if (!near) {
-      if (end) marks.set(c.hex, { chip: `ROUT END +${mf} MF`, text: `Pillbox: a ROUT END, +${mf} MF to go in (ASLRB B30.5, B30.41)`, barred: false });
+      if (end) marks.set(c.hex, { chip: t('game.pillboxRout.chipEnd', { mf }), text: t('game.pillboxRout.farEnd', { mf }), barred: false });
       continue;
     }
     const why = check({ type: 'rout.step', unit, to: pillboxLoc(c.hex) });
     if (why) {
-      marks.set(c.hex, { chip: 'ROUT BARRED', text: `Pillbox barred: ${why}`, barred: true });
+      marks.set(c.hex, { chip: t('game.pillboxRout.chipBarred'), text: t('game.pillboxRout.barred', { why }), barred: true });
       continue;
     }
-    const oneExpenditure = c.hex !== at ? ', entered with the hex as one expenditure: no Interdiction here' : '';
-    marks.set(c.hex, { chip: end ? `ROUT END +${mf} MF` : `+${mf} MF`, text: `Pillbox${end ? ': a ROUT END' : ''}: +${mf} MF${oneExpenditure} (ASLRB B30.5, B30.41)`, barred: false });
+    const oneExpenditure = c.hex !== at;
+    const text = end
+      ? t(oneExpenditure ? 'game.pillboxRout.nearEndOneExpenditure' : 'game.pillboxRout.nearEnd', { mf })
+      : t(oneExpenditure ? 'game.pillboxRout.nearOneExpenditure' : 'game.pillboxRout.near', { mf });
+    marks.set(c.hex, { chip: end ? t('game.pillboxRout.chipEnd', { mf }) : t('game.pillboxRout.chipMf', { mf }), text, barred: false });
   }
   return marks;
 }

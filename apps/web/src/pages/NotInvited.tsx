@@ -1,6 +1,7 @@
 import { Link, Navigate } from 'react-router';
 import { signOut, useAuth } from '../auth/AuthProvider';
 import { Emblem } from '../ui/Emblem';
+import { t, tx } from '../i18n';
 
 /** Signed in, but not on the list (or something went wrong admitting them). */
 export function NotInvited() {
@@ -19,27 +20,25 @@ export function NotInvited() {
         </Link>
         {state.status === 'error' ? (
           <>
-            <h1>Something jammed</h1>
+            <h1>{t('pages.notInvited.errorTitle')}</h1>
             <p className="warn">{state.message}</p>
-            <p className="muted small">If the local backend is not running, start it with <code>pnpm dev</code>.</p>
+            <p className="muted small">{tx('pages.notInvited.backendHint', { command: <code>pnpm dev</code> })}</p>
           </>
         ) : (
           <>
-            <h1>Not on the list</h1>
+            <h1>{t('pages.notInvited.title')}</h1>
             <p>
-              {email ? <b>{email}</b> : 'This account'} has not been invited yet. The game is in a closed beta; invitations
-              go out in waves.
+              {email ? tx('pages.notInvited.notInvitedEmail', { email: <b>{email}</b> }) : t('pages.notInvited.notInvitedAccount')}
             </p>
             <p className="muted small">
-              Signed in with the wrong account? Sign out and try the address your invitation went to. Want in?{' '}
-              <Link to="/#notify">Sign up for the beta</Link>.
+              {tx('pages.notInvited.wrongAccount', { link: <Link to="/#notify">{t('pages.notInvited.signUp')}</Link> })}
             </p>
           </>
         )}
         <div className="buttons">
-          <button onClick={() => signOut()}>Sign out</button>
+          <button onClick={() => signOut()}>{t('pages.notInvited.signOut')}</button>
           <Link to="/" className="btn ghost">
-            Front page
+            {t('pages.notInvited.frontPage')}
           </Link>
         </div>
       </div>

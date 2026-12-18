@@ -10,6 +10,7 @@ import { Modal } from '../ui/Modal';
 import { ago, toDate, useNow } from '../ui/time';
 import type { MatchRow } from './useMatches';
 import { ScenarioLink } from '../lobby-v2/ScenarioLink';
+import { t } from '../i18n';
 
 interface Props {
   rows: MatchRow[];
@@ -63,17 +64,17 @@ function MatchItem({ id, match }: { id: string; match: MatchDoc }) {
 
   const status = () => {
     if (match.result) {
-      const winner = match.result.winner ? `${sideName(match.result.winner)} victory` : 'Draw';
+      const winner = match.result.winner ? t('lobby.matchList.victory', { side: sideName(match.result.winner) }) : t('lobby.matchList.draw');
       return `${winner} · ${match.result.reason}${match.result.eloDelta ? ` · ±${match.result.eloDelta}` : ''}`;
     }
-    if (open) return 'Open seat · waiting for an opponent';
-    if (match.status === 'abandoned') return 'Abandoned';
-    if (match.status === 'cancelled') return 'Withdrawn';
-    if (outdated) return 'Recorded under older rules · cannot be resumed';
+    if (open) return t('lobby.matchList.openSeat');
+    if (match.status === 'abandoned') return t('lobby.matchList.abandoned');
+    if (match.status === 'cancelled') return t('lobby.matchList.withdrawn');
+    if (outdated) return t('lobby.matchList.outdated');
     const s = match.summary;
-    const where = s.phase === 'setup' ? 'Setting up' : `Turn ${s.turn} · ${PHASE_NAME[s.phase] ?? s.phase} · ${sideName(s.attacker)} attacking`;
-    const clock = left === null ? '' : left <= 0 ? ' · out of time' : ` · ${formatLeft(left)} left`;
-    if (match.mode === 'online' && s.toMove && !yourMove) return `${where} · waiting for ${match.seats[s.toMove]?.displayName ?? sideName(s.toMove)}${clock}`;
+    const where = s.phase === 'setup' ? t('lobby.matchList.settingUp') : t('lobby.matchList.turn', { turn: s.turn, phase: PHASE_NAME[s.phase] ?? s.phase, side: sideName(s.attacker) });
+    const clock = left === null ? '' : left <= 0 ? ` · ${t('lobby.matchList.outOfTime')}` : ` · ${t('lobby.matchList.timeLeft', { time: formatLeft(left) })}`;
+    if (match.mode === 'online' && s.toMove && !yourMove) return `${where} · ${t('lobby.matchList.waitingFor', { name: match.seats[s.toMove]?.displayName ?? sideName(s.toMove) })}${clock}`;
     return `${where}${clock}`;
   };
   const yourMove = match.mode === 'online' && match.status === 'active' && !!match.summary.toMove && match.seats[match.summary.toMove]?.uid === user.uid;
@@ -84,8 +85,8 @@ function MatchItem({ id, match }: { id: string; match: MatchDoc }) {
         <span className="code">
           <ScenarioLink scenarioId={match.scenarioId} balance={match.balance}>{code} <span style={{ fontWeight: 400 }}>{rest.join(' ')}</span></ScenarioLink>
         </span>
-        <span className="mode-chip">{match.mode === 'hotseat' ? 'Hotseat' : match.mode === 'online' ? 'Online' : COMPUTER_NAME}</span>
-        {yourMove && <span className="mode-chip your-move">Your move</span>}
+        <span className="mode-chip">{match.mode === 'hotseat' ? t('lobby.matchList.hotseat') : match.mode === 'online' ? t('lobby.matchList.online') : COMPUTER_NAME}</span>
+        {yourMove && <span className="mode-chip your-move">{t('lobby.matchList.yourMove')}</span>}
         <span className="sub">{status()}{optionalRulesNote(match.scenarioId, match.balance) ? ` · ${optionalRulesNote(match.scenarioId, match.balance)}` : ''}</span>
         <span className="players">
           {match.mode === 'hotseat' ? (
@@ -93,21 +94,21 @@ function MatchItem({ id, match }: { id: string; match: MatchDoc }) {
           ) : match.mode === 'computer' ? (
             <span>
               <Link to={`/app/profile/${match.createdBy}`}>{match.seats[seats.find(([s]) => s !== match.computer?.side)?.[0] ?? '']?.displayName}</Link>
-              <span className="muted"> vs </span>
+              <span className="muted"> {t('lobby.matchList.vs')} </span>
               <span className={`side-${match.computer?.side}`}>{COMPUTER_NAME} <SideBadge scenario={scenario} side={match.computer?.side ?? ''} /></span>
             </span>
           ) : open && match.randomSides && match.host ? (
             <span>
               <Link to={`/app/profile/${match.host.uid}`}>{match.host.displayName}</Link>
-              <span className="muted"> vs </span>
-              <em className="muted">open</em> <small className="muted">(sides drawn by lot)</small>
+              <span className="muted"> {t('lobby.matchList.vs')} </span>
+              <em className="muted">{t('lobby.matchList.open')}</em> <small className="muted">{t('lobby.matchList.sidesByLot')}</small>
             </span>
           ) : (
             seats.map(([side, seat], i) => (
               <span key={side}>
-                {i > 0 && <span className="muted"> vs </span>}
+                {i > 0 && <span className="muted"> {t('lobby.matchList.vs')} </span>}
                 <span className={`side-${side}`}>
-                  {seat ? <Link to={`/app/profile/${seat.uid}`}>{seat.displayName}</Link> : <em className="muted">open</em>} <SideBadge scenario={scenario} side={side} />
+                  {seat ? <Link to={`/app/profile/${seat.uid}`}>{seat.displayName}</Link> : <em className="muted">{t('lobby.matchList.open')}</em>} <SideBadge scenario={scenario} side={side} />
                 </span>
               </span>
             ))
@@ -118,47 +119,47 @@ function MatchItem({ id, match }: { id: string; match: MatchDoc }) {
       <div className="match-actions">
         {mine && (match.status === 'active' || open) && (
           <button className="primary" onClick={() => navigate(`/app/match/${id}`)}>
-            {match.mode === 'hotseat' || match.mode === 'computer' ? 'Resume' : 'Open'}
+            {match.mode === 'hotseat' || match.mode === 'computer' ? t('lobby.matchList.resume') : t('lobby.matchList.openMatch')}
           </button>
         )}
         {!mine && open && (
-          <button className="primary" disabled={busy || !!profile.activeMatchId} title={profile.activeMatchId ? 'Finish your current match first' : undefined} onClick={() => run(() => api('joinOpenMatch', { matchId: id }).then(() => navigate(`/app/match/${id}`)))}>
-            Join
+          <button className="primary" disabled={busy || !!profile.activeMatchId} title={profile.activeMatchId ? t('lobby.matchList.finishFirst') : undefined} onClick={() => run(() => api('joinOpenMatch', { matchId: id }).then(() => navigate(`/app/match/${id}`)))}>
+            {t('lobby.matchList.join')}
           </button>
         )}
         {!mine && match.status === 'active' && (
           <Link to={`/app/match/${id}`} className="btn ghost">
-            View
+            {t('lobby.matchList.view')}
           </Link>
         )}
         {/* A season battle is never abandoned: it is conceded from the board, as a loss (no retries). */}
         {mine && (match.mode === 'hotseat' || match.mode === 'computer') && match.status === 'active' && !match.campaign && (
           <button className="ghost" disabled={busy} onClick={() => { setError(null); setAsk('abandon'); }}>
-            Abandon
+            {t('lobby.matchList.abandon')}
           </button>
         )}
         {mine && match.mode === 'online' && outdated && (
-          <button className="ghost" disabled={busy} title="The rules changed since this match was recorded; it cannot be resumed. Ending it counts for nothing." onClick={() => { setError(null); setAsk('outdated'); }}>
-            End match
+          <button className="ghost" disabled={busy} title={t('lobby.matchList.endMatchTip')} onClick={() => { setError(null); setAsk('outdated'); }}>
+            {t('lobby.matchList.endMatch')}
           </button>
         )}
         {mine && open && (
           <button className="ghost" disabled={busy} onClick={() => run(() => api('leaveMatch', { matchId: id }))}>
-            Withdraw
+            {t('lobby.matchList.withdraw')}
           </button>
         )}
       </div>
       {error && !ask && <p className="warn small">{error}</p>}
       {ask && (
-        <Modal title={ask === 'abandon' ? 'Abandon this game?' : 'End this match?'} kicker={match.scenarioTitle} onClose={busy ? undefined : () => setAsk(null)}>
-          <p>{ask === 'abandon' ? 'It cannot be resumed.' : 'It was recorded under older rules and cannot be resumed. Nobody wins or loses.'}</p>
+        <Modal title={ask === 'abandon' ? t('lobby.matchList.abandonTitle') : t('lobby.matchList.endTitle')} kicker={match.scenarioTitle} onClose={busy ? undefined : () => setAsk(null)}>
+          <p>{ask === 'abandon' ? t('lobby.matchList.abandonText') : t('lobby.matchList.endText')}</p>
           {error && <p className="warn">{error}</p>}
           <div className="buttons">
             <button className="ghost" disabled={busy} onClick={() => setAsk(null)}>
-              {ask === 'abandon' ? 'Keep it' : 'Cancel'}
+              {ask === 'abandon' ? t('lobby.matchList.keepIt') : t('lobby.matchList.cancel')}
             </button>
             <button className="primary" disabled={busy} onClick={() => run(() => api('leaveMatch', ask === 'abandon' ? { matchId: id } : { matchId: id, reason: 'ruleset' }))}>
-              {ask === 'abandon' ? 'Abandon' : 'End match'}
+              {ask === 'abandon' ? t('lobby.matchList.abandon') : t('lobby.matchList.endMatch')}
             </button>
           </div>
         </Modal>

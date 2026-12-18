@@ -1,4 +1,5 @@
 import type { MatchDoc } from '@asl/platform';
+import { t } from '../i18n';
 
 /**
  * Why an online match ended without a result, for the players and spectators of its page. A concession or a win claimed
@@ -8,10 +9,10 @@ import type { MatchDoc } from '@asl/platform';
  */
 export function abandonedText(match: Pick<MatchDoc, 'status' | 'ended' | 'seats'>, viewer: string | null): string {
   const ended = match.ended;
-  if (match.status !== 'abandoned' || !ended) return 'Abandoned.';
-  const name = Object.values(match.seats).find((s) => s?.uid === ended.by)?.displayName ?? 'A player';
-  const who = ended.by === viewer ? 'You' : name;
-  if (ended.reason === 'ruleset') return `${who} closed the match: its recording no longer plays under the current rules. It has no result.`;
-  const what = ended.reason === 'concession' ? `${who} conceded` : `${who} claimed the win on a lapsed clock`;
-  return `${what} before the match reached its halfway point, so it was abandoned: no winner, no rating change, no battle record and no after action report.`;
+  if (match.status !== 'abandoned' || !ended) return t('match.abandoned.abandoned');
+  const name = Object.values(match.seats).find((s) => s?.uid === ended.by)?.displayName ?? t('match.abandoned.aPlayer');
+  const you = ended.by === viewer;
+  if (ended.reason === 'ruleset') return you ? t('match.abandoned.closedYou') : t('match.abandoned.closed', { name });
+  if (ended.reason === 'concession') return you ? t('match.abandoned.concededYou') : t('match.abandoned.conceded', { name });
+  return you ? t('match.abandoned.claimedYou') : t('match.abandoned.claimed', { name });
 }

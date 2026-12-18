@@ -2,6 +2,7 @@ import type { Decision, HexId, PieceId, QueryEnv, SideId } from '@asl/engine';
 import { BERSERK_KEEP, chargeGroups, chargeTargets, defLabel, hexName, hexOfLoc, keepChoices, levelOfLoc, moveState, statics } from '@asl/rules';
 import { counterImage } from './assets';
 import { unitShort } from './heatOfBattle';
+import { t } from '../i18n';
 
 /*
  * The berserk charge in the app (ASLRB A15.43, A15.431, A15.44, A15.45): the equidistant targets the owner picks among,
@@ -26,24 +27,26 @@ export interface ChargeTargetView {
  */
 export function chargeTargetView(env: QueryEnv, d: Decision | null | undefined, owner: SideId | null | undefined): ChargeTargetView | null {
   if (!d || d.kind !== 'phase' || !owner || d.owner !== owner || env.state.attacker !== owner || !moveState(env)) return null;
-  const t = chargeTargets(env);
-  if (!t || t.picked || t.options.length < 2) return null;
+  const ct = chargeTargets(env);
+  if (!ct || ct.picked || ct.options.length < 2) return null;
   return {
-    units: t.units,
-    targets: t.options.map((loc) => ({ loc, hex: hexOfLoc(loc) as HexId, text: `charge target${levelOfLoc(loc) ? ` · level ${levelOfLoc(loc)}` : ''}` })),
+    units: ct.units,
+    targets: ct.options.map((loc) => ({ loc, hex: hexOfLoc(loc) as HexId, text: levelOfLoc(loc) ? t('game.charge.targetLevel', { level: levelOfLoc(loc) }) : t('game.charge.target') })),
   };
 }
 
 /** The action a click on `hex` takes during the pick: charge the target there (its lowest Location when several). */
 export function chargeTargetClick(view: ChargeTargetView, hex: HexId): { type: 'charge.target'; target: string } | null {
-  const t = view.targets.filter((x) => x.hex === hex).sort((a, b) => levelOfLoc(a.loc) - levelOfLoc(b.loc))[0];
-  return t ? { type: 'charge.target', target: t.loc } : null;
+  const mark = view.targets.filter((x) => x.hex === hex).sort((a, b) => levelOfLoc(a.loc) - levelOfLoc(b.loc))[0];
+  return mark ? { type: 'charge.target', target: mark.loc } : null;
 }
 
 /** The pointer over a hex during the pick. */
 export function chargeTargetHover(env: QueryEnv, view: ChargeTargetView, hex: HexId): { text: string; barred: boolean } | null {
-  const t = view.targets.find((x) => x.hex === hex);
-  return t ? { text: `Charge this target (A15.43): ${hexName(env, hexOfLoc(t.loc))}${levelOfLoc(t.loc) ? ` level ${levelOfLoc(t.loc)}` : ''}. Click to charge it; only the steps toward it are then lit.`, barred: false } : null;
+  const mark = view.targets.find((x) => x.hex === hex);
+  if (!mark) return null;
+  const at = hexName(env, hexOfLoc(mark.loc));
+  return { text: levelOfLoc(mark.loc) ? t('game.charge.hoverLevel', { hex: at, level: levelOfLoc(mark.loc) }) : t('game.charge.hover', { hex: at }), barred: false };
 }
 
 /** A wheel entry with its action, its counter art and the engine's reason when greyed. */
@@ -81,11 +84,16 @@ export function keepEntries(env: QueryEnv, d: Decision | null | undefined, owner
       const src = counterImage(env.state.pieces[w]?.defId ?? '', false);
       return src ? [{ src, alt: swName(env, w) }] : [];
     });
+    const kept = keep.map((w) => swName(env, w)).join(', ');
+    const abandoned = dropped.map((w) => swName(env, w)).join(', ');
+    const hint = keep.length
+      ? dropped.length ? t('game.charge.keepHintAbandons', { who, kept, abandoned }) : t('game.charge.keepHint', { who, kept })
+      : dropped.length ? t('game.charge.keepNoneHintAbandons', { who, abandoned }) : t('game.charge.keepNoneHint', { who });
     return {
-      label: keep.length ? `Keep ${keep.map((w) => swName(env, w)).join(', ')}` : 'Keep no SW',
+      label: keep.length ? t('game.charge.keep', { kept }) : t('game.charge.keepNone'),
       icon: '⚒',
       action,
-      hint: `The ${who} charges with ${keep.length ? keep.map((w) => swName(env, w)).join(', ') : 'no SW'}${dropped.length ? ` and abandons ${dropped.map((w) => swName(env, w)).join(', ')} in its Location` : ''}: no 1-PP SW beyond its IPC (ASLRB A15.431)`,
+      hint,
       why: check(action),
       ...(images.length ? { images } : {}),
     };
@@ -96,7 +104,7 @@ export function keepEntries(env: QueryEnv, d: Decision | null | undefined, owner
 export function keepMark(env: QueryEnv, d: Decision | null | undefined, owner: SideId | null | undefined): { hex: HexId; text: string } | null {
   if (!d || d.kind !== BERSERK_KEEP || !owner || d.owner !== owner) return null;
   const p = env.state.pieces[(d.data as { unit: PieceId }).unit];
-  return p?.loc.kind === 'hex' ? { hex: p.loc.hex as HexId, text: 'which SW does it keep? · wheel' } : null;
+  return p?.loc.kind === 'hex' ? { hex: p.loc.hex as HexId, text: t('game.charge.keepMark') } : null;
 }
 
 /**
@@ -114,10 +122,10 @@ export function chargeHardenEntries(env: QueryEnv, d: Decision | null | undefine
     .map((units) => {
       const action = { type: 'charge.harden', units };
       return {
-        label: 'Battle Harden instead of charging (A15.45, A15.44)',
+        label: t('game.charge.harden'),
         icon: '▲',
         action,
-        hint: `No route to any Known enemy unit in its LOS: ${units.map((u) => unitShort(env, env.state.pieces[u])).join(', ')} ${units.length > 1 ? 'are' : 'is'} no longer berserk and Battle Harden${units.length > 1 ? '' : 's'} instead (ASLRB A15.45, A15.44)`,
+        hint: t('game.charge.hardenHint', { units: units.map((u) => unitShort(env, env.state.pieces[u])).join(', '), count: units.length }),
         why: check(action),
       };
     });

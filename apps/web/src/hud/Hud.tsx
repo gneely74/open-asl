@@ -10,6 +10,7 @@ import { GearIcon } from '../ui/GearIcon';
 import { atEndText, atEndTip, fmtSe, goalText, type SideTally } from '../panels/CasualtyLedger';
 import { WeatherChip, type AslWindView } from './WeatherChip';
 import { Emblem, chitStock } from '../fx/TurnChit';
+import { t, tx, type MessageKey } from '../i18n';
 
 interface Props {
   /** The game's length in force (a rule may change it in play: S36's secret length, once revealed). */
@@ -82,7 +83,14 @@ interface Props {
   tools?: ReactNode;
 }
 
-const PHASE_SHORT: Record<string, string> = { RPh: 'RPh', PFPh: 'PFPh', MPh: 'MPh', DFPh: 'DFPh', AFPh: 'AFPh', RtPh: 'RtPh', APh: 'APh', CCPh: 'CCPh' };
+const PHASE_SHORT = { RPh: 'hud.hud.phaseRPh', PFPh: 'hud.hud.phasePFPh', MPh: 'hud.hud.phaseMPh', DFPh: 'hud.hud.phaseDFPh', AFPh: 'hud.hud.phaseAFPh', RtPh: 'hud.hud.phaseRtPh', APh: 'hud.hud.phaseAPh', CCPh: 'hud.hud.phaseCCPh' } as const satisfies Record<string, MessageKey>;
+/** A phase's abbreviation on the phase strip, or the phase itself. */
+const phaseShort = (p: string): string => {
+  const key = (PHASE_SHORT as Partial<Record<string, (typeof PHASE_SHORT)[keyof typeof PHASE_SHORT]>>)[p];
+  return key ? t(key) : p;
+};
+
+const FX_LABEL = { full: 'hud.hud.fxFull', fast: 'hud.hud.fxFast', off: 'hud.hud.fxOff' } as const satisfies Record<FxLevel, MessageKey>;
 
 /** Top bar over the board: scenario, turn track, who is attacking, and the phase strip. */
 /** The tally chip is lit when the side has what its condition asks for (a goal met, or the AFV lead). */
@@ -95,73 +103,76 @@ function tallyReached(t: SideTally): boolean {
   return t.goal !== undefined && t.points >= t.goal && (t.kind !== 'vp' || !t.armor || t.armor.points >= t.armor.goal);
 }
 
-export function tallyTitle(t: SideTally, side: string): string {
-  const base = tallyBaseTitle(t, side);
-  if ((t.kind !== 'cvp' && t.kind !== 'vp') || (!t.atEnd && !(t.kind === 'cvp' && t.abandoned))) return base;
-  return `${base}\n${atEndTip(t)}`;
+export function tallyTitle(tl: SideTally, side: string): string {
+  const base = tallyBaseTitle(tl, side);
+  if ((tl.kind !== 'cvp' && tl.kind !== 'vp') || (!tl.atEnd && !(tl.kind === 'cvp' && tl.abandoned))) return base;
+  return `${base}\n${atEndTip(tl)}`;
 }
 
-function tallyBaseTitle(t: SideTally, side: string): string {
-  if (t.kind === 'areas')
-    return `${t.groups.map((g) => `${g.clear} of ${g.areas.length} ${g.label} clear (${g.need} needed)`).join('; ')}${t.lost ? `; squad equivalents lost: ${side} ${fmtSe(t.lost.mine)}, enemy ${fmtSe(t.lost.theirs)} (must be fewer)` : ''} · click for the details`;
-  if (t.kind === 'vp') return `Victory points the ${side} side has exited${t.armor ? ` (${t.armor.points} of them by AFV; at least ${t.armor.goal} must be)` : ''} · click for the units behind the total`;
-  if (t.kind === 'mmc') return `MMC the ${side} side has lost${t.wins ? ` (it must have lost fewer than the other side's ${t.other})` : ''} · click for the ledger`;
-  if (t.kind === 'cvp') return `Casualty victory points amassed by the ${side} side · click for the chits behind the total`;
-  if (t.kind === 'points') return `Victory points of the ${side} side (wins at game end with ${t.goal}) · click for the sources`;
-  if (t.kind === 'area') return `VP of the ${side} side's Good Order infantry ${t.label} (wins at game end with ${t.goal}) · click for the units`;
-  if (t.kind === 'fp' && t.pending) return `Judged at game end: FP the ${side} side's Good Order units seeing the ${t.label} could fire at them, against ${t.goal} (no LOS is checked before then)`;
-  if (t.kind === 'fp') return `FP the ${side} side's Good Order units seeing the ${t.label} could fire at them (wins at game end with ${t.goal}) · click for the units`;
-  const got = `${t.eliminated} enemy AFV eliminated${t.countsExits ? ` + ${t.exited} own AFV exited` : ''}`;
-  return `${got}, against ${t.lost} AFV lost · the ${side} side wins with more · click for the ledger`;
+function tallyBaseTitle(tl: SideTally, side: string): string {
+  if (tl.kind === 'areas') {
+    const groups = tl.groups.map((g) => t('hud.hud.areasGroup', { clear: g.clear, total: g.areas.length, label: g.label, need: g.need })).join('; ');
+    return tl.lost ? t('hud.hud.areasTitleLost', { groups, side, mine: fmtSe(tl.lost.mine), theirs: fmtSe(tl.lost.theirs) }) : t('hud.hud.areasTitle', { groups });
+  }
+  if (tl.kind === 'vp') return tl.armor ? t('hud.hud.vpTitleArmor', { side, afv: tl.armor.points, goal: tl.armor.goal }) : t('hud.hud.vpTitle', { side });
+  if (tl.kind === 'mmc') return tl.wins ? t('hud.hud.mmcTitleWins', { side, other: tl.other }) : t('hud.hud.mmcTitle', { side });
+  if (tl.kind === 'cvp') return t('hud.hud.cvpTitle', { side });
+  if (tl.kind === 'points') return t('hud.hud.pointsTitle', { side, goal: tl.goal });
+  if (tl.kind === 'area') return t('hud.hud.areaTitle', { side, label: tl.label, goal: tl.goal });
+  if (tl.kind === 'fp' && tl.pending) return t('hud.hud.fpPendingTitle', { side, label: tl.label, goal: tl.goal });
+  if (tl.kind === 'fp') return t('hud.hud.fpTitle', { side, label: tl.label, goal: tl.goal });
+  return tl.countsExits
+    ? t('hud.hud.afvTitleExits', { eliminated: tl.eliminated, exited: tl.exited, lost: tl.lost, side })
+    : t('hud.hud.afvTitle', { eliminated: tl.eliminated, lost: tl.lost, side });
 }
 
-export function TallyChip({ t, side, onClick }: { t: SideTally; side: string; onClick(): void }) {
+export function TallyChip({ t: tl, side, onClick }: { t: SideTally; side: string; onClick(): void }) {
   return (
-    <button className={`cvp ${tallyReached(t) ? 'reached' : ''}`} onClick={onClick} title={tallyTitle(t, side)}>
-      {t.kind === 'areas' ? (
+    <button className={`cvp ${tallyReached(tl) ? 'reached' : ''}`} onClick={onClick} title={tallyTitle(tl, side)}>
+      {tl.kind === 'areas' ? (
         <>
-          {t.groups.map((g, i) => (
+          {tl.groups.map((g, i) => (
             <span key={g.label}>
-              {i > 0 ? ' · ' : 'Clear '}
+              {i > 0 ? ' · ' : `${t('hud.hud.clear')} `}
               <b>{g.clear}</b>
               <span className="goal">/{g.need}</span>
             </span>
           ))}
-          {t.lost && (
+          {tl.lost && (
             <>
-              {' '}Lost <b>{fmtSe(t.lost.mine)}</b>
-              <span className="goal"> vs {fmtSe(t.lost.theirs)}</span>
+              {' '}{t('hud.hud.lost')} <b>{fmtSe(tl.lost.mine)}</b>
+              <span className="goal"> {t('hud.hud.vs', { n: fmtSe(tl.lost.theirs) })}</span>
             </>
           )}
         </>
-      ) : t.kind === 'mmc' ? (
+      ) : tl.kind === 'mmc' ? (
         <>
-          MMC lost <b>{t.points}</b>
+          {t('hud.hud.mmcLost')} <b>{tl.points}</b>
         </>
-      ) : t.kind === 'fp' ? (
+      ) : tl.kind === 'fp' ? (
         <>
-          FP <b>{t.pending ? '?' : t.points}</b>
-          <span className="goal">/{t.goal}</span>
+          {t('hud.hud.fp')} <b>{tl.pending ? '?' : tl.points}</b>
+          <span className="goal">/{tl.goal}</span>
         </>
-      ) : t.kind === 'area' || t.kind === 'points' ? (
+      ) : tl.kind === 'area' || tl.kind === 'points' ? (
         <>
-          VP <b>{t.points}</b>
-          <span className="goal">/{t.goal}</span>
+          {t('hud.hud.vp')} <b>{tl.points}</b>
+          <span className="goal">/{tl.goal}</span>
         </>
-      ) : t.kind === 'afv' ? (
+      ) : tl.kind === 'afv' ? (
         <>
-          AFV <b>{t.points}</b>
-          <span className="goal"> vs {t.lost}</span>
+          {t('hud.hud.afv')} <b>{tl.points}</b>
+          <span className="goal"> {t('hud.hud.vs', { n: tl.lost })}</span>
         </>
       ) : (
         <>
-          {t.kind === 'vp' ? 'VP' : 'CVP'} <b>{t.points}</b>
-          {t.goal !== undefined && <span className="goal">/{goalText(t.goal)}</span>}
-          {t.atEnd ? <span className="goal at-end"> {atEndText(t.atEnd)}</span> : null}
-          {t.kind === 'vp' && t.armor && (
+          {tl.kind === 'vp' ? t('hud.hud.vp') : t('hud.hud.cvp')} <b>{tl.points}</b>
+          {tl.goal !== undefined && <span className="goal">/{goalText(tl.goal)}</span>}
+          {tl.atEnd ? <span className="goal at-end"> {atEndText(tl.atEnd)}</span> : null}
+          {tl.kind === 'vp' && tl.armor && (
             <>
-              {' '}AFV <b>{t.armor.points}</b>
-              <span className="goal">/{t.armor.goal}</span>
+              {' '}{t('hud.hud.afv')} <b>{tl.armor.points}</b>
+              <span className="goal">/{tl.armor.goal}</span>
             </>
           )}
         </>
@@ -191,18 +202,21 @@ function Ratings({ sc, sideName, elrNow = {}, sanNow = {}, sniperMarks = {}, int
       </>
     );
   return (
-    <div className={`ratings ${withBi ? 'with-bi' : ''}`} title="Experience Level Rating and Sniper Activation Number of each side">
+    <div className={`ratings ${withBi ? 'with-bi' : ''}`} title={t('hud.hud.ratingsTitle')}>
       {sc.sides.map((s) => {
         const extras = Object.entries(s.elrs ?? {}).filter(([n]) => n !== s.nationality);
         const now = elrNow[s.side] ?? {};
         const changed = Object.entries(now).filter(([n, v]) => v !== (s.elrs?.[n] ?? s.elr));
-        const elrTitle = `${sideName(s.side)} ELR ${s.elr}${extras.map(([n, e]) => `, ${name(n)} ${e}`).join('')}${changed.length ? ` on the card; now ${changed.map(([n, v]) => `${n === s.nationality ? '' : `${name(n)} `}${v}`).join(', ')} (ASLRB A16.2, A20.4)` : ''}: fail a Morale Check by more than this and the unit is replaced by a lesser one`;
+        const elr = `${s.elr}${extras.map(([n, e]) => `, ${name(n)} ${e}`).join('')}`;
+        const elrTitle = changed.length
+          ? t('hud.hud.elrTitleChanged', { side: sideName(s.side), elr, now: changed.map(([n, v]) => `${n === s.nationality ? '' : `${name(n)} `}${v}`).join(', ') })
+          : t('hud.hud.elrTitle', { side: sideName(s.side), elr });
         const bi = integrity[s.side];
         return (
           <div key={s.side} className={`rating side-${s.side}`}>
             <span className="sw" />
             <span className="k" title={elrTitle}>
-              ELR
+              {t('hud.hud.elr')}
             </span>
             <span className="v" title={elrTitle}>
               {shown(s.elr, now[s.nationality])}
@@ -213,20 +227,20 @@ function Ratings({ sc, sideName, elrNow = {}, sanNow = {}, sniperMarks = {}, int
               ))}
             </span>
             <span className="k" title={sanTitle(s.san, sanNow[s.side], sc.ruleset === 'full-asl')}>
-              SAN
+              {t('hud.hud.san')}
             </span>
             <span className={`v ${s.san === undefined ? 'na' : ''}`} title={sanTitle(s.san, sanNow[s.side], sc.ruleset === 'full-asl')}>
-              {s.san === undefined ? 'N/A' : shown(s.san, sanNow[s.side])}
+              {s.san === undefined ? t('hud.hud.na') : shown(s.san, sanNow[s.side])}
               {sniperMarks[s.side]?.pinned && (
-                <span className="san-pinned" title={`${sideName(s.side)} Sniper pinned: it forfeits every further attack and repositioning this Player Turn (ASLRB A14.31)`}>
-                  PINNED
+                <span className="san-pinned" title={t('hud.hud.sniperPinnedTitle', { side: sideName(s.side) })}>
+                  {t('hud.hud.sniperPinned')}
                 </span>
               )}
             </span>
             {withBi && (
               <>
-                <span className="k" title={bi?.tip ?? `${sideName(s.side)}: no Battlefield Integrity (ASLRB A16)`}>
-                  {bi ? 'BI' : ''}
+                <span className="k" title={bi?.tip ?? t('hud.hud.noBi', { side: sideName(s.side) })}>
+                  {bi ? t('hud.hud.bi') : ''}
                 </span>
                 <span className={`v bi ${bi ? '' : 'na'}`} title={bi?.tip}>
                   {bi && onLedger ? (
@@ -249,7 +263,7 @@ function Ratings({ sc, sideName, elrNow = {}, sanNow = {}, sniperMarks = {}, int
 /** "North is up" and the like, for the compass rose's tooltip. */
 export function northWords(north: number): string {
   const n = ((north % 360) + 360) % 360;
-  return n === 0 ? 'North is up' : n === 90 ? 'North is to the right' : n === 180 ? 'North is down' : n === 270 ? 'North is to the left' : `North is ${n}° clockwise from up`;
+  return n === 0 ? t('hud.hud.northUp') : n === 90 ? t('hud.hud.northRight') : n === 180 ? t('hud.hud.northDown') : n === 270 ? t('hud.hud.northLeft') : t('hud.hud.northAngle', { degrees: n });
 }
 
 export function Hud({ scenario, length, phases, phase, turn, attacker, acting, sideName, players, tally, onTally, pf, oba, weather, windAngle, aslWind, fx, onFx, onRotate, onSettings, onShortcuts, onCharts, onBriefing, diceLog, onToggleDiceLog, unitsHidden, onToggleUnits, markersHidden, onToggleMarkers, objectivesHidden, onToggleObjectives, controlMarkersHidden, onToggleControlMarkers, endPhase, tools, ammoShort, noQuarter, elrNow, sanNow, sniperMarks, integrity }: Props) {
@@ -271,28 +285,28 @@ export function Hud({ scenario, length, phases, phase, turn, attacker, acting, s
   return (
     <div className="hud" ref={ref}>
       <div className="hud-bar">
-        <button className="title-block" onClick={onBriefing} title="Mission briefing (B)">
+        <button className="title-block" onClick={onBriefing} title={t('hud.hud.briefingTitle')}>
           <span className="scenario-code">{code}</span>
           <span className="scenario-name">{rest.join(' ')}</span>
-          <span className="briefing-tag">Briefing ▸</span>
+          <span className="briefing-tag">{t('hud.hud.briefing')}</span>
         </button>
         <div className="turn-track">
-          <span className="lbl">TURN</span>
+          <span className="lbl">{t('hud.hud.turn')}</span>
           <div className="pips">
-            {Array.from({ length: (length ?? scenario).turns }, (_, i) => i + 1).map((t) => (
+            {Array.from({ length: (length ?? scenario).turns }, (_, i) => i + 1).map((n) => (
               <span
-                key={t}
-                className={`pip ${!setup && t === turn ? `now side-${attacker}` : !setup && t < turn ? 'done' : ''} ${(length ?? scenario).halfFinalTurn && t === (length ?? scenario).turns ? 'half' : ''}`}
-                style={!setup && t === turn ? { ['--chit' as string]: chitStock(attackerNat) } : undefined}
-                title={[!setup && t === turn ? `Turn ${t}: the ${sideName(attacker)} player turn` : '', (length ?? scenario).halfFinalTurn && t === (length ?? scenario).turns ? `Turn ${t} is a half turn: only the side moving first plays it` : ''].filter(Boolean).join(' · ') || undefined}
+                key={n}
+                className={`pip ${!setup && n === turn ? `now side-${attacker}` : !setup && n < turn ? 'done' : ''} ${(length ?? scenario).halfFinalTurn && n === (length ?? scenario).turns ? 'half' : ''}`}
+                style={!setup && n === turn ? { ['--chit' as string]: chitStock(attackerNat) } : undefined}
+                title={[!setup && n === turn ? t('hud.hud.turnNow', { turn: n, side: sideName(attacker) }) : '', (length ?? scenario).halfFinalTurn && n === (length ?? scenario).turns ? t('hud.hud.halfTurn', { turn: n }) : ''].filter(Boolean).join(' · ') || undefined}
               >
                 {/* The turn marker, as at the table: turned to the side whose Player Turn it is, its emblem on the stock colour. */}
-                {!setup && t === turn && (
+                {!setup && n === turn && (
                   <svg className="pip-emblem" viewBox="-24 -24 48 48" aria-hidden="true">
                     <Emblem side={attackerNat} />
                   </svg>
                 )}
-                {t}
+                {n}
               </span>
             ))}
           </div>
@@ -304,10 +318,10 @@ export function Hud({ scenario, length, phases, phase, turn, attacker, acting, s
               <span className="who">
                 <span className="side-line">
                   {sideName(s.side)}
-                  <span className="role">{setup ? '' : s.side === attacker ? 'attacking' : 'defending'}</span>
+                  <span className="role">{setup ? '' : s.side === attacker ? t('hud.hud.attacking') : t('hud.hud.defending')}</span>
                 </span>
                 {players?.[s.side] && (
-                  <span className="player" title={`${players[s.side]} plays the ${sideName(s.side)} side`}>
+                  <span className="player" title={t('hud.hud.playsSide', { player: players[s.side]!, side: sideName(s.side) })}>
                     {players[s.side]}
                   </span>
                 )}
@@ -316,28 +330,28 @@ export function Hud({ scenario, length, phases, phase, turn, attacker, acting, s
               {oba?.[s.side] && (
                 <span
                   className={`cvp pf ${oba[s.side]!.left === 0 && !oba[s.side]!.pending ? 'spent' : ''}`}
-                  title={`${oba[s.side]!.label} fire missions the ${sideName(s.side)} side has left: ${oba[s.side]!.left} of ${oba[s.side]!.total}${oba[s.side]!.pending ? '; one is on its way and lands at the start of the AFPh' : ''} (a mission is used when contact is made)`}
+                  title={t(oba[s.side]!.pending ? 'hud.hud.obaTitlePending' : 'hud.hud.obaTitle', { label: oba[s.side]!.label, side: sideName(s.side), left: oba[s.side]!.left, total: oba[s.side]!.total })}
                 >
-                  {oba[s.side]!.pending ? '✸ ' : ''}OBA <b>{oba[s.side]!.left}</b>
+                  {oba[s.side]!.pending ? '✸ ' : ''}{t('hud.hud.oba')} <b>{oba[s.side]!.left}</b>
                   <span className="goal">/{oba[s.side]!.total}</span>
                 </span>
               )}
               {noQuarter?.[s.side] && (
                 <span className="cvp no-quarter" title={noQuarter[s.side]!.tip}>
-                  {noQuarter[s.side]!.image ? <img src={noQuarter[s.side]!.image!} alt="No Quarter Declared" /> : 'NO QUARTER'}
+                  {noQuarter[s.side]!.image ? <img src={noQuarter[s.side]!.image!} alt={t('hud.hud.noQuarterAlt')} /> : t('hud.hud.noQuarter')}
                 </span>
               )}
               {ammoShort?.[s.side] && (
-                <span className="cvp pf spent" title={`The ${sideName(s.side)} side suffers Ammunition Shortage (ASLRB A19.131): an Original 12 on the IFT with Inherent FP Replaces a firing MMC; SW B#/X# and Depletion Numbers are one lower; no Fire Lanes`}>
-                  AMMO <b>SHORT</b>
+                <span className="cvp pf spent" title={t('hud.hud.ammoTitle', { side: sideName(s.side) })}>
+                  {tx('hud.hud.ammoShort', { short: <b>{t('hud.hud.short')}</b> })}
                 </span>
               )}
               {pf?.[s.side] && (
                 <span
                   className={`cvp pf ${pf[s.side]!.left === 0 ? 'spent' : ''}`}
-                  title={`Panzerfaust shots the ${sideName(s.side)} side has left: ${pf[s.side]!.left} of ${pf[s.side]!.cap} this scenario (SK4 4.4.2; a shot is used when a PF check finds one)`}
+                  title={t('hud.hud.pfTitle', { side: sideName(s.side), left: pf[s.side]!.left, cap: pf[s.side]!.cap })}
                 >
-                  PF <b>{pf[s.side]!.left}</b>
+                  {t('hud.hud.pf')} <b>{pf[s.side]!.left}</b>
                   <span className="goal">/{pf[s.side]!.cap}</span>
                 </span>
               )}
@@ -348,29 +362,29 @@ export function Hud({ scenario, length, phases, phase, turn, attacker, acting, s
         <WeatherChip weather={weather} windAngle={windAngle} aslWind={aslWind} />
         <div className={`phase-strip side-${attacker}`} style={{ ['--def-side' as string]: `var(--${defender})` }}>
           {setup ? (
-            <span className="ph now">SETUP</span>
+            <span className="ph now">{t('hud.hud.setup')}</span>
           ) : (
             phases.map((p, i) => (
               <span key={p} className={`ph ${i === idx ? 'now' : i < idx ? 'done' : ''} ${p === 'DFPh' ? 'defender' : ''}`} title={p}>
-                {PHASE_SHORT[p] ?? p}
+                {phaseShort(p)}
               </span>
             ))
           )}
         </div>
       </div>
       {endPhase && (
-        <button className={`end-btn primary${endPhase.attention ? ' attention' : ''}`} onClick={endPhase.onClick} disabled={!!endPhase.blocked} title={endPhase.blocked ?? endPhase.hint ?? `${endPhase.label} (also on the right-click wheel)`}>
+        <button className={`end-btn primary${endPhase.attention ? ' attention' : ''}`} onClick={endPhase.onClick} disabled={!!endPhase.blocked} title={endPhase.blocked ?? endPhase.hint ?? t('hud.hud.endPhaseTitle', { action: endPhase.label })}>
           {endPhase.label}
         </button>
       )}
       <div className="hud-tools">
         <div className="map-ctl">
-          <span className="lbl muted small">MAP</span>
+          <span className="lbl muted small">{t('hud.hud.map')}</span>
           <span className="seg">
-            <button onClick={() => onRotate(-1)} title="Rotate map counterclockwise ([)" aria-label="Rotate map counterclockwise">
+            <button onClick={() => onRotate(-1)} title={t('hud.hud.rotateCcwTitle')} aria-label={t('hud.hud.rotateCcw')}>
               ↺
             </button>
-            <button onClick={() => onRotate(1)} title="Rotate map clockwise (])" aria-label="Rotate map clockwise">
+            <button onClick={() => onRotate(1)} title={t('hud.hud.rotateCwTitle')} aria-label={t('hud.hud.rotateCw')}>
               ↻
             </button>
           </span>
@@ -382,27 +396,27 @@ export function Hud({ scenario, length, phases, phase, turn, attacker, acting, s
           />
         </div>
         <div className="fx-ctl">
-          <span className="lbl muted small">FX</span>
+          <span className="lbl muted small">{t('hud.hud.fx')}</span>
           <span className="seg">
             {(['full', 'fast', 'off'] as FxLevel[]).map((l) => (
               <button key={l} className={fx === l ? 'on' : ''} onClick={() => onFx(l)}>
-                {l}
+                {t(FX_LABEL[l])}
               </button>
             ))}
           </span>
         </div>
-        <button className={`log-btn ${diceLog ? 'on' : ''}`} onClick={onToggleDiceLog} title={diceLog ? 'Close the dice log (L)' : 'Dice log: the last rolls (L)'} aria-label="Dice log" aria-pressed={diceLog}>
+        <button className={`log-btn ${diceLog ? 'on' : ''}`} onClick={onToggleDiceLog} title={diceLog ? t('hud.hud.diceLogClose') : t('hud.hud.diceLogOpen')} aria-label={t('hud.hud.diceLog')} aria-pressed={diceLog}>
           <DiceIcon />
-          <span>Dice</span>
+          <span>{t('hud.hud.dice')}</span>
         </button>
-        <button className="keys-btn charts-btn" onClick={onCharts} title="Charts: IFT, To Hit, terrain and more (C)" aria-label="Charts">
-          Charts
+        <button className="keys-btn charts-btn" onClick={onCharts} title={t('hud.hud.chartsTitle')} aria-label={t('hud.hud.charts')}>
+          {t('hud.hud.charts')}
         </button>
-        <button className="keys-btn" onClick={onShortcuts} title="Controls: keyboard and mouse (?)" aria-label="Controls">
+        <button className="keys-btn" onClick={onShortcuts} title={t('hud.hud.controlsTitle')} aria-label={t('hud.hud.controls')}>
           ?
         </button>
         {tools}
-        <button className="gear-btn" onClick={onSettings} title="Settings" aria-label="Settings">
+        <button className="gear-btn" onClick={onSettings} title={t('hud.hud.settings')} aria-label={t('hud.hud.settings')}>
           <GearIcon />
         </button>
       </div>

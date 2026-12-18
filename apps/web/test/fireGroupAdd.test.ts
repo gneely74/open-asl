@@ -3,6 +3,7 @@ import type { Engine, GameState } from '@asl/engine';
 import { act, makeEngine } from '../../../packages/rules/test/fixtures';
 import { fireGroupContiguous } from '@asl/rules';
 import { addToGroupBlocked, OFFBOARD_NO_FIRE } from '../src/game/fireSelection';
+import { t } from '../src/i18n';
 
 /**
  * The wheel's "Add to fire group" on a stack that cannot join: every firing hex must be next to another holding a
@@ -64,8 +65,8 @@ describe('Add to fire group (SK1 3.2 contiguity)', () => {
     const engine = g.engine;
     const state: GameState = { ...g.state, pieces: { ...g.state.pieces, off: { ...g.state.pieces['off']!, loc: { kind: 'offboard', edge: 'N', hex: 'yP0' } } } };
     const env = engine.env(state);
-    expect(addToGroupBlocked(env, ['a1'], ['off'])).toBe(OFFBOARD_NO_FIRE);
-    expect(addToGroupBlocked(env, ['off'], ['a1'])).toBe(OFFBOARD_NO_FIRE);
+    expect(addToGroupBlocked(env, ['a1'], ['off'])).toBe(t(OFFBOARD_NO_FIRE));
+    expect(addToGroupBlocked(env, ['off'], ['a1'])).toBe(t(OFFBOARD_NO_FIRE));
     expect(fireGroupContiguous(env, ['a1', 'off'])).toBe(false);
     expect(illegal(engine, state, ['a1', 'off'])).toMatch(/offboard.*SK4 3\.3/);
     expect(illegal(engine, state, ['off'])).toMatch(/offboard.*SK4 3\.3/);

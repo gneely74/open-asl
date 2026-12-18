@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { useMember } from '../auth/AuthProvider';
 import { playSfx } from '../audio/engine';
 import { ChatPanel } from './ChatPanel';
+import { t } from '../i18n';
 
 /** Open/closed state and chosen pane of one dock, shared by everything that opens it; remembered per browser under `key`. */
 interface DockState { open: boolean; pane: string }
@@ -80,16 +81,16 @@ export function ChatDock({ channelId, title, storageKey, className = '', meta, e
 
   if (hidden) return null;
   return <div className={`chat-dock ${variant} ${open ? 'open' : ''} ${className}`}>
-    <button className="chat-dock-bar" onClick={() => setOpen(!open)} aria-expanded={open} title={open ? `Collapse ${title}` : `Open ${title}`}>
+    <button className="chat-dock-bar" onClick={() => setOpen(!open)} aria-expanded={open} title={open ? t('chat.chatDock.collapse', { title }) : t('chat.chatDock.open', { title })}>
       <span className="presence-dot" />
       <b>{title}</b>
-      {meta !== undefined && <span className="chat-dock-meta">{meta}{!open && unread > 0 ? ` · ${unread} new` : ''}</span>}
+      {meta !== undefined && <span className="chat-dock-meta">{meta}{!open && unread > 0 ? ` · ${t('chat.chatDock.unread', { n: unread })}` : ''}</span>}
       {!open && unread > 0 && <span className="chat-dock-unread">{unread}</span>}
       <span className="chat-dock-caret">{variant === 'rail' ? (open ? '▸' : '◂') : open ? '▾' : '▴'}</span>
     </button>
     <div className="chat-dock-body" hidden={!open}>
       {extraPane && <div className="chat-dock-tabs">
-        <button className={pane === 'chat' ? 'on' : ''} onClick={() => dock.setPane('chat')}>Chat</button>
+        <button className={pane === 'chat' ? 'on' : ''} onClick={() => dock.setPane('chat')}>{t('chat.chatDock.chat')}</button>
         <button className={pane === extraPane.id ? 'on' : ''} onClick={() => dock.setPane(extraPane.id)}>{extraPane.label}</button>
       </div>}
       <div className="chat-dock-pane" hidden={pane !== 'chat'}><ChatPanel channelId={channelId} compact title={title} onMessages={onMessages} /></div>

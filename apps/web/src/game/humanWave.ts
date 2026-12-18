@@ -22,7 +22,9 @@ import {
   statics,
   swHeldBy,
   type HwOption,
+  type HwOptionKind,
 } from '@asl/rules';
+import { t, type MessageKey } from '../i18n';
 
 /*
  * The Human Wave on the board and the wheel (ASLRB A25.23–A25.234, D14.31, D14.32). The engine decides; this file turns its
@@ -102,8 +104,8 @@ function chainOf(env: QueryEnv, side: SideId, leader: PieceId): PieceId[] {
  * chain of his can declare one at any enemy unit in sight).
  */
 export function hwOpenEntry(env: QueryEnv, side: SideId, leader: PieceId): HwEntry {
-  const label = 'Human Wave…';
-  const hint = 'Draw up a Human Wave on the map: click your hexes to tick their units, then the enemy hex it goes for, then a HW Direction counter (ASLRB A25.23, A25.231)';
+  const label = t('game.humanWave.open');
+  const hint = t('game.humanWave.openHint');
   const own = plain(env, hwUnitIllegal(env, side, leader));
   if (own) return { label, hint: own, action: null, disabled: own };
   if (hwCandidates(env, side).some((d) => d.units.includes(leader))) return { label, hint, action: null, disabled: null };
@@ -111,7 +113,7 @@ export function hwOpenEntry(env: QueryEnv, side: SideId, leader: PieceId): HwEnt
   const enemy = Object.values(env.state.pieces).filter((p) => p.side !== side && p.loc.kind === 'hex');
   const targets = [...new Set(enemy.flatMap((p) => hwTargetsIn(env, side, (p.loc as { hex: HexId }).hex)))].sort();
   const reasons = (targets.length ? targets : ['']).map((target) => hwDeclareIllegal(env, side, { leader, units, target, grain: '' })).filter((r): r is string => !!r);
-  const why = plain(env, reasons[0] ?? 'No Human Wave can be declared now (ASLRB A25.23)')!;
+  const why = plain(env, reasons[0] ?? t('game.humanWave.noneNow'))!;
   return { label, hint: why, action: null, disabled: why };
 }
 
@@ -226,19 +228,19 @@ export function hwDraftView(env: QueryEnv, side: SideId, draft: HwDraft) {
   const decl = { leader: draft.leader, units, target: draft.target ?? '', grain: draft.grain ?? '' };
   // The LOS is checked as the target is chosen (Q&A [K33] to A25.23 & G1.5): a target out of every unit's sight says so.
   const why = !draft.target
-    ? 'Click the enemy hex the Human Wave goes for (ASLRB A25.23)'
-    : plain(env, hwDeclareIllegal(env, side, { ...decl, grain: '' })) ?? (draft.grain ? plain(env, hwDeclareIllegal(env, side, decl)) : 'Pick a Hex Grain: click one of the HW Direction counters on the map (ASLRB A25.231)');
+    ? t('game.humanWave.pickTarget')
+    : plain(env, hwDeclareIllegal(env, side, { ...decl, grain: '' })) ?? (draft.grain ? plain(env, hwDeclareIllegal(env, side, decl)) : t('game.humanWave.pickGrain'));
   return { hexes, mmcCount, grains, why, drawings: draft.target ? hwGrainDrawings(env, side, draft.target, grains, draft.grain) : [] };
 }
 
 /** "Declare Human Wave (n MMC, n hexes)" on the draft leader's wheel: the action, or greyed with the reason. */
 export function hwDeclareEntry(env: QueryEnv, side: SideId, draft: HwDraft): HwEntry {
   const v = hwDraftView(env, side, draft);
-  const label = `Declare Human Wave (${v.mmcCount} MMC, ${v.hexes.length} hex${v.hexes.length === 1 ? '' : 'es'})`;
+  const label = t('game.humanWave.declare', { mmc: v.mmcCount, count: v.hexes.length });
   if (v.why) return { label, hint: v.why, action: null, disabled: v.why };
   return {
     label,
-    hint: `Toward ${hexName(env, draft.target!)}: every unit ticked moves by Impulse along the HW Direction with 8 MF, +1 Morale and Lax for the Player Turn, exempt from pins, PAATC and Heat of Battle (ASLRB A25.23-A25.234)`,
+    hint: t('game.humanWave.declareHint', { hex: hexName(env, draft.target!) }),
     action: { type: 'hw.declare', leader: draft.leader, units: draft.units, target: draft.target!, grain: draft.grain! } as unknown as Action,
     disabled: null,
   };
@@ -279,15 +281,18 @@ export function hwStepAt(env: QueryEnv, unit: PieceId, hex: HexId): { action: Ac
   if (here.length === 1) return { action: { type: 'hw.step', unit, to: here[0]!.to, kind: here[0]!.kind } as unknown as Action };
   if (here.length > 1) return { several: here };
   const refused = Object.entries(c.refused).find(([loc]) => hexOfLoc(loc) === hex)?.[1];
-  return { error: plain(env, refused ?? c.why ?? (c.forced ? `${unit} must enter a Location holding a Known enemy unit (ASLRB A25.233)` : `${unit} may not enter ${hex} this Impulse: only its Forward Locations, or a Side Location holding an enemy unit (ASLRB A25.2311)`))! };
+  return { error: plain(env, refused ?? c.why ?? (c.forced ? t('game.humanWave.mustEnter', { unit }) : t('game.humanWave.mayNotEnter', { unit, hex })))! };
 }
 
-const KIND_LABEL: Record<string, string> = {
-  updown: 'Up/down to',
-  wire: 'Beneath the Wire',
-  above: 'Out of the entrenchment',
-  below: 'Beneath the entrenchment',
-};
+/** What an option does, before the hex it goes to (when it goes to one). */
+const KIND_LABEL = {
+  forward: 'game.humanWave.forwardTo',
+  side: 'game.humanWave.sideTo',
+  updown: 'game.humanWave.upDownTo',
+  wire: 'game.humanWave.beneathWire',
+  above: 'game.humanWave.outOfEntrenchment',
+  below: 'game.humanWave.beneathEntrenchment',
+} as const satisfies Record<HwOptionKind, MessageKey>;
 
 /**
  * A HW Unit's wheel during an Impulse: its options in its own hex (up or down, Wire, entrenchment), a Location of a hex
@@ -310,17 +315,18 @@ export function hwUnitEntries(env: QueryEnv, unit: PieceId, hex: HexId): HwEntry
     if (!inPlace && (byHex.get(toHex)?.length ?? 0) < 2) continue;
     if (inPlace && hex !== here) continue;
     const where = o.kind === 'updown' || !inPlace ? ` ${hexName(env, o.to)}` : '';
+    const params = { unit: name, option: `${t(KIND_LABEL[o.kind])}${where}`, cost: o.cost };
     out.push({
-      label: `${name}: ${KIND_LABEL[o.kind] ?? (o.kind === 'side' ? 'Side to' : 'Forward to')}${where}${o.kind === 'wire' ? ' (Exit dr)' : ` · ${o.cost} MF`}${c.only ? ' (its only option)' : ''}`,
-      hint: c.forced ? 'Forced toward the Known enemy unit (ASLRB A25.233)' : o.kind === 'wire' ? 'Its own Wire Exit dr: the MF it costs is the Impulse’s if the most (ASLRB B26.4, A25.232)' : 'Its one action this Impulse (ASLRB A25.232)',
+      label: o.kind === 'wire' ? t(c.only ? 'game.humanWave.optionWireOnly' : 'game.humanWave.optionWire', params) : t(c.only ? 'game.humanWave.optionCostOnly' : 'game.humanWave.optionCost', params),
+      hint: c.forced ? t('game.humanWave.forcedHint') : o.kind === 'wire' ? t('game.humanWave.wireHint') : t('game.humanWave.optionHint'),
       action: { type: 'hw.step', unit, to: o.to, kind: o.kind } as unknown as Action,
       disabled: null,
     });
   }
   if (hex === here) {
-    if (!st.moved.includes(unit) && c.why) out.push({ label: `${name}: stays this Impulse`, hint: plain(env, c.why)!, action: null, disabled: plain(env, c.why) });
+    if (!st.moved.includes(unit) && c.why) out.push({ label: t('game.humanWave.stays', { unit: name }), hint: plain(env, c.why)!, action: null, disabled: plain(env, c.why) });
     for (const w of swHeldBy(env.state, unit).sort((a, b) => (a.id < b.id ? -1 : 1)))
-      out.push({ label: `${name}: drop ${short(env, w)}`, hint: 'Dropping a SW costs no MF: allowed during any Impulse (ASLRB D14.31)', action: { type: 'hw.drop', unit, sw: w.id } as unknown as Action, disabled: null });
+      out.push({ label: t('game.humanWave.drop', { unit: name, sw: short(env, w) }), hint: t('game.humanWave.dropHint'), action: { type: 'hw.drop', unit, sw: w.id } as unknown as Action, disabled: null });
   }
   return out;
 }
@@ -412,12 +418,10 @@ export function hwWindowEntry(env: QueryEnv, hex: HexId, legal: Action[]): HwEnt
   const why = offer ? null : plain(env, hwWindowIllegal(env, loc));
   const tpbf = why && /mandatory TPBF/.test(why) ? why : null;
   return {
-    label: 'Fire at this Human Wave Location now',
-    hint: offer
-      ? `Turn to ${hexName(env, loc)} first; the Location you leave comes up again after it (ASLRB D14.32)`
-      : tpbf ?? `${hexName(env, loc)} comes up in turn: a Location you have already left or come back to is not left again (ASLRB D14.32)`,
+    label: t('game.humanWave.fireHere'),
+    hint: offer ? t('game.humanWave.turnTo', { hex: hexName(env, loc) }) : (tpbf ?? t('game.humanWave.inTurnHint', { hex: hexName(env, loc) })),
     action: offer,
-    disabled: offer ? null : tpbf ?? `${hexName(env, loc)} comes up in turn (ASLRB D14.32)`,
+    disabled: offer ? null : (tpbf ?? t('game.humanWave.inTurn', { hex: hexName(env, loc) })),
   };
 }
 
@@ -429,12 +433,12 @@ export function hwWindowEntry(env: QueryEnv, hex: HexId, legal: Action[]): HwEnt
 export function hwPanel(env: QueryEnv, kind: string, viewer: SideId | null): { title: string; text: string | null } | null {
   const st = humanWaveState(env);
   if (!st || env.state.phase !== 'MPh') return null;
-  if (kind === 'firstFire' && st.dff) return { title: `Human Wave Impulse ${st.impulse} over: Defensive First Fire?`, text: null };
+  if (kind === 'firstFire' && st.dff) return { title: t('game.humanWave.impulseOverTitle', { impulse: st.impulse }), text: null };
   // The ATTACKER's own panel already heads its Human Wave with the Impulse.
   if (kind !== 'phase' || viewer === st.side) return null;
   return {
-    title: `Human Wave — Impulse ${st.impulse}`,
-    text: `Their Human Wave toward ${hexName(env, st.target)}: each HW Unit does one thing an Impulse. At each Impulse's end you may fire at the HW Units at each Location they stand in, one Location at a time (ASLRB A25.23, D14.32).`,
+    title: t('game.humanWave.panelTitle', { impulse: st.impulse }),
+    text: `${t('game.humanWave.panelText1', { hex: hexName(env, st.target) })} ${t('game.humanWave.panelText2')}`,
   };
 }
 
@@ -455,14 +459,14 @@ export function hwPanelUnits(env: QueryEnv, owner: SideId | undefined): PieceId[
  */
 export function hwWindowCallout(env: QueryEnv, at: string): string | null {
   const st = humanWaveState(env);
-  return st?.dff ? `Human Wave Impulse ${st.impulse} over · First Fire at ${at}` : null;
+  return st?.dff ? t('game.humanWave.callout', { impulse: st.impulse, at }) : null;
 }
 
 /** Status lines for a HW Unit's hover card, with their VASL markers (A25.23, A25.2321). */
 export function hwCardLines(p: Piece): { label: string; marker?: string }[] {
   const out: { label: string; marker?: string }[] = [];
-  if (isHwActive(p)) out.push({ label: 'Human Wave: 8 MF by Impulse, Morale +1, Lax; no pin, PAATC or Heat of Battle (ASLRB A25.23)', marker: 'HumanWave' });
-  else if (p.tags['humanWave'] !== undefined) out.push({ label: 'Human Wave this Player Turn: Morale +1 unless broken, Lax (ASLRB A25.23)', marker: 'HumanWaveB' });
-  if (p.tags['hwRange'] !== undefined) out.push({ label: 'Range counter: may not enter a hex farther from the HW Hex Grain (ASLRB A25.2321)', marker: 'Hexgrain' });
+  if (isHwActive(p)) out.push({ label: t('game.humanWave.cardActive'), marker: 'HumanWave' });
+  else if (p.tags['humanWave'] !== undefined) out.push({ label: t('game.humanWave.cardTurn'), marker: 'HumanWaveB' });
+  if (p.tags['hwRange'] !== undefined) out.push({ label: t('game.humanWave.cardRange'), marker: 'Hexgrain' });
   return out;
 }

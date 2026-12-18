@@ -9,13 +9,49 @@ import { NATION, defLabel } from '../game/describe';
 import { Emblem } from '../fx/TurnChit';
 import { MapPreview } from './MapPreview';
 import { counterNotes } from '../game/counterNotes';
+import { t, tx, type MessageKey } from '../i18n';
 
-export const MONTH = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-export const EDGE_NAME: Record<string, string> = { N: 'north', E: 'east', S: 'south', W: 'west' };
+/** The months' names, by number (1: January). */
+const MONTH = [
+  'panels.briefing.january',
+  'panels.briefing.february',
+  'panels.briefing.march',
+  'panels.briefing.april',
+  'panels.briefing.may',
+  'panels.briefing.june',
+  'panels.briefing.july',
+  'panels.briefing.august',
+  'panels.briefing.september',
+  'panels.briefing.october',
+  'panels.briefing.november',
+  'panels.briefing.december',
+] as const satisfies readonly MessageKey[];
+/** A month's name ('' for no month). */
+const monthName = (month: number) => {
+  const key = MONTH[month - 1];
+  return key ? t(key) : '';
+};
+/** The map edges' names, by compass letter: each is looked up in the language shown when it is read. */
+export const EDGE_NAME: Readonly<Record<string, string>> = {
+  get N() {
+    return t('panels.briefing.edgeNorth');
+  },
+  get E() {
+    return t('panels.briefing.edgeEast');
+  },
+  get S() {
+    return t('panels.briefing.edgeSouth');
+  },
+  get W() {
+    return t('panels.briefing.edgeWest');
+  },
+};
+/** A comma list of edges that names all four: any edge. */
+const anyEdge = (edge: string) => edge.split(',').length >= 4;
 /** "north", "north or east", or "any" for a comma list of edges naming all four. */
 export function edgeWords(edge: string): string {
   const edges = edge.split(',');
-  if (edges.length >= 4) return 'any';
+  if (anyEdge(edge)) return t('panels.briefing.edgeAny');
   // A staging edge inside the map is named by its direction and a tag (S36's 'S45': the south edge of a smaller area).
   return edges.map((e) => EDGE_NAME[e] ?? EDGE_NAME[e[0]!] ?? e).join(' or ');
 }
@@ -50,8 +86,8 @@ export function monthConditions(sc: Pick<ScenarioDef, 'boards' | 'month' | 'ssr'
   let bySsr: boolean | undefined;
   for (const s of sc.ssr) if (s.module === 'season-override') bySsr = (s.params as { grain?: boolean } | undefined)?.grain ?? bySsr;
   const inSeason = bySsr ?? (sc.month >= 6 && sc.month <= 9);
-  const why = bySsr === undefined ? '' : ' (SSR)';
-  return inSeason ? `grain in season${why}: Hindrance, 1½ MF` : `grain is Open Ground${why}`;
+  if (bySsr === undefined) return t(inSeason ? 'panels.briefing.grainInSeason' : 'panels.briefing.grainOpenGround');
+  return t(inSeason ? 'panels.briefing.grainInSeasonSsr' : 'panels.briefing.grainOpenGroundSsr');
 }
 
 /**
@@ -61,90 +97,134 @@ export function monthConditions(sc: Pick<ScenarioDef, 'boards' | 'month' | 'ssr'
 export function describeVictory(v: ScenarioDef['victory'][number], sc: ScenarioDef, rolled?: RolledChartVp | null): string {
   const hex = (h: string) => scenarioHexName(sc, h);
   const name = (s: string) => sc.sides.find((x) => x.side === s)?.name ?? s;
-  const hexes = (h: string[]) => (h.length > 12 ? `${h.length} hexes` : h.map(hex).join(', '));
+  const hexes = (h: string[]) => (h.length > 12 ? t('panels.briefing.vcHexCount', { n: h.length }) : h.map(hex).join(', '));
   const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs.join(''));
+  /** Clauses joined by a message that takes two of them (`a` and `b`): "A, and B, and C". */
+  const join = (key: JoinKey, xs: string[]) => (xs.length ? xs.reduce((a, b) => t(key, { a, b })) : '');
+  /** "all of P5, P6", "at least 5 of 9 buildings". */
+  const control = (atLeast: number, of: number, place: string) =>
+    atLeast >= of ? t('panels.briefing.vcControlAll', { place }) : t('panels.briefing.vcControlAtLeast', { n: atLeast, place });
   const compound = (c: ScenarioDef['victory'][number]) => c.kind === 'all' || c.kind === 'any';
   // A nested compound's parts joined plainly, so they read as one condition beside the outer one's other parts.
   const part = (c: ScenarioDef['victory'][number]): string =>
-    c.kind === 'all' ? c.of.map(clause).join(' and ') : c.kind === 'any' ? c.of.map(clause).join(' or ') : clause(c);
+    c.kind === 'all' ? join('panels.briefing.vcAndPart', c.of.map(clause)) : c.kind === 'any' ? join('panels.briefing.vcOrPart', c.of.map(clause)) : clause(c);
   const clause = (c: ScenarioDef['victory'][number]): string => {
     switch (c.kind) {
-      case 'noGoodOrderEnemyIn':
+      case 'noGoodOrderEnemyIn': {
         // A hidden hex in the list (S70's Connection Location, not a board hex id) is named by the label, not counted.
-        return `${c.atMost ? `no more than ${c.atMost}` : 'no'} ${c.allUnits ? '' : c.unbroken ? 'unbroken ' : 'Good Order '}enemy ${c.mmcOnly ? 'MMC' : 'units'} remain in ${c.buildings ? 'buildings ' : ''}${c.hexesLabel ? `the ${c.hexes.filter((h) => /^[a-z][A-Z]+\d+$/.test(h)).length} ${c.hexesLabel}` : hexes(c.hexes)}`;
+        const units = t(
+          c.allUnits
+            ? c.mmcOnly ? 'panels.briefing.vcEnemyMmc' : 'panels.briefing.vcEnemyUnits'
+            : c.unbroken
+              ? c.mmcOnly ? 'panels.briefing.vcUnbrokenEnemyMmc' : 'panels.briefing.vcUnbrokenEnemyUnits'
+              : c.mmcOnly ? 'panels.briefing.vcGoodOrderEnemyMmc' : 'panels.briefing.vcGoodOrderEnemyUnits',
+        );
+        const where = c.hexesLabel ? t('panels.briefing.vcTheLabel', { n: c.hexes.filter((h) => /^[a-z][A-Z]+\d+$/.test(h)).length, label: c.hexesLabel }) : hexes(c.hexes);
+        const place = c.buildings ? t('panels.briefing.vcBuildingsIn', { place: where }) : where;
+        return c.atMost ? t('panels.briefing.vcNoMoreThanRemain', { n: c.atMost, units, place }) : t('panels.briefing.vcNoneRemain', { units, place });
+      }
       case 'controlHexes':
-        return `they control ${c.atLeast >= c.hexes.length ? 'all of' : `at least ${c.atLeast} of`} ${c.hexesLabel ? `the ${c.hexes.length} ${c.hexesLabel}` : hexes(c.hexes)}`;
-      case 'controlBuildings':
-        if (c.moreThanEnemy) return `they control more of the ${c.buildings.length} ${c.buildingsLabel ?? 'buildings'} than ${name(sc.sides.find((x) => x.side !== c.side)?.side ?? '')} does`;
-        return `they control ${c.atLeast >= c.buildings.length ? 'all of' : `at least ${c.atLeast} of`} ${c.buildings.length > 6 ? `${c.buildings.length} buildings` : `the buildings at ${list(c.buildings.map((b) => buildingName(b, sc)))}`}${
-          c.perEnemyExit ? ` (${c.perEnemyExit} more for every enemy MMC that exits the map)` : ''
-        }`;
-      case 'exitVp':
+        return control(c.atLeast, c.hexes.length, c.hexesLabel ? t('panels.briefing.vcTheLabel', { n: c.hexes.length, label: c.hexesLabel }) : hexes(c.hexes));
+      case 'controlBuildings': {
+        if (c.moreThanEnemy) return t('panels.briefing.vcControlMore', { n: c.buildings.length, label: c.buildingsLabel ?? t('panels.briefing.vcBuildings'), side: name(sc.sides.find((x) => x.side !== c.side)?.side ?? '') });
+        const held = control(c.atLeast, c.buildings.length, c.buildings.length > 6 ? t('panels.briefing.vcBuildingCount', { n: c.buildings.length }) : t('panels.briefing.vcBuildingsAt', { buildings: list(c.buildings.map((b) => buildingName(b, sc))) }));
+        return c.perEnemyExit ? `${held} ${t('panels.briefing.vcPerEnemyExit', { n: c.perEnemyExit })}` : held;
+      }
+      case 'exitVp': {
         // A few named hexes (S28: "off hexes uI10 and/or uQ10") or a stretch of the edge.
-        return `they exit ${c.vp} VP off the ${EDGE_NAME[c.edge] ?? c.edge} edge${
-          c.hexes?.length ? (c.hexes.length <= 4 ? ` from ${c.hexes.map(hex).join(c.hexes.length === 2 ? ' and/or ' : ', ')}` : ` between ${hex(c.hexes[0]!)} and ${hex(c.hexes[c.hexes.length - 1]!)}`) : ''
-        }${(sc.exits ?? [])
-          .filter((e) => e.side === c.side && e.infantryOnly && e.hexes?.length)
-          .map((e) => ` (Infantry also from ${e.hexes!.map(hex).join(', ')})`)
-          .join('')}${c.afvVpAtLeast ? ` (at least ${c.afvVpAtLeast} VP from AFV)` : ''}${c.afvVp ? (c.afvVp.ma === c.afvVp.noMa ? ` (an AFV is worth ${c.afvVp.ma} VP)` : ` (an AFV is worth ${c.afvVp.ma} VP with a functioning MA, ${c.afvVp.noMa} without)`) : ''}${
-          c.vehicleVp ? ` (${list(Object.entries(c.vehicleVp).map(([d, vp]) => `each ${COUNTERS[d] ? defLabel(COUNTERS[d]!) : d} is worth ${typeof vp === 'number' ? vp : `${vp.ma} (${vp.noMa} with its MA malfunctioned)`} VP`))})` : ''
-        }`;
-      case 'exitForce':
-        return `they exit ${c.hsEquivalents / 2 >= 1 ? `${c.hsEquivalents / 2} squad${c.hsEquivalents > 2 ? 's' : ''} (or ${c.hsEquivalents} half-squads)` : `${c.hsEquivalents} half-squad`} and ${c.smc} leader${c.smc > 1 ? 's' : ''}${
-          c.perEnemyHsExit ? ` (${c.perEnemyHsExit} more half-squad for every enemy half-squad that exits)` : ''
-        }`;
+        const edge = EDGE_NAME[c.edge] ?? c.edge;
+        const exit = c.hexes?.length
+          ? c.hexes.length <= 4
+            ? t('panels.briefing.vcExitVpFrom', { vp: c.vp, edge, hexes: c.hexes.length === 2 ? t('panels.briefing.vcAndOr', { a: hex(c.hexes[0]!), b: hex(c.hexes[1]!) }) : c.hexes.map(hex).join(', ') })
+            : t('panels.briefing.vcExitVpBetween', { vp: c.vp, edge, from: hex(c.hexes[0]!), to: hex(c.hexes[c.hexes.length - 1]!) })
+          : t('panels.briefing.vcExitVp', { vp: c.vp, edge });
+        const notes = [
+          ...(sc.exits ?? []).filter((e) => e.side === c.side && e.infantryOnly && e.hexes?.length).map((e) => t('panels.briefing.vcInfantryAlso', { hexes: e.hexes!.map(hex).join(', ') })),
+          c.afvVpAtLeast ? t('panels.briefing.vcAfvVpAtLeast', { vp: c.afvVpAtLeast }) : '',
+          c.afvVp ? (c.afvVp.ma === c.afvVp.noMa ? t('panels.briefing.vcAfvWorth', { vp: c.afvVp.ma }) : t('panels.briefing.vcAfvWorthMa', { ma: c.afvVp.ma, noMa: c.afvVp.noMa })) : '',
+          c.vehicleVp
+            ? `(${list(Object.entries(c.vehicleVp).map(([d, vp]) => {
+                const vehicle = COUNTERS[d] ? defLabel(COUNTERS[d]!) : d;
+                return typeof vp === 'number' ? t('panels.briefing.vcVehicleWorth', { vehicle, vp }) : t('panels.briefing.vcVehicleWorthMa', { vehicle, ma: vp.ma, noMa: vp.noMa });
+              }))})`
+            : '',
+        ].filter(Boolean);
+        return [exit, ...notes].join(' ');
+      }
+      case 'exitForce': {
+        const troops = c.hsEquivalents / 2 >= 1 ? t('panels.briefing.vcSquads', { count: c.hsEquivalents / 2, hs: c.hsEquivalents }) : t('panels.briefing.vcHalfSquad', { n: c.hsEquivalents });
+        const exit = t('panels.briefing.vcExitForce', { troops, leaders: t('panels.briefing.vcLeaders', { count: c.smc }) });
+        return c.perEnemyHsExit ? `${exit} ${t('panels.briefing.vcPerEnemyHsExit', { n: c.perEnemyHsExit })}` : exit;
+      }
       case 'eliminateCvp': {
         // A chart the side rolls on sets the number (S20 SSR 1).
         const chart = forceChartRules(sc).find((r) => r.side === c.side && r.rows.some((row) => row.vp !== undefined));
         if (chart && rolled && rolled.side === c.side && rolled.vp !== null) {
-          return `they amass ${rolled.vp} VP (${chart.chart ?? 'the chart'} dr ${rolled.dr}, ${chart.rule ?? 'SSR'})`;
+          return t('panels.briefing.vcAmassRolled', { vp: rolled.vp, chart: chart.chart ?? t('panels.briefing.theChart'), dr: rolled.dr, rule: chart.rule ?? t('panels.briefing.ssr') });
         }
         if (chart) {
           const vps = chart.rows.map((row) => forceChartVp(chart, row)!);
-          return `they amass the VP ${chart.chart ?? 'the chart'} gives (${Math.min(...vps)}–${Math.max(...vps)}, rolled after setup, ${chart.rule ?? 'SSR'})`;
+          return t('panels.briefing.vcAmassChart', { chart: chart.chart ?? t('panels.briefing.theChart'), min: Math.min(...vps), max: Math.max(...vps), rule: chart.rule ?? t('panels.briefing.ssr') });
         }
-        return `they eliminate ${c.cvp} CVP`;
+        return t('panels.briefing.vcEliminateCvp', { cvp: c.cvp });
       }
       case 'cvpBelow':
-        return `they have lost ≤ ${c.cvp - 1} CVP`;
+        return t('panels.briefing.vcCvpBelow', { cvp: c.cvp - 1 });
       case 'forcesInBuilding':
-        return `they have a unit of each of ${list(c.groups.map((g) => g.label))} in the same building`;
+        return t('panels.briefing.vcForcesInBuilding', { groups: list(c.groups.map((g) => g.label)) });
       case 'fewerMmcLost':
-        return `they have lost fewer MMC than the ${people(name(sc.sides.find((x) => x.side !== c.side)?.side ?? c.side))}`;
+        return t('panels.briefing.vcFewerMmcLost', { side: people(name(sc.sides.find((x) => x.side !== c.side)?.side ?? c.side)) });
       // A compound inside another reads as one unit ("B and C"), the outer joins set apart ("A; or if B and C"), so the
       // grouping is never ambiguous ("A, or B, and C" reads as "(A or B) and C").
       case 'all':
-        return c.of.some(compound) ? c.of.map(part).join('; and ') : c.of.map(clause).join(', and ');
+        return c.of.some(compound) ? join('panels.briefing.vcAndCompound', c.of.map(part)) : join('panels.briefing.vcAnd', c.of.map(clause));
       case 'any':
-        return c.of.some(compound) ? c.of.map(part).join('; or if ') : c.of.map(clause).join(', or ');
-      case 'gunsEliminatedOrCaptured':
-        return `every ${name(c.of)} Gun${c.defs ? ` (${c.defs.map((d) => (COUNTERS[d] ? defLabel(COUNTERS[d]!) : d)).join(', ')})` : ''} is eliminated${c.eliminatedOnly ? '' : ' or captured'}`;
+        return c.of.some(compound) ? join('panels.briefing.vcOrCompound', c.of.map(part)) : join('panels.briefing.vcOr', c.of.map(clause));
+      case 'gunsEliminatedOrCaptured': {
+        const side = name(c.of);
+        if (!c.defs) return t(c.eliminatedOnly ? 'panels.briefing.vcGunsEliminated' : 'panels.briefing.vcGunsEliminatedOrCaptured', { side });
+        const guns = c.defs.map((d) => (COUNTERS[d] ? defLabel(COUNTERS[d]!) : d)).join(', ');
+        return t(c.eliminatedOnly ? 'panels.briefing.vcGunsListEliminated' : 'panels.briefing.vcGunsListEliminatedOrCaptured', { side, guns });
+      }
       case 'occupyGunHexes':
-        return `they alone occupy every hex holding a non-captured ${name(c.of)} Gun`;
+        return t('panels.briefing.vcOccupyGunHexes', { side: name(c.of) });
       case 'afvLead':
-        return `they have eliminated more AFV than they have lost${c.exitedCountAsEliminated ? ` (each of their AFV exited off the ${EDGE_NAME[c.exitedCountAsEliminated.edge] ?? c.exitedCountAsEliminated.edge} edge counts as an eliminated enemy AFV)` : ''}`;
-      case 'squadEquivalentsIn':
-        return `they have at least ${c.atLeast} unbroken squad equivalents ${c.hexesLabel ?? `in ${hexes(c.hexes)}`}${c.afvSe ? ` (each mobile AFV with a functioning MA counts ${c.afvSe})` : ''}`;
+        return c.exitedCountAsEliminated
+          ? t('panels.briefing.vcAfvLeadExits', { edge: EDGE_NAME[c.exitedCountAsEliminated.edge] ?? c.exitedCountAsEliminated.edge })
+          : t('panels.briefing.vcAfvLead');
+      case 'squadEquivalentsIn': {
+        const held = t('panels.briefing.vcSquadEquivalentsIn', { n: c.atLeast, place: c.hexesLabel ?? t('panels.briefing.vcInHexes', { hexes: hexes(c.hexes) }) });
+        return c.afvSe ? `${held} ${t('panels.briefing.vcAfvSe', { n: c.afvSe })}` : held;
+      }
       case 'mobileAfv':
-        return `at least ${c.atLeast} of their AFV are still mobile (neither eliminated nor immobile)`;
-      case 'losFirepower':
-        return `their Good Order units with a LOS${c.noSmoke ? ' (disregarding Smoke)' : ''} to any of the ${c.hexes.length} ${c.hexesLabel ?? 'hexes'} can together apply at least ${c.fp} FP against them${
-          c.mortarFp !== undefined || c.latw ? ` (${[c.mortarFp !== undefined ? `a mortar counts ${c.mortarFp} FP` : '', c.latw ? `a bazooka within ${c.latw.maxRange} hexes ${c.latw.fp} FP` : ''].filter(Boolean).join(', ')})` : ''
-        }${
-          c.noAreaFire || c.pbf || c.tpbf
-            ? ` (${[c.noAreaFire ? 'no Area Fire or Long Range Fire' : '', c.pbf ? 'adjacent fire doubled' : '', c.tpbf ? 'same hex fire tripled' : ''].filter(Boolean).join(', ')})`
-            : ''
-        }`;
-      case 'vpTally':
-        return `they have at least ${c.vp} VP ${c.immediate ? 'at any time' : 'at game end'} (${c.sources.map((s) => (s.kind === 'casualtyVp' ? s.label : `${s.vp} VP for each ${s.label}${s.kind === 'controlledHexes' && s.atGameEnd ? ' at game end' : ''}`)).join(', ')})`;
-      case 'goodOrderVp':
-        return `they have at least ${c.vp} VP of Good Order infantry ${c.hexesLabel ?? `in ${hexes(c.hexes)}`}${c.leaders ? `, at least ${c.leaders} of them a leader` : ''} (a squad or crew 2 VP, a half-squad 1, a leader 1 plus 1 for each minus modifier)`;
+        return t('panels.briefing.vcMobileAfv', { n: c.atLeast });
+      case 'losFirepower': {
+        const fire = t(c.noSmoke ? 'panels.briefing.vcLosFirepowerNoSmoke' : 'panels.briefing.vcLosFirepower', { n: c.hexes.length, label: c.hexesLabel ?? t('panels.briefing.vcHexes'), fp: c.fp });
+        const counts = [c.mortarFp !== undefined ? t('panels.briefing.vcMortarFp', { fp: c.mortarFp }) : '', c.latw ? t('panels.briefing.vcBazookaFp', { range: c.latw.maxRange, fp: c.latw.fp }) : ''].filter(Boolean).join(', ');
+        const limits = [c.noAreaFire ? t('panels.briefing.vcNoAreaFire') : '', c.pbf ? t('panels.briefing.vcPbf') : '', c.tpbf ? t('panels.briefing.vcTpbf') : ''].filter(Boolean).join(', ');
+        return `${fire}${counts ? ` (${counts})` : ''}${limits ? ` (${limits})` : ''}`;
+      }
+      case 'vpTally': {
+        const sources = c.sources
+          .map((s) => (s.kind === 'casualtyVp' ? s.label : t(s.kind === 'controlledHexes' && s.atGameEnd ? 'panels.briefing.vcVpForEachAtEnd' : 'panels.briefing.vcVpForEach', { vp: s.vp, label: s.label })))
+          .join(', ');
+        return t(c.immediate ? 'panels.briefing.vcVpTallyAnyTime' : 'panels.briefing.vcVpTallyAtEnd', { vp: c.vp, sources });
+      }
+      case 'goodOrderVp': {
+        const place = c.hexesLabel ?? t('panels.briefing.vcInHexes', { hexes: hexes(c.hexes) });
+        return c.leaders ? t('panels.briefing.vcGoodOrderVpLeaders', { vp: c.vp, place, leaders: c.leaders }) : t('panels.briefing.vcGoodOrderVp', { vp: c.vp, place });
+      }
       case 'clearAreas':
-        return `no ${c.unbroken ? 'unbroken' : 'Good Order'} ${name(sc.sides.find((s) => s.side !== c.side)?.side ?? '')} ${c.mmcOnly ? 'MMC' : 'unit'} is on at least ${c.atLeast} of the ${c.areas.length} ${c.areasLabel ?? 'areas'} (${list(c.areas.map((a) => a.label))})`;
+        return t(
+          c.unbroken
+            ? c.mmcOnly ? 'panels.briefing.vcClearAreasUnbrokenMmc' : 'panels.briefing.vcClearAreasUnbroken'
+            : c.mmcOnly ? 'panels.briefing.vcClearAreasMmc' : 'panels.briefing.vcClearAreas',
+          { side: name(sc.sides.find((s) => s.side !== c.side)?.side ?? ''), n: c.atLeast, total: c.areas.length, label: c.areasLabel ?? t('panels.briefing.vcAreas'), areas: list(c.areas.map((a) => a.label)) },
+        );
       case 'fewerLosses':
-        return `they have lost fewer squads or squad equivalents than the ${name(sc.sides.find((s) => s.side !== c.side)?.side ?? '')} (a half-squad or crew counts as half a squad; a squad Casualty Reduced has lost half)`;
+        return t('panels.briefing.vcFewerLosses', { side: name(sc.sides.find((s) => s.side !== c.side)?.side ?? '') });
       default:
-        return 'special victory conditions apply';
+        return t('panels.briefing.vcSpecial');
     }
   };
   // Only what the card words "win immediately" is said to be (`immediate`); nothing is immediate by its kind.
@@ -154,8 +234,15 @@ export function describeVictory(v: ScenarioDef['victory'][number], sc: ScenarioD
   // "The Germans", "The Allies", but "The British", "The Free French", "The Japanese".
   const people = (n: string) => (n === 'Allied' ? 'Allies' : /(s|sh|ch|ese)$/.test(n) ? n : `${n}s`);
   const endOfPhase = v.kind === 'all' || v.kind === 'any' ? v.atEndOfPhase : undefined;
-  return `The ${people(name(v.side))} win ${endOfPhase !== undefined ? `at the end of any of their ${endOfPhase}` : endOfTurn !== undefined ? `at the end of Game Turn ${endOfTurn}` : immediate ? 'immediately' : 'at game end'} if ${clause(v)}.`;
+  const side = people(name(v.side));
+  const condition = clause(v);
+  if (endOfPhase !== undefined) return t('panels.briefing.winEndOfPhase', { side, phase: endOfPhase, condition });
+  if (endOfTurn !== undefined) return t('panels.briefing.winEndOfTurn', { side, turn: endOfTurn, condition });
+  return t(immediate ? 'panels.briefing.winImmediately' : 'panels.briefing.winAtGameEnd', { side, condition });
 }
+
+/** The messages that join two victory clauses (`a`, `b`): "and", "or", set apart or not. */
+type JoinKey = 'panels.briefing.vcAnd' | 'panels.briefing.vcAndCompound' | 'panels.briefing.vcAndPart' | 'panels.briefing.vcOr' | 'panels.briefing.vcOrCompound' | 'panels.briefing.vcOrPart';
 
 /**
  * The card's chart for reinforcements a dr counts out: one column per turn rolled for, one row
@@ -168,16 +255,16 @@ function VariableChart({ params }: { params: VariableReinforcementsParams }) {
     <table className="brief-chart">
       <thead>
         <tr>
-          <th>dr</th>
+          <th>{t('panels.briefing.dr')}</th>
           {params.rolls.map((r) => (
-            <th key={r.turn}>Turn {r.turn}</th>
+            <th key={r.turn}>{t('panels.briefing.turn', { turn: r.turn })}</th>
           ))}
         </tr>
       </thead>
       <tbody>
         {ranges.map((range) => (
           <tr key={range}>
-            <td>{range.replace('-', ' to ')}</td>
+            <td>{t('panels.briefing.drRange', { from: range.slice(0, range.indexOf('-')), to: range.slice(range.indexOf('-') + 1) })}</td>
             {params.rolls.map((r) => (
               <td key={r.turn}>{r.table.find((row) => `${row.dr[0]}-${row.dr[1]}` === range)?.count ?? '—'}</td>
             ))}
@@ -185,7 +272,7 @@ function VariableChart({ params }: { params: VariableReinforcementsParams }) {
         ))}
       </tbody>
       <caption>
-        {d ? defLabel(d) : params.def} received that turn; rolled by the engine before the {NATION[params.side] ?? params.side} Rally Phase and shown in the log.
+        {t('panels.briefing.variableCaption', { unit: d ? defLabel(d) : params.def, side: NATION[params.side] ?? params.side })}
       </caption>
     </table>
   );
@@ -198,11 +285,11 @@ function ForceChart({ params }: { params: ForceChartParams }) {
     <table className="brief-chart">
       <thead>
         <tr>
-          <th>dr</th>
+          <th>{t('panels.briefing.dr')}</th>
           {params.defs.map((d) => (
             <th key={d}>{COUNTERS[d] ? defLabel(COUNTERS[d]!) : d}</th>
           ))}
-          {hasVp && <th>VP</th>}
+          {hasVp && <th>{t('panels.briefing.vp')}</th>}
         </tr>
       </thead>
       <tbody>
@@ -217,8 +304,8 @@ function ForceChart({ params }: { params: ForceChartParams }) {
         ))}
       </tbody>
       <caption>
-        {params.chart ?? 'Chart'}: rolled by the engine once the {NATION[params.afterSetupOf] ?? params.afterSetupOf} side has set up, and shown in the log.
-        {params.vpAdd ? ` VP values ${params.vpAdd > 0 ? 'raised' : 'reduced'} by ${Math.abs(params.vpAdd)} (balance).` : ''}
+        {t('panels.briefing.forceChartCaption', { chart: params.chart ?? t('panels.briefing.chart'), side: NATION[params.afterSetupOf] ?? params.afterSetupOf })}
+        {params.vpAdd ? ` ${t(params.vpAdd > 0 ? 'panels.briefing.vpRaised' : 'panels.briefing.vpReduced', { n: Math.abs(params.vpAdd) })}` : ''}
       </caption>
     </table>
   );
@@ -235,12 +322,13 @@ export function setupRule(f: ScenarioForce, sc: Pick<ScenarioDef, 'boards'>): st
   const s = f.setup;
   if (s.description) return s.description;
   if (s.kind === 'area' || s.kind === 'scatter') return s.description;
-  if (s.kind === 'hexes') return `Set up in ${s.hexes.map(hex).join(', ')}`;
+  if (s.kind === 'hexes') return t('panels.briefing.setUpIn', { hexes: s.hexes.map(hex).join(', ') });
   // Appearing on map hexes rather than entering by an edge (ASLRB A2.51).
-  if (s.appear) return `Appears on Turn ${s.turn} in ${(s.hexes ?? []).map(hex).join(', ')}`;
-  const where = s.hexes?.length ? (s.hexes.length === 1 ? `at ${hex(s.hexes[0]!)}` : s.hexes.length <= 4 ? `at ${s.hexes.map(hex).join(', ')}` : `between ${hex(s.hexes[0]!)} and ${hex(s.hexes[s.hexes.length - 1]!)}`) : '';
-  const spent = s.mpSpent !== undefined ? ` having already expended ${s.mpSpent === 'half' ? 'half their MP' : `${s.mpSpent} MP`}` : s.mfSpent ? ` having already expended ${s.mfSpent} MF` : '';
-  return `Enter on Turn ${s.turn} along ${edgeWords(s.edge) === 'any' ? 'any edge' : `the ${edgeWords(s.edge)} edge`}${where ? ` ${where}` : ''}${spent}`;
+  if (s.appear) return t('panels.briefing.appears', { turn: s.turn, hexes: (s.hexes ?? []).map(hex).join(', ') });
+  const where = s.hexes?.length ? (s.hexes.length <= 4 ? t('panels.briefing.enterAt', { hexes: s.hexes.map(hex).join(', ') }) : t('panels.briefing.enterBetween', { from: hex(s.hexes[0]!), to: hex(s.hexes[s.hexes.length - 1]!) })) : '';
+  const spent = s.mpSpent !== undefined ? (s.mpSpent === 'half' ? t('panels.briefing.spentHalfMp') : t('panels.briefing.spentMp', { n: s.mpSpent })) : s.mfSpent ? t('panels.briefing.spentMf', { n: s.mfSpent }) : '';
+  const enter = anyEdge(s.edge) ? t('panels.briefing.enterAnyEdge', { turn: s.turn }) : t('panels.briefing.enterEdge', { turn: s.turn, edge: edgeWords(s.edge) });
+  return [enter, where, spent].filter(Boolean).join(' ');
 }
 
 const KIND_ORDER: Record<CounterDef['kind'], number> = { vehicle: -1, squad: 0, hs: 1, crew: 2, leader: 3, sw: 4, gun: 5, unknown: 6 };
@@ -271,7 +359,7 @@ function variableReinforcementRules(sc: ScenarioDef): VariableReinforcementsPara
 /** The dr-counted counters that enter with a force: def, rule name and chart. */
 function variableFor(sc: ScenarioDef, f: ScenarioForce): { def: string; rule: string; turn: number; table: VariableReinforcementsParams['rolls'][number]['table'] }[] {
   const out: { def: string; rule: string; turn: number; table: VariableReinforcementsParams['rolls'][number]['table'] }[] = [];
-  for (const v of variableReinforcementRules(sc)) for (const r of v.rolls) if (f.id && r.force === f.id) out.push({ def: v.def, rule: v.rule ?? 'SSR', turn: r.turn, table: r.table });
+  for (const v of variableReinforcementRules(sc)) for (const r of v.rolls) if (f.id && r.force === f.id) out.push({ def: v.def, rule: v.rule ?? t('panels.briefing.ssr'), turn: r.turn, table: r.table });
   return out;
 }
 
@@ -295,7 +383,7 @@ function Paragraphs({ text, lead }: { text: string; lead?: string }) {
     <>
       {parts.map((p, i) => (
         <p key={i}>
-          {i === 0 && lead && <b className="brief-lead">{lead}: </b>}
+          {i === 0 && lead && <b className="brief-lead">{t('panels.briefing.lead', { lead })}</b>}
           {p}
         </p>
       ))}
@@ -321,11 +409,11 @@ function MapLegend({ scenario: sc, className = '' }: { scenario: ScenarioDef; cl
     <div className={`brief-map-legend ${className}`.trim()}>
       {sc.sides.map((s) => (
         <span key={s.side} className={`side-${s.side}`}>
-          <i className="sw" /> {s.name} setup / entry edge
+          <i className="sw" /> {t('panels.briefing.legendSide', { side: s.name })}
         </span>
       ))}
       <span className="objective">
-        <i className="sw" /> objectives
+        <i className="sw" /> {t('panels.briefing.legendObjectives')}
       </span>
     </div>
   );
@@ -502,21 +590,21 @@ function ExpandedMap({ scenario: sc, boardNote, onClose }: { scenario: ScenarioD
       <section className="brief-map-dialog" role="dialog" aria-modal="true" aria-labelledby="brief-map-title" onMouseDown={(event) => event.stopPropagation()}>
         <header className="brief-map-dialog-head">
           <div>
-            <span>Scenario map</span>
+            <span>{t('panels.briefing.mapKicker')}</span>
             <h2 id="brief-map-title">{scenarioNumber(sc)} {scenarioName(sc)}</h2>
-            <p>Board{sc.boards.length > 1 ? 's' : ''} {boardNote}</p>
+            <p>{t('panels.briefing.boards', { count: sc.boards.length, boards: boardNote })}</p>
           </div>
           <div className="brief-map-dialog-actions">
-            <div className="brief-map-zoom-controls" role="group" aria-label="Map zoom controls">
-              <button onClick={() => zoomAround(zoomRef.current / 1.25)} aria-label="Zoom out" title="Zoom out">−</button>
+            <div className="brief-map-zoom-controls" role="group" aria-label={t('panels.briefing.zoomControls')}>
+              <button onClick={() => zoomAround(zoomRef.current / 1.25)} aria-label={t('panels.briefing.zoomOut')} title={t('panels.briefing.zoomOut')}>−</button>
               <output aria-live="polite">{Math.round(zoom * 100)}%</output>
-              <button onClick={() => zoomAround(zoomRef.current * 1.25)} aria-label="Zoom in" title="Zoom in">+</button>
-              <button className="brief-map-fit" onClick={fitView}>Fit</button>
+              <button onClick={() => zoomAround(zoomRef.current * 1.25)} aria-label={t('panels.briefing.zoomIn')} title={t('panels.briefing.zoomIn')}>+</button>
+              <button className="brief-map-fit" onClick={fitView}>{t('panels.briefing.fit')}</button>
             </div>
-            <button className="ghost brief-map-close" onClick={onClose} aria-label="Close map" title="Close (Esc)">×</button>
+            <button className="ghost brief-map-close" onClick={onClose} aria-label={t('panels.briefing.closeMap')} title={t('panels.briefing.closeEsc')}>×</button>
           </div>
         </header>
-        <div ref={stageRef} className="brief-map-stage" tabIndex={0} aria-label="Scrollable scenario map" onWheel={onWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
+        <div ref={stageRef} className="brief-map-stage" tabIndex={0} aria-label={t('panels.briefing.mapStage')} onWheel={onWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
           <div
             ref={surfaceRef}
             className="brief-map-surface"
@@ -532,7 +620,7 @@ function ExpandedMap({ scenario: sc, boardNote, onClose }: { scenario: ScenarioD
         </div>
         <footer className="brief-map-dialog-foot">
           <MapLegend scenario={sc} />
-          <span>Wheel or pinch to zoom · drag to pan · scrollbars available when enlarged</span>
+          <span>{t('panels.briefing.mapHelp')}</span>
         </footer>
       </section>
     </div>,
@@ -576,7 +664,7 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
   const entryDrOn = (turn: number) =>
     sc.forces.flatMap((f) => (f.setup.kind === 'enter' && f.setup.provisional && typeof f.setup.provisional !== 'string' && 'drAtMost' in f.setup.provisional && f.setup.provisional.drAtMost[turn] !== undefined ? [{ f, dr: f.setup.provisional.drAtMost[turn]! }] : []));
   const boardNote = sc.boards
-    .map((b) => `${b.board.toUpperCase()}${b.columns || b.rows ? ` (${[b.columns ? `hexrows ${b.columns[0]}–${b.columns[1]}` : '', b.rows ? `hexes numbered ${b.rows[0]}–${b.rows[1]}` : ''].filter(Boolean).join(', ')})` : ''}`)
+    .map((b) => `${b.board.toUpperCase()}${b.columns || b.rows ? ` (${[b.columns ? t('panels.briefing.hexrows', { from: b.columns[0], to: b.columns[1] }) : '', b.rows ? t('panels.briefing.hexesNumbered', { from: b.rows[0], to: b.rows[1] }) : ''].filter(Boolean).join(', ')})` : ''}`)
     .join(', ');
   const balanceList = sc.balance?.length ? sc.balance : sc.appliedBalance?.length ? sc.appliedBalance : [];
   // The card's own provisions outside any match: optional, chosen when a game is set up.
@@ -588,49 +676,49 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
     <div className="brief">
       <header className="brief-head">
         <div className="brief-kicker">
-          <span>Scenario {code}</span>
+          <span>{t('panels.briefing.scenario', { code })}</span>
           {product && <span className="muted">{product.name}</span>}
-          {sc.credit ? <span className="muted">{sc.credit}</span> : sc.designer && <span className="muted">Scenario design: {sc.designer}</span>}
+          {sc.credit ? <span className="muted">{sc.credit}</span> : sc.designer && <span className="muted">{t('panels.briefing.design', { designer: sc.designer })}</span>}
         </div>
         <h3 className="brief-title">{name}</h3>
         {dateline && <div className="brief-dateline">{dateline}</div>}
         {sc.status === 'coming-soon' && (
           <div className="brief-soon">
-            <b>Coming soon</b> · needs {sc.needs?.join('; ')}
+            <b>{t('panels.briefing.comingSoon')}</b> · {t('panels.briefing.needs', { needs: sc.needs?.join('; ') ?? '' })}
           </div>
         )}
       </header>
 
       <div className="brief-meta">
         <span>
-          <b>{turnsLabel(sc)}</b> turns
+          {tx('panels.briefing.turns', { turns: <b>{turnsLabel(sc)}</b> })}
         </span>
-        {sc.status === 'coming-soon' ? <span>Board{sc.boards.length > 1 ? 's' : ''} <b>{boardNote}</b></span> : (
+        {sc.status === 'coming-soon' ? <span>{tx('panels.briefing.boards', { count: sc.boards.length, boards: <b>{boardNote}</b> })}</span> : (
           <span className={`brief-board ${mapOpen ? 'open' : ''}`} onMouseEnter={() => setMapOpen(true)} onMouseLeave={() => setMapOpen(false)}>
-            <span>Board{sc.boards.length > 1 ? 's' : ''} <b>{boardNote}</b></span>
+            <span>{tx('panels.briefing.boards', { count: sc.boards.length, boards: <b>{boardNote}</b> })}</span>
             <button type="button" className="brief-map-button" onClick={() => { setMapOpen(false); setMapExpanded(true); }} onFocus={() => setMapOpen(true)} onBlur={() => setMapOpen(false)} aria-haspopup="dialog">
-              <span aria-hidden="true">▧</span> View map
+              <span aria-hidden="true">▧</span> {t('panels.briefing.viewMap')}
             </button>
             {mapOpen && (
               // The map as it will be played: setup areas, entry edges and objectives, card's north up.
               <div className="brief-map-pop" role="button" tabIndex={0} onClick={() => { setMapOpen(false); setMapExpanded(true); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setMapOpen(false); setMapExpanded(true); } }}>
                 <MapPreview scenario={sc} />
                 <MapLegend scenario={sc} className="small" />
-                <span className="brief-map-expand-hint">Click to open the full map</span>
+                <span className="brief-map-expand-hint">{t('panels.briefing.openMap')}</span>
               </div>
             )}
           </span>
         )}
         <span>
-          <b>{MONTH[sc.month] ?? ''}</b> conditions{monthNote ? ` · ${monthNote}` : ''}
+          {tx('panels.briefing.conditions', { month: <b>{monthName(sc.month)}</b> })}{monthNote ? ` · ${monthNote}` : ''}
         </span>
         {setsUpFirst && (
           <span>
-            <b>{setsUpFirst.name}</b> sets up first
+            {tx('panels.briefing.setsUpFirst', { side: <b>{setsUpFirst.name}</b> })}
           </span>
         )}
         <span>
-          <b>{first?.name}</b> moves first
+          {tx('panels.briefing.movesFirst', { side: <b>{first?.name}</b> })}
         </span>
         {(sc.notes ?? []).map((n, i) => (
           <span key={i} className="brief-note">
@@ -645,7 +733,7 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
         <section className={`brief-story ${sc.photo && photoOk ? 'with-photo' : ''}`}>
           {sc.photo && photoOk && (
             <figure className="brief-photo">
-              <img src={assetUrl(sc.photo.src)} alt={sc.photo.caption ?? `${name}: period photograph`} onError={() => setPhotoOk(false)} />
+              <img src={assetUrl(sc.photo.src)} alt={sc.photo.caption ?? t('panels.briefing.photoAlt', { name })} onError={() => setPhotoOk(false)} />
               {(sc.photo.caption || sc.photo.credit) && (
                 <figcaption>
                   {sc.photo.caption}
@@ -664,7 +752,7 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
 
       {(sc.victoryText || sc.victory.length > 0) && (
         <section className="brief-section brief-victory">
-          <h4>Victory conditions</h4>
+          <h4>{t('panels.briefing.victoryConditions')}</h4>
           {sc.victoryText && (
             <div className="brief-text">
               <Paragraphs text={sc.victoryText} />
@@ -672,7 +760,7 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
           )}
           {sc.victory.length > 0 && (
             <ul className={sc.victoryText ? 'muted small brief-enforced' : ''}>
-              {sc.victoryText && <li className="brief-enforced-head">As enforced by the engine:</li>}
+              {sc.victoryText && <li className="brief-enforced-head">{t('panels.briefing.enforced')}</li>}
               {sc.victory.map((v, i) => (
                 <li key={i}>{describeVictory(v, sc)}</li>
               ))}
@@ -682,37 +770,37 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
       )}
 
       <section className="brief-section">
-        <h4>Turn record</h4>
+        <h4>{t('panels.briefing.turnRecord')}</h4>
         <div className="brief-turns">
           <div className="brief-turn-notes">
             {setsUpFirst && (
               <span className={`side-${setsUpFirst.side}`}>
-                <i className="sw" /> {setsUpFirst.name} sets up first
+                <i className="sw" /> {t('panels.briefing.setsUpFirst', { side: setsUpFirst.name })}
               </span>
             )}
             {first && (
               <span className={`side-${first.side}`}>
-                <i className="sw" /> {first.name} moves first
+                <i className="sw" /> {t('panels.briefing.movesFirst', { side: first.name })}
               </span>
             )}
           </div>
           <div className="brief-track">
-            {Array.from({ length: sc.turns }, (_, i) => i + 1).map((t) => (
-              <span key={t} className={`brief-turn ${sc.halfFinalTurn && t === sc.turns ? 'half' : ''}`} title={[sc.halfFinalTurn && t === sc.turns ? `Turn ${t} is a half turn: only the side moving first plays it` : '', enteringOn(t).length ? `Reinforcements: ${enteringOn(t).map(sideName).join(', ')}` : ''].filter(Boolean).join('\n') || undefined}>
+            {Array.from({ length: sc.turns }, (_, i) => i + 1).map((turn) => (
+              <span key={turn} className={`brief-turn ${sc.halfFinalTurn && turn === sc.turns ? 'half' : ''}`} title={[sc.halfFinalTurn && turn === sc.turns ? t('panels.briefing.halfTurn', { turn }) : '', enteringOn(turn).length ? t('panels.briefing.reinforcements', { sides: enteringOn(turn).map(sideName).join(', ') }) : ''].filter(Boolean).join('\n') || undefined}>
                 <span className="brief-turn-marks">
-                  {enteringOn(t).map((s) => (
-                    <i key={s} className={`sw side-${s}`} title={`${sideName(s)} reinforcements`} />
+                  {enteringOn(turn).map((s) => (
+                    <i key={s} className={`sw side-${s}`} title={t('panels.briefing.sideReinforcements', { side: sideName(s) })} />
                   ))}
                 </span>
-                {entryDrOn(t).map(({ f, dr }) => (
-                  <span key={f.id ?? f.group} className={`brief-turn-dr side-${f.side}`} title={`${f.group ?? sideName(f.side)}: enter on a dr ≤ ${dr}`}>
+                {entryDrOn(turn).map(({ f, dr }) => (
+                  <span key={f.id ?? f.group} className={`brief-turn-dr side-${f.side}`} title={t('panels.briefing.enterOnDr', { force: f.group ?? sideName(f.side), dr })}>
                     {dr}
                   </span>
                 ))}
-                {t}
+                {turn}
               </span>
             ))}
-            <span className="brief-turn end">END</span>
+            <span className="brief-turn end">{t('panels.briefing.end')}</span>
           </div>
         </div>
       </section>
@@ -727,18 +815,18 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
                   <Emblem side={s.side} />
                 </svg>
               </span>
-              {s.name} order of battle
+              {t('panels.briefing.orderOfBattle', { side: s.name })}
               <span className="brief-ob-elr">
-                ELR {s.elr}
+                {t('panels.briefing.elr', { elr: s.elr })}
                 {Object.entries(s.elrs ?? {}).map(([n, e]) => ` (${sc.nationalityNames?.[n] ?? NATION[n] ?? n} ${e})`)}
-                {s.san !== undefined && <span title="Sniper Activation Number (ASLRB A14.1)"> · SAN {s.san}</span>} · {unitCount(s.side)} counters
+                {s.san !== undefined && <span title={t('panels.briefing.sanTitle')}> · {t('panels.briefing.san', { san: s.san })}</span>} · {t('panels.briefing.counters', { n: unitCount(s.side) })}
               </span>
             </h4>
             <div className="brief-forces">
               {forces.map((f, i) => (
                 <div key={f.id ?? i} className="brief-force">
                   {f.group && <div className="brief-force-name">{f.group}</div>}
-                  <div className="brief-force-rule">{setupRule(f, sc)}:</div>
+                  <div className="brief-force-rule">{t('panels.briefing.forceRule', { rule: setupRule(f, sc) })}</div>
                   <div className="brief-chits">
                     {f.units.map((u, j) => {
                       // Preserve the global force index: each side renders only its own forces.
@@ -759,17 +847,17 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
                       .flatMap((c) =>
                         // Counters the chart counts out (SSR): the card prints "?" under them.
                         c.defs.map((d) => (
-                          <span key={`c${d}`} className="brief-unit brief-unit-variable" title={`${c.rule ?? 'SSR'}: ${c.chart ?? 'chart'}`}>
+                          <span key={`c${d}`} className="brief-unit brief-unit-variable" title={t('panels.briefing.ruleChart', { rule: c.rule ?? t('panels.briefing.ssr'), chart: c.chart ?? t('panels.briefing.chartLower') })}>
                             <Chit def={d} count="?" />
                           </span>
                         )),
                       )}
                     {variableFor(sc, f).map((v) => (
                       // Counters a dr counts out (SSR): the card prints "?" under them.
-                      <span key={`v${v.turn}`} className="brief-unit brief-unit-variable" title={`${v.rule}: ${chartLabel(v.table)}`}>
+                      <span key={`v${v.turn}`} className="brief-unit brief-unit-variable" title={t('panels.briefing.ruleChart', { rule: v.rule, chart: chartLabel(v.table) })}>
                         <Chit def={v.def} count="?" />
                         <span className="brief-variable-note small muted">
-                          {v.rule}: {chartLabel(v.table)}
+                          {t('panels.briefing.ruleChart', { rule: v.rule, chart: chartLabel(v.table) })}
                         </span>
                       </span>
                     ))}
@@ -778,7 +866,7 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
               ))}
             </div>
             <details className="brief-notes">
-              <summary>Counter notes</summary>
+              <summary>{t('panels.briefing.counterNotes')}</summary>
               <ul>
                 {sideCounters(sc, s.side).map((d) => {
                   const img = counterImage(d.id, false);
@@ -799,15 +887,15 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
       })}
 
       <section className="brief-section">
-        <h4>Special rules</h4>
+        <h4>{t('panels.briefing.specialRules')}</h4>
         {sc.ssr.length === 0 ? (
-          <p className="muted">None.</p>
+          <p className="muted">{t('panels.briefing.none')}</p>
         ) : (
           <ol className="brief-ssr">
             {sc.ssr.filter((r) => !r.part).map((r, i) => (
               <li key={i}>
                 {r.text ?? r.module}
-                {r.module === 'text' && <span className="muted small"> (applied by the players; not enforced)</span>}
+                {r.module === 'text' && <span className="muted small"> {t('panels.briefing.notEnforced')}</span>}
                 {r.module === 'variable-reinforcements' && <VariableChart params={r.params as unknown as VariableReinforcementsParams} />}
                 {r.module === 'force-chart' && <ForceChart params={r.params as unknown as ForceChartParams} />}
               </li>
@@ -818,8 +906,8 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
 
       {balanceList.length > 0 && (
         <section className="brief-section">
-          <h4>Balance</h4>
-          {catalog && <p className="muted small">Either provision may be switched on when a game is set up; neither is on by default.</p>}
+          <h4>{t('panels.briefing.balance')}</h4>
+          {catalog && <p className="muted small">{t('panels.briefing.balanceHelp')}</p>}
           <div className="balance">
             {balanceList.map((b) =>
               onBalance && sc.balance?.length ? (
@@ -827,15 +915,15 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
                   <input type="checkbox" disabled={!!b.unavailable} checked={!b.unavailable && chosen.includes(b.side)} onChange={(e) => onBalance(e.target.checked ? [...chosen, b.side] : chosen.filter((x) => x !== b.side))} />
                   <span className="knob" />
                   <span>
-                    <b className={`nat nat-${b.side}`}>{sideName(b.side)}</b>: {b.text}
-                    {b.unavailable && <span className="muted small"> (not available yet: {b.unavailable})</span>}
+                    {tx('panels.briefing.balanceItem', { side: <b className={`nat nat-${b.side}`}>{sideName(b.side)}</b>, text: b.text })}
+                    {b.unavailable && <span className="muted small"> {t('panels.briefing.notAvailable', { why: b.unavailable })}</span>}
                   </span>
                 </label>
               ) : (
                 <div key={b.side} className={`brief-balance ${!catalog && inEffect(b.side) ? 'on' : ''}`}>
-                  <span className="brief-balance-tag">{catalog ? 'Optional' : inEffect(b.side) ? 'In effect' : 'Not used'}</span>
+                  <span className="brief-balance-tag">{t(catalog ? 'panels.briefing.optional' : inEffect(b.side) ? 'panels.briefing.inEffect' : 'panels.briefing.notUsed')}</span>
                   <span>
-                    <b className={`nat nat-${b.side}`}>{sideName(b.side)}</b>: {b.text}
+                    {tx('panels.briefing.balanceItem', { side: <b className={`nat nat-${b.side}`}>{sideName(b.side)}</b>, text: b.text })}
                   </span>
                 </div>
               ),
@@ -846,7 +934,7 @@ export function Briefing({ scenario: sc, balance, onBalance, children }: Props) 
 
       {sc.aftermath && (
         <section className="brief-section brief-aftermath">
-          <h4>Aftermath</h4>
+          <h4>{t('panels.briefing.aftermath')}</h4>
           <div className="brief-text">
             <Paragraphs text={sc.aftermath} />
           </div>
@@ -872,10 +960,10 @@ export function BriefingDialog({ scenario, onClose }: { scenario: ScenarioDef; o
   }, [onClose]);
   return (
     <div className="set-backdrop" onClick={onClose}>
-      <div className="set-panel brief-dialog" role="dialog" aria-label="Mission briefing" onClick={(e) => e.stopPropagation()}>
+      <div className="set-panel brief-dialog" role="dialog" aria-label={t('panels.briefing.dialog')} onClick={(e) => e.stopPropagation()}>
         <div className="set-head">
-          <span className="kicker">Mission briefing</span>
-          <button className="ghost" onClick={onClose} aria-label="Close briefing" title="Close (B or Esc)">
+          <span className="kicker">{t('panels.briefing.dialog')}</span>
+          <button className="ghost" onClick={onClose} aria-label={t('panels.briefing.closeBriefing')} title={t('panels.briefing.closeBriefingTitle')}>
             ✕
           </button>
         </div>
@@ -919,7 +1007,7 @@ export function VictoryPanel({ scenario, rolled = null }: { scenario: ScenarioDe
   return (
     <section className={`panel victory-panel ${open ? 'open' : ''}`}>
       <button className="victory-head" onClick={toggle} aria-expanded={open}>
-        <h3>Victory</h3>
+        <h3>{t('panels.briefing.victory')}</h3>
         {!open && <span className="victory-peek">{lines[0]}</span>}
         <span className="victory-chev" aria-hidden>
           {open ? '▾' : '▸'}

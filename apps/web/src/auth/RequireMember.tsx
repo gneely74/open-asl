@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { loginPath } from '../aar/links';
 import { useAuth } from './AuthProvider';
+import { t } from '../i18n';
 
 /** Gate for the lobby and everything behind it. */
 export function RequireMember({ children }: { children: ReactNode }) {
@@ -9,7 +10,7 @@ export function RequireMember({ children }: { children: ReactNode }) {
   const location = useLocation();
   switch (s.status) {
     case 'loading':
-      return <Splash text="Checking papers…" />;
+      return <Splash text={t('auth.requireMember.checking')} />;
     case 'member':
       return <>{children}</>;
     case 'not-invited':

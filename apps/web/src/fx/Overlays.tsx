@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { levelName, medalById, type MatchAwards } from '@asl/platform';
 import type { SideId } from '@asl/engine';
 import type { Callout } from './useGameFx';
+import { t } from '../i18n';
 
 /** Banner dropped from the top when a decision passes to the other player mid-phase. */
 export function CalloutBanner({ callout }: { callout: Callout }) {
@@ -22,7 +23,7 @@ export function CalloutBanner({ callout }: { callout: Callout }) {
 export function YourCall({ side, who, title, text, action, onDismiss }: { side: SideId; who: string | null; title: string; text: string; action?: { label: string; onClick(): void; hint?: string } | null; onDismiss?(): void }) {
   return (
     <div className={`your-call side-${side}`} role="status" aria-live="polite">
-      <span className="yc-kicker">{who ? `${who}: your call` : 'Your call'}</span>
+      <span className="yc-kicker">{who ? t('fx.overlays.yourCallOf', { who }) : t('fx.overlays.yourCall')}</span>
       <span className="yc-body">
         <span className="yc-title">{title}</span>
         <span className="yc-text">{text}</span>
@@ -33,7 +34,7 @@ export function YourCall({ side, who, title, text, action, onDismiss }: { side: 
         </button>
       )}
       {onDismiss && (
-        <button className="ghost yc-close" onClick={onDismiss} title="Hide this until the next phase. Pass stays in the top bar, on the action wheel and in the orders panel" aria-label="Hide">
+        <button className="ghost yc-close" onClick={onDismiss} title={t('fx.overlays.hideTitle')} aria-label={t('fx.overlays.hide')}>
           ✕
         </button>
       )}
@@ -62,17 +63,17 @@ interface GameOverProps {
   awards?: MatchAwards | null;
 }
 
-export function GameOver({ winner, reason, decidedBy = [], sideName, onLobby, lobbyLabel = 'Back to lobby', onReview, aar = null, awards = null }: GameOverProps) {
+export function GameOver({ winner, reason, decidedBy = [], sideName, onLobby, lobbyLabel = t('fx.overlays.backToLobby'), onReview, aar = null, awards = null }: GameOverProps) {
   const navigate = useNavigate();
   return (
     <div className={`gameover ${winner ? `side-${winner}` : ''}`}>
       <div className="box">
-        <div className="kicker">{winner ? 'Victory' : 'Stalemate'}</div>
-        <div className="big">{winner ? sideName(winner) : 'Draw'}</div>
+        <div className="kicker">{winner ? t('fx.overlays.victory') : t('fx.overlays.stalemate')}</div>
+        <div className="big">{winner ? sideName(winner) : t('fx.overlays.draw')}</div>
         <div className="reason">{reason}</div>
         {decidedBy.length > 0 && (
           <div className="decided">
-            <span className="decided-kicker">Decided by</span>
+            <span className="decided-kicker">{t('fx.overlays.decidedBy')}</span>
             <ul>
               {decidedBy.map((c) => (
                 <li key={c}>{c}</li>
@@ -84,9 +85,9 @@ export function GameOver({ winner, reason, decidedBy = [], sideName, onLobby, lo
           <button className="primary" onClick={onLobby}>
             {lobbyLabel}
           </button>
-          {aar?.kind === 'link' && <button onClick={() => navigate(aar.href)}>After action report</button>}
-          {aar?.kind === 'pending' && <button disabled>Preparing report…</button>}
-          <button onClick={onReview}>Review the board</button>
+          {aar?.kind === 'link' && <button onClick={() => navigate(aar.href)}>{t('fx.overlays.aar')}</button>}
+          {aar?.kind === 'pending' && <button disabled>{t('fx.overlays.preparingReport')}</button>}
+          <button onClick={onReview}>{t('fx.overlays.review')}</button>
         </div>
         {awards && (awards.earned.length > 0 || awards.advanced.length > 0) && <MatchAwardsNote awards={awards} />}
         {aar?.kind === 'none' && (
@@ -96,7 +97,7 @@ export function GameOver({ winner, reason, decidedBy = [], sideName, onLobby, lo
               <path d="M9 12h6M12 9v6" />
             </svg>
             <span>
-              <b>No after action report</b>
+              <b>{t('fx.overlays.noAar')}</b>
               {aar.note}
             </span>
           </div>
@@ -118,7 +119,7 @@ function MatchAwardsNote({ awards }: { awards: MatchAwards }) {
         const m = medalById(id);
         return (
           <div key={id} className="gameover-earned">
-            <span className="gameover-earned-kicker">{level > 1 ? (m.classes ? 'Raised' : 'Further award') : 'Decorated'}</span>
+            <span className="gameover-earned-kicker">{level > 1 ? (m.classes ? t('fx.overlays.raised') : t('fx.overlays.furtherAward')) : t('fx.overlays.decorated')}</span>
             <b>{levelName(m, level)}</b>
           </div>
         );
@@ -134,7 +135,7 @@ function MatchAwardsNote({ awards }: { awards: MatchAwards }) {
           ))}
         </ul>
       )}
-      {awards.advanced.length > ADVANCED_SHOWN && <button type="button" className="link" onClick={() => setAll(!all)}>{all ? 'Fewer' : `${awards.advanced.length - ADVANCED_SHOWN} more moved closer`}</button>}
+      {awards.advanced.length > ADVANCED_SHOWN && <button type="button" className="link" onClick={() => setAll(!all)}>{all ? t('fx.overlays.fewer') : t('fx.overlays.moreCloser', { n: awards.advanced.length - ADVANCED_SHOWN })}</button>}
     </div>
   );
 }

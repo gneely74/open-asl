@@ -9,6 +9,7 @@ import { api, db, errorOf } from '../firebase';
 import { recordError } from '../diagnostics/errorLog';
 import { useOnlineExtras } from './onlineExtras';
 import type { OnlineSession } from './onlineSession';
+import { t } from '../i18n';
 
 /** A position reached by replaying a prefix of the recording. */
 interface Position {
@@ -84,7 +85,7 @@ export function useOnlineGameLegacy(matchId: string, scenario: ScenarioDef, seed
           } else pos = advance(game.engine, base, jsons.slice(base.count));
           if (token !== snapshotGeneration) return;
         } catch (e) {
-          setReplayError(`The recorded game does not replay under the current rules: ${(e as Error).message}`);
+          setReplayError(t('game.session.replayFailed', { error: (e as Error).message }));
           return;
         }
         server.current = pos;
@@ -108,10 +109,10 @@ export function useOnlineGameLegacy(matchId: string, scenario: ScenarioDef, seed
 
   const check = useCallback(
     (a: Omit<Action, 'side' | 'decisionId'>) => {
-      if (!mySide) return 'You are watching this match';
+      if (!mySide) return t('game.session.watching');
       const d = engine.currentDecision(shown.state);
-      if (!d) return 'The game is over';
-      if (d.owner !== mySide) return 'Waiting for the other player';
+      if (!d) return t('game.session.over');
+      if (d.owner !== mySide) return t('game.session.waiting');
       return engine.validate(shown.state, withSide(a, shown.state)!);
     },
     [engine, shown.state, mySide, withSide],
@@ -119,21 +120,21 @@ export function useOnlineGameLegacy(matchId: string, scenario: ScenarioDef, seed
 
   const act = useCallback(
     (a: Omit<Action, 'side' | 'decisionId'>) => {
-      if (!mySide) return 'You are watching this match';
+      if (!mySide) return t('game.session.watching');
       const d = engine.currentDecision(shown.state);
-      if (!d) return 'The game is over';
-      if (d.owner !== mySide) return 'Waiting for the other player';
+      if (!d) return t('game.session.over');
+      if (d.owner !== mySide) return t('game.session.waiting');
       const full = withSide(a, shown.state)!;
-      let t;
+      let step;
       try {
-        t = engine.submit(shown.state, full);
+        step = engine.submit(shown.state, full);
       } catch (e) {
         if (e instanceof RuleError) return e.message;
         console.error(e);
-        return `Engine error: ${(e as Error).message}`;
+        return t('game.session.engineError', { error: (e as Error).message });
       }
       const seq = shown.count + 1;
-      setShown({ engine, count: seq, state: t.state, log: [...shown.log, ...t.events], jsons: [...shown.jsons, JSON.stringify(full)] });
+      setShown({ engine, count: seq, state: step.state, log: [...shown.log, ...step.events], jsons: [...shown.jsons, JSON.stringify(full)] });
       setSendError(null);
       setOutstanding((n) => n + 1);
       inFlight.current++;

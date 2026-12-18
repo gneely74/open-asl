@@ -12,13 +12,15 @@ import { ListingComposer } from './GameListings';
 import { SideBadge } from './SideBadge';
 import { DecorationHints } from '../profile/decorations/DecorationHints';
 import { NOT_AVAILABLE } from './Availability';
+import { t, tx, type MessageKey } from '../i18n';
 
 type Mode = 'hotseat' | 'computer' | 'person';
 
-/** What each optional rule does, in a line, beside its switch. */
-const OPTIONAL_RULE_TEXT: Record<string, string> = {
-  'battlefield-integrity': 'the card brackets a side\'s starting MMC BPV: losses of 10% make it check, and a Final DR ≥ 12 lowers its ELR. On as the card prints it; untick to leave it out. The opponent sees it on the table before joining.',
-};
+/** What each optional rule does, in a line, beside its switch: the key of its text. */
+const OPTIONAL_RULE_TEXT = {
+  'battlefield-integrity': 'lobby.deployPanel.battlefieldIntegrity',
+} as const satisfies Record<string, MessageKey>;
+const optionalRuleText = (id: string) => (Object.hasOwn(OPTIONAL_RULE_TEXT, id) ? t(OPTIONAL_RULE_TEXT[id as keyof typeof OPTIONAL_RULE_TEXT]) : '');
 
 /**
  * The scenario is chosen; now how to play it. Hotseat and the computer start at once. Against a
@@ -51,7 +53,7 @@ export function DeployPanel({ scenario, challengeUid, initialSide, vsComputer = 
   const badge = (id: string) => <SideBadge scenario={scenario} side={id} />;
   const otherSide = (id: string) => scenario.sides.find((s) => s.side !== id)?.side ?? '';
   /** You play: each side with its emblem, or a random draw. */
-  const sidePicker = <div><span className="option-label">You play</span><div className="seg">{scenario.sides.map((s) => <button key={s.side} className={side === s.side ? 'on' : ''} onClick={() => setSide(s.side)}>{badge(s.side)}</button>)}<button className={side === RANDOM_SIDE ? 'on' : ''} onClick={() => setSide(RANDOM_SIDE)}>Random</button></div></div>;
+  const sidePicker = <div><span className="option-label">{t('lobby.deployPanel.youPlay')}</span><div className="seg">{scenario.sides.map((s) => <button key={s.side} className={side === s.side ? 'on' : ''} onClick={() => setSide(s.side)}>{badge(s.side)}</button>)}<button className={side === RANDOM_SIDE ? 'on' : ''} onClick={() => setSide(RANDOM_SIDE)}>{t('lobby.deployPanel.random')}</button></div></div>;
   // When COMPUTER_OPPONENTS has no explicit restriction, Antigravity can play either side of any scenario.
   const computerSides = COMPUTER_OPPONENTS[scenario.id]?.length ? COMPUTER_OPPONENTS[scenario.id]! : scenario.sides.map((s) => s.side);
   // Against the computer the player may take any side it can play against; the first side the card lists by default.
@@ -85,12 +87,12 @@ export function DeployPanel({ scenario, challengeUid, initialSide, vsComputer = 
 
   const options = (
       <div className="person-options">
-        <div><span className="option-label">Game type</span><div className="seg"><button className={competition === 'ranked' ? 'on' : ''} onClick={() => { setCompetition('ranked'); setVisibility('public'); }}>Ranked</button><button className={competition === 'friendly' ? 'on' : ''} onClick={() => setCompetition('friendly')}>Friendly</button></div></div>
-        <div><span className="option-label">Visibility</span><div className="seg"><button className={effectiveVisibility === 'public' ? 'on' : ''} onClick={() => setVisibility('public')}>Public</button><button disabled={competition === 'ranked'} className={effectiveVisibility === 'private' ? 'on' : ''} onClick={() => setVisibility('private')}>Private</button></div></div>
+        <div><span className="option-label">{t('lobby.deployPanel.gameType')}</span><div className="seg"><button className={competition === 'ranked' ? 'on' : ''} onClick={() => { setCompetition('ranked'); setVisibility('public'); }}>{t('lobby.deployPanel.ranked')}</button><button className={competition === 'friendly' ? 'on' : ''} onClick={() => setCompetition('friendly')}>{t('lobby.deployPanel.friendly')}</button></div></div>
+        <div><span className="option-label">{t('lobby.deployPanel.visibility')}</span><div className="seg"><button className={effectiveVisibility === 'public' ? 'on' : ''} onClick={() => setVisibility('public')}>{t('lobby.deployPanel.public')}</button><button disabled={competition === 'ranked'} className={effectiveVisibility === 'private' ? 'on' : ''} onClick={() => setVisibility('private')}>{t('lobby.deployPanel.private')}</button></div></div>
         {sidePicker}
         <p className="deploy-note">
-          {competition === 'ranked' ? 'Ranked games are public, count for Elo, and feed the scenario record.' : effectiveVisibility === 'private' ? 'Private friendly games award experience but cannot be watched or counted.' : 'Public friendly games award experience without touching Elo.'}{' '}
-          {side === RANDOM_SIDE ? 'Sides are drawn by lot when the opponent arrives.' : <>Your opponent takes the {badge(otherSide(side))}.</>}
+          {competition === 'ranked' ? t('lobby.deployPanel.rankedNote') : effectiveVisibility === 'private' ? t('lobby.deployPanel.privateNote') : t('lobby.deployPanel.publicNote')}{' '}
+          {side === RANDOM_SIDE ? t('lobby.deployPanel.randomNote') : tx('lobby.deployPanel.opponentTakes', { side: badge(otherSide(side)) })}
         </p>
         {competition === 'ranked' && hints('human', side === RANDOM_SIDE ? scenario.sides.map((s) => s.side) : [side])}
       </div>
@@ -98,70 +100,70 @@ export function DeployPanel({ scenario, challengeUid, initialSide, vsComputer = 
 
   return <div className="deploy-panel">
     {!!scenario.balance?.length && <div className="deploy-balance">
-      <h3>Balance</h3>
+      <h3>{t('lobby.deployPanel.balance')}</h3>
       {scenario.balance.map((b) => <label key={b.side} className={`switch ${b.unavailable ? 'off' : ''}`} title={b.unavailable}>
         <input type="checkbox" disabled={!!b.unavailable || busy} checked={!b.unavailable && balance.includes(b.side)} onChange={(e) => setBalance(e.target.checked ? [...balance, b.side] : balance.filter((x) => x !== b.side))} />
         <span className="knob" />
-        <span><b>{sideName(b.side)}</b>: {b.text}{b.unavailable && <span className="muted small"> (not available yet: {b.unavailable})</span>}</span>
+        <span><b>{sideName(b.side)}</b>: {b.text}{b.unavailable && <span className="muted small"> {t('lobby.deployPanel.notYet', { reason: b.unavailable })}</span>}</span>
       </label>)}
     </div>}
 
     {optionalRulesOf(scenario).length > 0 && <div className="deploy-balance deploy-optional">
-      <h3>Optional rules</h3>
+      <h3>{t('lobby.deployPanel.optionalRules')}</h3>
       {/* ASLRB A.4: optional rules are agreed on before play; the card prints them, so they are on unless left out here. */}
       {optionalRulesOf(scenario).map((o) => <label key={o.id} className="switch">
         <input type="checkbox" disabled={busy} checked={!balance.includes(optionOff(o.id))} onChange={(e) => setBalance(e.target.checked ? balance.filter((x) => x !== optionOff(o.id)) : [...balance, optionOff(o.id)])} />
         <span className="knob" />
-        <span><b>{o.label}</b> ({o.ref}): {OPTIONAL_RULE_TEXT[o.id] ?? ''}</span>
+        <span><b>{o.label}</b> ({o.ref}): {optionalRuleText(o.id)}</span>
       </label>)}
     </div>}
 
     {challengeUid ? <section className="command-card person-panel challenge-panel">
       <header className="challenge-head">
         {target
-          ? <div className="challenge-target"><Avatar profile={{ ...target, displayName: target.nickname, gravatarHash: '' }} size={44} xp={target.xp} /><div><b>Challenge {target.nickname}</b><small>{rankFor(target.xp).title} · {target.elo} Elo · {target.wins}–{target.losses}–{target.draws}</small></div></div>
-          : <p className="deploy-note">Finding the player…</p>}
+          ? <div className="challenge-target"><Avatar profile={{ ...target, displayName: target.nickname, gravatarHash: '' }} size={44} xp={target.xp} /><div><b>{t('lobby.deployPanel.challengeName', { name: target.nickname })}</b><small>{t('lobby.userPicker.record', { rank: rankFor(target.xp).title, elo: target.elo, wins: target.wins, losses: target.losses, draws: target.draws })}</small></div></div>
+          : <p className="deploy-note">{t('lobby.deployPanel.finding')}</p>}
       </header>
       {options}
-      {taken && <p className="warn">You are already seated in an online match. <Link to={`/app/match/${profile.activeMatchId}`}>Open it</Link> and finish or leave it before challenging anyone.</p>}
-      {target?.notAvailable && !sentTo && <p className="warn">{target.nickname} is not available for challenges right now. You can still chat with them in the Lobby.</p>}
+      {taken && <p className="warn">{tx('lobby.deployPanel.seatedChallenge', { open: <Link to={`/app/match/${profile.activeMatchId}`}>{t('lobby.deployPanel.openIt')}</Link> })}</p>}
+      {target?.notAvailable && !sentTo && <p className="warn">{t('lobby.deployPanel.targetNotAvailable', { name: target.nickname })}</p>}
       {sentTo
-        ? <p className="sent-note">Challenge sent to <b>{sentTo}</b>. They get a pop-up wherever they are in the Lobby; you will be taken to the table when they accept. Cancel it from the strip above. <Link to={`/app/${rulesetId}/home`}>Back to Home</Link></p>
-        : <div className="buttons"><button className="primary" disabled={busy || taken || !target || !!target.notAvailable} title={target?.notAvailable ? NOT_AVAILABLE : undefined} onClick={() => target && invite(target.uid, target.nickname)}>{busy ? 'Sending…' : `Send challenge${target ? ` to ${target.nickname}` : ''}`}</button><Link className="btn" to={`/app/${rulesetId}/games?scenario=${scenario.id}`}>Play it another way</Link></div>}
+        ? <p className="sent-note">{tx('lobby.deployPanel.sentChallenge', { name: <b>{sentTo}</b>, home: <Link to={`/app/${rulesetId}/home`}>{t('lobby.deployPanel.backHome')}</Link> })}</p>
+        : <div className="buttons"><button className="primary" disabled={busy || taken || !target || !!target.notAvailable} title={target?.notAvailable ? t(NOT_AVAILABLE) : undefined} onClick={() => target && invite(target.uid, target.nickname)}>{busy ? t('lobby.deployPanel.sending') : target ? t('lobby.deployPanel.sendTo', { name: target.nickname }) : t('lobby.deployPanel.send')}</button><Link className="btn" to={`/app/${rulesetId}/games?scenario=${scenario.id}`}>{t('lobby.deployPanel.anotherWay')}</Link></div>}
       {error && <p className="warn">{error}</p>}
     </section>
     : <div className={`mode-cards ${offerComputer ? '' : 'two'}`}>
       <button className="mode-card" disabled={busy} onClick={() => { setMode('hotseat'); void start('hotseat'); }}>
-        <span className="mode-kicker">Play now</span>
-        <b>Hotseat</b>
-        <p>Both sides at this screen. The game is saved as you play and can be resumed from Home. Hotseat games always get an after action report; only you see them on your record.</p>
-        <span className="mode-cta">{busy && mode === 'hotseat' ? 'Opening the table…' : 'Start hotseat game ▶'}</span>
+        <span className="mode-kicker">{t('lobby.deployPanel.playNow')}</span>
+        <b>{t('lobby.deployPanel.hotseat')}</b>
+        <p>{t('lobby.deployPanel.hotseatText')}</p>
+        <span className="mode-cta">{busy && mode === 'hotseat' ? t('lobby.deployPanel.opening') : t('lobby.deployPanel.startHotseat')}</span>
       </button>
       {offerComputer && <div className={`mode-card ${busy || !humanChoices.length ? 'off' : ''}`} role="button" tabIndex={busy || !humanChoices.length ? -1 : 0} aria-disabled={busy || !humanChoices.length}
         onClick={() => { if (busy || !humanChoices.length) return; setMode('computer'); void start('computer', false, humanSide, computerVisibility); }}
         onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !busy && humanChoices.length) { e.preventDefault(); setMode('computer'); void start('computer', false, humanSide, computerVisibility); } }}>
-        <span className="mode-kicker">Play now</span>
+        <span className="mode-kicker">{t('lobby.deployPanel.playNow')}</span>
         <b>{COMPUTER_NAME}</b>
         {humanChoices.length
-          ? <p>You command the {sideName(humanSide)}; {COMPUTER_NAME} takes the {sideName(otherSide(humanSide))}. Same rules and dice. No rating or experience; a win counts toward the {COMPUTER_NAME} decorations.</p>
-          : <p>{COMPUTER_NAME} cannot play this scenario yet: it plays the infantry-only scenarios so far.</p>}
-        {humanChoices.length > 1 && <div className="mode-side" onClick={(e) => e.stopPropagation()}><span className="option-label">You play</span><div className="seg">{humanChoices.map((id) => <button key={id} type="button" className={humanSide === id ? 'on' : ''} disabled={busy} onClick={() => setComputerSide(id)}>{badge(id)}</button>)}</div></div>}
-        {humanChoices.length > 0 && <div className="mode-side" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><span className="option-label">Visibility</span><div className="seg"><button type="button" className={computerVisibility === 'public' ? 'on' : ''} disabled={busy} onClick={() => setComputerVisibility('public')}>Public</button><button type="button" className={computerVisibility === 'private' ? 'on' : ''} disabled={busy} onClick={() => setComputerVisibility('private')}>Private</button></div></div>}
+          ? <p>{t('lobby.deployPanel.computerText', { side: sideName(humanSide), computer: COMPUTER_NAME, otherSide: sideName(otherSide(humanSide)) })}</p>
+          : <p>{t('lobby.deployPanel.computerCannot', { computer: COMPUTER_NAME })}</p>}
+        {humanChoices.length > 1 && <div className="mode-side" onClick={(e) => e.stopPropagation()}><span className="option-label">{t('lobby.deployPanel.youPlay')}</span><div className="seg">{humanChoices.map((id) => <button key={id} type="button" className={humanSide === id ? 'on' : ''} disabled={busy} onClick={() => setComputerSide(id)}>{badge(id)}</button>)}</div></div>}
+        {humanChoices.length > 0 && <div className="mode-side" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><span className="option-label">{t('lobby.deployPanel.visibility')}</span><div className="seg"><button type="button" className={computerVisibility === 'public' ? 'on' : ''} disabled={busy} onClick={() => setComputerVisibility('public')}>{t('lobby.deployPanel.public')}</button><button type="button" className={computerVisibility === 'private' ? 'on' : ''} disabled={busy} onClick={() => setComputerVisibility('private')}>{t('lobby.deployPanel.private')}</button></div></div>}
         {humanChoices.length > 0 && <div onClick={(e) => e.stopPropagation()}>{hints('bot', [humanSide])}</div>}
-        {humanChoices.length > 0 && <p className="deploy-note mode-note">{computerVisibility === 'public' ? `Public games against ${COMPUTER_NAME} get an after action report and show on your service record.` : `A private game against ${COMPUTER_NAME} gets no report and stays off your record.`}</p>}
-        <span className="mode-cta">{busy && mode === 'computer' ? 'Opening the table…' : humanChoices.length ? `Start vs ${COMPUTER_NAME} ▶` : 'Not available'}</span>
+        {humanChoices.length > 0 && <p className="deploy-note mode-note">{computerVisibility === 'public' ? t('lobby.deployPanel.computerPublic', { computer: COMPUTER_NAME }) : t('lobby.deployPanel.computerPrivate', { computer: COMPUTER_NAME })}</p>}
+        <span className="mode-cta">{busy && mode === 'computer' ? t('lobby.deployPanel.opening') : humanChoices.length ? t('lobby.deployPanel.startComputer', { computer: COMPUTER_NAME }) : t('lobby.availability.off')}</span>
       </div>}
       <button className={`mode-card ${mode === 'person' ? 'on' : ''}`} disabled={busy} onClick={() => setMode(mode === 'person' ? null : 'person')}>
-        <span className="mode-kicker">Online</span>
-        <b>Another player</b>
-        <p>Challenge someone directly, open a seat for whoever is free, or post times and schedule a session.</p>
-        <span className="mode-cta">{mode === 'person' ? 'Choose below ▼' : 'Play a person ▶'}</span>
+        <span className="mode-kicker">{t('lobby.matchList.online')}</span>
+        <b>{t('lobby.deployPanel.anotherPlayer')}</b>
+        <p>{t('lobby.deployPanel.personText')}</p>
+        <span className="mode-cta">{mode === 'person' ? t('lobby.deployPanel.chooseBelow') : t('lobby.deployPanel.playPerson')}</span>
       </button>
     </div>}
 
     {!challengeUid && devFixtures.length > 0 && <section className="command-card dev-fixtures">
-      <h3>Dev fixtures <small className="muted">development build only</small></h3>
-      <p className="deploy-note">A hotseat game that starts at a set position, built from legal actions and recorded like any other.</p>
+      <h3>{t('lobby.deployPanel.devFixtures')} <small className="muted">{t('lobby.deployPanel.devOnly')}</small></h3>
+      <p className="deploy-note">{t('lobby.deployPanel.devText')}</p>
       <div className="buttons">
         {devFixtures.map((f) => <button key={f.id} disabled={busy} title={f.description} onClick={() => { setMode('hotseat'); void start('hotseat', false, side, effectiveVisibility, f.id); }}>{f.title}</button>)}
       </div>
@@ -169,38 +171,38 @@ export function DeployPanel({ scenario, challengeUid, initialSide, vsComputer = 
 
     {!challengeUid && mode === 'person' && <section className="command-card person-panel">
       {options}
-      {taken && <p className="warn">You are already seated in an online match. <Link to={`/app/match/${profile.activeMatchId}`}>Open it</Link> and finish or leave it before starting another.</p>}
+      {taken && <p className="warn">{tx('lobby.deployPanel.seatedStart', { open: <Link to={`/app/match/${profile.activeMatchId}`}>{t('lobby.deployPanel.openIt')}</Link> })}</p>}
 
       <div className="person-actions">
         <article className="person-action">
-          <h3>Challenge a player</h3>
+          <h3>{t('lobby.deployPanel.challengePlayer')}</h3>
           {target
             ? <div className="challenge-target"><Avatar profile={{ ...target, displayName: target.nickname, gravatarHash: '' }} size={36} xp={target.xp} /><div><b>{target.nickname}</b><small>{rankFor(target.xp).title} · {target.elo} Elo · {target.wins}–{target.losses}–{target.draws}</small></div></div>
-            : <p>They get a pop-up wherever they are in the Lobby. Accepting opens the board for you both.</p>}
+            : <p>{t('lobby.deployPanel.challengeText')}</p>}
           {sentTo
-            ? <p className="sent-note">Challenge sent to <b>{sentTo}</b>. You will be taken to the table when they accept; cancel it from the strip above.</p>
+            ? <p className="sent-note">{tx('lobby.deployPanel.sent', { name: <b>{sentTo}</b> })}</p>
             : <div className="buttons">
-              {target && <button className="primary" disabled={busy || taken || !!target.notAvailable} title={target.notAvailable ? NOT_AVAILABLE : undefined} onClick={() => invite(target.uid, target.nickname)}>Send challenge</button>}
-              <button className={target ? '' : 'primary'} disabled={busy || taken} onClick={() => setPicking(true)}>{target ? 'Someone else…' : 'Choose a player…'}</button>
+              {target && <button className="primary" disabled={busy || taken || !!target.notAvailable} title={target.notAvailable ? t(NOT_AVAILABLE) : undefined} onClick={() => invite(target.uid, target.nickname)}>{t('lobby.deployPanel.send')}</button>}
+              <button className={target ? '' : 'primary'} disabled={busy || taken} onClick={() => setPicking(true)}>{target ? t('lobby.deployPanel.someoneElse') : t('lobby.deployPanel.choosePlayer')}</button>
             </div>}
         </article>
         <article className={`person-action ${effectiveVisibility === 'private' ? 'off' : ''}`}>
-          <h3>Open a seat</h3>
+          <h3>{t('lobby.deployPanel.openSeat')}</h3>
           {effectiveVisibility === 'private'
-            ? <p>A private game cannot be found from the Lobby, so there is no seat to open. Challenge a player or post times instead, or make the game public.</p>
-            : <p>Post a public table right now. The first free player to join sits down and the game begins.</p>}
-          <div className="buttons"><button className="primary" disabled={busy || taken || effectiveVisibility === 'private'} onClick={() => start('online', true)}>Open a seat</button></div>
+            ? <p>{t('lobby.deployPanel.openSeatPrivate')}</p>
+            : <p>{t('lobby.deployPanel.openSeatText')}</p>}
+          <div className="buttons"><button className="primary" disabled={busy || taken || effectiveVisibility === 'private'} onClick={() => start('online', true)}>{t('lobby.deployPanel.openSeat')}</button></div>
         </article>
         <article className="person-action">
-          <h3>Schedule a session</h3>
-          <p>Offer the times you can play; an opponent picks a start and you both get a reminder.</p>
-          <div className="buttons"><button className={scheduling ? '' : 'primary'} disabled={busy} onClick={() => setScheduling((v) => !v)}>{scheduling ? 'Hide the form' : 'Post availability…'}</button></div>
+          <h3>{t('lobby.deployPanel.schedule')}</h3>
+          <p>{t('lobby.deployPanel.scheduleText')}</p>
+          <div className="buttons"><button className={scheduling ? '' : 'primary'} disabled={busy} onClick={() => setScheduling((v) => !v)}>{scheduling ? t('lobby.deployPanel.hideForm') : t('lobby.deployPanel.postAvailability')}</button></div>
         </article>
       </div>
       {scheduling && <ListingComposer scenarioId={scenario.id} competition={competition} visibility={effectiveVisibility} side={side} balance={balance} onPosted={() => setScheduling(false)} />}
       {error && <p className="warn">{error}</p>}
     </section>}
     {!challengeUid && error && mode !== 'person' && <p className="warn">{error}</p>}
-    {picking && <UserPicker title="Challenge a player" busy={busy} onPick={(uid, user) => invite(uid, user.nickname)} onClose={() => setPicking(false)} />}
+    {picking && <UserPicker title={t('lobby.deployPanel.challengePlayer')} busy={busy} onPick={(uid, user) => invite(uid, user.nickname)} onClose={() => setPicking(false)} />}
   </div>;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { playSfx } from '../audio/engine';
+import { t } from '../i18n';
 
 /**
  * An entry on the action wheel: either something to do, or a category that opens a nested ring.
@@ -170,7 +171,7 @@ function EmptyWheel({ at, title, onClose, emptyHint }: Props) {
   return (
     <div ref={backdrop} className="aw-backdrop">
       <div ref={note} className="aw-empty" style={{ left: pos.x, top: pos.y }} role="status">
-        <b>Nothing to do in {title}</b>
+        <b>{t('board.actionWheel.nothingIn', { title })}</b>
         {emptyHint && <span>{emptyHint}</span>}
       </div>
     </div>
@@ -268,7 +269,7 @@ function Wheel({ at, title, items, onClose }: Props) {
   // The note under the wheel clears its lowest entry (and the hub).
   const whyTop = Math.max(78, ...centres.map((c, i) => c.y + tiles[i]!.h / 2 + 10));
   const hubLabel = level.crumbs.length ? level.crumbs[level.crumbs.length - 1]! : title;
-  const hubSub = level.crumbs.length ? '◂ back' : n === 0 ? 'nothing to do' : `${n} option${n === 1 ? '' : 's'}`;
+  const hubSub = level.crumbs.length ? `◂ ${t('board.actionWheel.back')}` : n === 0 ? t('board.actionWheel.nothingToDo') : t('board.actionWheel.options', { count: n });
 
   return (
     <div ref={backdrop} className="aw-backdrop">
@@ -285,7 +286,7 @@ function Wheel({ at, title, items, onClose }: Props) {
         <button
           className={`aw-hub ${level.crumbs.length ? 'back' : ''}`}
           onClick={() => (path.length ? setPath((p) => p.slice(0, -1)) : onClose())}
-          title={path.length ? 'Back' : 'Close'}
+          title={path.length ? t('board.actionWheel.backTitle') : t('board.actionWheel.close')}
         >
           {/* A long label (a submenu's name, "Sniper orders…") wraps onto two smaller lines rather than being cut. */}
           <span className={`aw-hub-title${hubLabel.length > 8 ? ' long' : ''}`}>{hubLabel}</span>
@@ -312,7 +313,7 @@ function Wheel({ at, title, items, onClose }: Props) {
               onClick={() => {
                 // A greyed entry is not chosen: clicking it says why it cannot be.
                 if (disabled) {
-                  setWhy(it.hint ?? `${it.label}: not possible now`);
+                  setWhy(it.hint ?? t('board.actionWheel.notPossible', { action: it.label }));
                   return;
                 }
                 setWhy(null);

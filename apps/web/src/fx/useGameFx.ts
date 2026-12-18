@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Decision, GameState, HexId, LoggedEvent, PieceId, QueryEnv, SideId } from '@asl/engine';
-import { CC_OUTCOME_MS, CZ_WINDOW, DICE_BEAT_MS, DICE_REVEAL_MS, PHASE_EVENTS, SNIPER_CHOICE_DECISION, ccRollOrPromotion, isCcRoll, rollBeatMs, SNIPER_REPOSITION_DECISION, czWindowData, defOf, moveState, banzaiState, type IftResult, type Statics, isVisibleTo, hexOfLoc, isCz } from '@asl/rules';
+import { CC_OUTCOME_MS, CZ_WINDOW, DICE_BEAT_MS, DICE_REVEAL_MS, PHASE_EVENTS, SNIPER_CHOICE_DECISION, ccRollOrPromotion, isCcRoll, rollBeatMs, SNIPER_REPOSITION_DECISION, czWindowData, defOf, moveState, banzaiState, type IftResult, type Statics, isVisibleTo, hexOfLoc, levelOfLoc, isCz } from '@asl/rules';
 import { playSfx } from '../audio/engine';
 import type { SfxName, SfxParams } from '../audio/sfx';
 import { mgSound, ordnanceSound, vehicleMoveSound } from '../audio/weapons';
@@ -10,6 +10,7 @@ import { hwWindowCallout } from '../game/humanWave';
 import { NATION, checkOutcomeText, defLabel, entryRoll, fpSummary, gunRofLossText, hexNamer, pieceLabel, rofLossText, rollLabel, sideNameOf } from '../game/describe';
 import { WHEEL_TIMING, type FxLevel } from './settings';
 import { SniperTimeline, isSniperRoll, type SniperBeat, type SniperCard, type SniperFx, type SniperLine } from './sniperBeats';
+import { t, type MessageKey } from '../i18n';
 
 /* ----------------------------------------------------------------------------- types */
 
@@ -148,16 +149,21 @@ interface SniperStep {
 /* ----------------------------------------------------------------------------- helpers */
 
 const resultText = (r: IftResult) =>
-  r.kind === 'none' ? 'no effect' : r.kind === 'KIA' ? `${r.n}KIA` : r.kind === 'K' ? `K/${r.n}` : r.kind === 'MC' ? `${r.n}MC` : r.kind;
+  r.kind === 'none' ? t('fx.useGameFx.noEffect') : r.kind === 'KIA' ? t('fx.useGameFx.kia', { n: String(r.n) }) : r.kind === 'K' ? t('fx.useGameFx.k', { n: String(r.n) }) : r.kind === 'MC' ? t('fx.useGameFx.mc', { n: String(r.n) }) : r.kind;
 
-const OUTCOME_TEXT: Record<string, { text: string; color: number; tone: DiceToast['tone'] }> = {
-  passed: { text: 'PASSED', color: 0x9fe07a, tone: 'good' },
-  pinned: { text: 'PINNED', color: 0xf0d060, tone: 'bad' },
-  broken: { text: 'BROKEN', color: 0xff5f55, tone: 'bad' },
-  reduced: { text: 'REDUCED', color: 0xff5f55, tone: 'bad' },
-  eliminated: { text: 'ELIMINATED', color: 0xff3b30, tone: 'bad' },
+const OUTCOME_TEXT = {
+  passed: { text: 'fx.useGameFx.passed', color: 0x9fe07a, tone: 'good' },
+  pinned: { text: 'fx.useGameFx.pinned', color: 0xf0d060, tone: 'bad' },
+  broken: { text: 'fx.useGameFx.broken', color: 0xff5f55, tone: 'bad' },
+  reduced: { text: 'fx.useGameFx.reduced', color: 0xff5f55, tone: 'bad' },
+  eliminated: { text: 'fx.useGameFx.eliminated', color: 0xff3b30, tone: 'bad' },
   // A Japanese squad or crew's failed MC (SK4 8.1.2): a step down, not a break.
-  stepReduced: { text: 'STEP REDUCED', color: 0xff8a65, tone: 'bad' },
+  stepReduced: { text: 'fx.useGameFx.stepReduced', color: 0xff8a65, tone: 'bad' },
+} as const satisfies Record<string, { text: MessageKey; color: number; tone: DiceToast['tone'] }>;
+/** A morale or pin check's outcome as the board says it, or undefined for one with no word of its own. */
+const outcomeText = (outcome: string): { text: string; color: number; tone: DiceToast['tone'] } | undefined => {
+  const o = (OUTCOME_TEXT as Partial<Record<string, (typeof OUTCOME_TEXT)[keyof typeof OUTCOME_TEXT]>>)[outcome];
+  return o && { text: t(o.text), color: o.color, tone: o.tone };
 };
 
 const hexOfPiece = (state: GameState, id: PieceId): HexId | undefined => {
@@ -211,6 +217,11 @@ function fitDelays(b: { fx: BoardFx[]; sounds: { delay: number }[] }, length: nu
 
 export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision | undefined, level: FxLevel, viewer: SideId | null, present: PresentationControl, seek = 0): GameFx {
   const hexLabel = hexNamer(env);
+  /** A Location as a toast names it ("uK5", "uK5 level 1"). */
+  const locLabel = (l: string) => {
+    const level = levelOfLoc(l);
+    return level ? t('fx.useGameFx.locLevel', { hex: hexLabel(hexOfLoc(l)), level }) : hexLabel(hexOfLoc(l));
+  };
   const enabled = level !== 'off';
   const state = env.state;
   const shownState = present.state;
@@ -373,21 +384,21 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
     const defenderRally = decision.kind === 'phase' && shownState.phase === 'RPh' && decision.owner !== shownState.attacker;
     // A DC being placed waits on this fire (SK4 4.3): the banner says so.
     const dc = decision.kind === 'firstFire' ? moveState({ ...env, state: shownState } as QueryEnv)?.dcPending : undefined;
-    const dcText = dc ? ` · DC placement into ${hexLabel(hexOfLoc(dc.target))}` : '';
+    const dcText = dc ? ` · ${t('fx.useGameFx.dcPlacement', { hex: hexLabel(hexOfLoc(dc.target)) })}` : '';
     // An Impulse's end is no move's end: the callout names the Human Wave (ASLRB D14.32) or Banzai (SK4 8.1.8.6) Impulse.
-    const impulseEnd = decision.kind === 'firstFire' ? hwWindowCallout({ ...env, state: shownState } as QueryEnv, at) ?? (banzaiState({ ...env, state: shownState } as QueryEnv)?.dff ? `Banzai Impulse over · First Fire at ${at}` : null) : null;
-    if (decision.kind === 'firstFire' && theirs) c = { side: decision.owner, title: name, text: impulseEnd ?? (decision.data?.['ending'] ? `Move over in ${at} · last First Fire chance` : `Defensive First Fire · ${at}${dcText}`) };
-    else if (decision.kind === 'ccArrange') c = { side: decision.owner, title: name, text: `Arrange leaders for Close Combat · ${at}` };
-    else if (decision.kind === 'ccDeclare') c = { side: decision.owner, title: name, text: `Declare Close Combat · ${at}` };
-    else if (decision.kind === 'ccAnnounce') c = { side: decision.owner, title: name, text: `Announce Withdrawals (A11.2) · ${at}` };
-    else if (decision.kind === 'ccWithdraw') c = { side: decision.owner, title: name, text: decision.data?.['reason'] === 'infiltration' ? `Infiltration (A11.22) · ${at}` : `Withdraw from Close Combat · ${at}` };
-    else if (defenderRally && theirs) c = { side: decision.owner, title: name, text: 'Rally Phase · their rallies' };
+    const impulseEnd = decision.kind === 'firstFire' ? hwWindowCallout({ ...env, state: shownState } as QueryEnv, at) ?? (banzaiState({ ...env, state: shownState } as QueryEnv)?.dff ? t('fx.useGameFx.banzaiOver', { hex: at }) : null) : null;
+    if (decision.kind === 'firstFire' && theirs) c = { side: decision.owner, title: name, text: impulseEnd ?? (decision.data?.['ending'] ? t('fx.useGameFx.moveOver', { hex: at }) : `${t('fx.useGameFx.defensiveFirstFire', { hex: at })}${dcText}`) };
+    else if (decision.kind === 'ccArrange') c = { side: decision.owner, title: name, text: t('fx.useGameFx.ccArrange', { hex: at }) };
+    else if (decision.kind === 'ccDeclare') c = { side: decision.owner, title: name, text: t('fx.useGameFx.ccDeclare', { hex: at }) };
+    else if (decision.kind === 'ccAnnounce') c = { side: decision.owner, title: name, text: t('fx.useGameFx.ccAnnounce', { hex: at }) };
+    else if (decision.kind === 'ccWithdraw') c = { side: decision.owner, title: name, text: decision.data?.['reason'] === 'infiltration' ? t('fx.useGameFx.ccInfiltration', { hex: at }) : t('fx.useGameFx.ccWithdraw', { hex: at }) };
+    else if (defenderRally && theirs) c = { side: decision.owner, title: name, text: t('fx.useGameFx.theirRallies') };
     // Full ASL: the Sniper player's choices pause the Sniper's beats (ASLRB A14.2, A14.21).
-    else if (decision.kind === SNIPER_REPOSITION_DECISION && theirs) c = { side: decision.owner, title: `${name} Sniper`, text: 'Repositions the Sniper counter (A14.2)' };
+    else if (decision.kind === SNIPER_REPOSITION_DECISION && theirs) c = { side: decision.owner, title: t('fx.useGameFx.sniperTitle', { side: name }), text: t('fx.useGameFx.sniperRepositions') };
     else if (decision.kind === SNIPER_CHOICE_DECISION && theirs) {
       const step = (shownState.ext['asl.sniper'] as { current?: { step?: string } } | undefined)?.current?.step;
-      c = { side: decision.owner, title: `${name} Sniper`, text: step === 'hex' ? 'Chooses among the equidistant hexes (A14.21)' : step === 'location' ? 'Chooses the Location (A14.2)' : step === 'pick' ? 'Chooses the target or Random Selection (A14.2)' : 'Chooses which tied target takes the dr (A14.2)' };
-    } else if (decision.kind === CZ_WINDOW && theirs && czWindowData(decision).window === 'sniperCheck') c = { side: decision.owner, title: name, text: 'May make a Sniper Check (A14.4)' };
+      c = { side: decision.owner, title: t('fx.useGameFx.sniperTitle', { side: name }), text: step === 'hex' ? t('fx.useGameFx.sniperChoosesHex') : step === 'location' ? t('fx.useGameFx.sniperChoosesLocation') : step === 'pick' ? t('fx.useGameFx.sniperChoosesTarget') : t('fx.useGameFx.sniperChoosesTie') };
+    } else if (decision.kind === CZ_WINDOW && theirs && czWindowData(decision).window === 'sniperCheck') c = { side: decision.owner, title: name, text: t('fx.useGameFx.sniperCheckWindow') };
     else if (decision.kind === 'firstFire' || defenderRally) playSfx('callout');
     if (c) {
       const id = nextId.current++;
@@ -574,7 +585,7 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
      * A unit as a dice card's result line may name it: a concealed unit the viewer cannot see is its "?" (an attack on it
      * says what it did without saying what it is, SK4 8.3); a hidden (HIP) one is not mentioned at all (null).
      */
-    const resultName = (unit: PieceId): string | null => (!hiddenFrom(unit) ? labelOf(unit) : state.pieces[unit]?.tags['concealed'] === true ? '? (concealed)' : null);
+    const resultName = (unit: PieceId): string | null => (!hiddenFrom(unit) ? labelOf(unit) : state.pieces[unit]?.tags['concealed'] === true ? t('fx.useGameFx.concealed') : null);
     /** A vehicular MG piece (SK4 7.8): the vehicle holding it and its kind (BMG, CMG, AAMG, RMG), else null. */
     const vehicleMgHolder = (id: PieceId): { vehicle: PieceId; type: string } | null => {
       const pc = state.pieces[id];
@@ -603,7 +614,7 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         lastToast.ringColored = why;
         lastToast.ringTone = 'rof';
       }
-      shown.forEach((w, i) => unitText(w, 'ROF', 0x6ee07a, true, i === 0 ? 'rof.kept' : undefined));
+      shown.forEach((w, i) => unitText(w, t('fx.useGameFx.rof'), 0x6ee07a, true, i === 0 ? 'rof.kept' : undefined));
     };
     /** What the firing units sound like: their nation's small arms, plus each machine gun / weapon they used. */
     const weaponSounds = (parts: PieceId[]): { name: SfxName; params: SfxParams }[] => {
@@ -681,19 +692,19 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
     };
     /** An attack called for (A14.1): its card on the toast of the DR that called it, which is marked as the SAN. */
     const attachSniper = (card: SniperCard, seq: number, fresh: boolean) => {
-      let t = lastToast;
-      if (!t || t.sniper || fresh) {
+      let toast = lastToast;
+      if (!toast || toast.sniper || fresh) {
         closeBeat(seq - 1);
-        t = { id: nextId.current++, label: 'Sniper attack', dice: [], firers: [], units: [], results: [], tone: 'neutral', hold: pace.hold };
-        beat.toast = t;
-        lastToast = t;
+        toast = { id: nextId.current++, label: t('fx.useGameFx.sniperAttack'), dice: [], firers: [], units: [], results: [], tone: 'neutral', hold: pace.hold };
+        beat.toast = toast;
+        lastToast = toast;
         // The card of a sequence this screen joined midway comes up with its next step: no roll's beat of its own (the
         // screens that saw the start have played it; `presentationMs` counts none).
         if (fresh) beat.fixed = 0;
       }
-      t.sniper = card;
-      t.held = true;
-      sniperToasts.current.set(card.id, t);
+      toast.sniper = card;
+      toast.held = true;
+      sniperToasts.current.set(card.id, toast);
     };
     for (const e of fresh) {
       const p = e.payload as Record<string, unknown>;
@@ -736,10 +747,16 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
             beat.cc = true;
             ccRolls++;
           }
+          // Full ASL: a grenade's subsequent dr up a stairwell or a Crest Line (ASLRB A24.1): where it went.
+          const up = /^(Smoke|WP) grenades by \S+ up into (\S+): subsequent dr \(1–3, else into (\S+)\)$/.exec(p['label'] as string);
+          if (up) {
+            lastToast.results.push(dice[0]! <= 3 ? t('fx.useGameFx.grenadeInto', { grenade: up[1]!, loc: locLabel(up[2]!) }) : t('fx.useGameFx.grenadeOwn', { grenade: up[1]!, loc: locLabel(up[3]!) }));
+            lastToast.tone = dice[0]! <= 3 ? 'good' : 'neutral';
+          }
           // A provisional reinforcement's entry dr: say whether the force comes on this turn.
           const entry = entryRoll(p['label'] as string, dice[0]!);
           if (entry) {
-            lastToast.results.push(entry.enters ? 'ENTERS THIS TURN' : 'NOT THIS TURN');
+            lastToast.results.push(entry.enters ? t('fx.useGameFx.entersThisTurn') : t('fx.useGameFx.notThisTurn'));
             lastToast.tone = entry.enters ? 'good' : 'neutral';
           }
           break;
@@ -771,7 +788,17 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
             const area = p['area'] as { fp: number; column: number | null } | undefined;
             // A SW MG beyond 16 hexes vs unbroken Infantry: Area Fire too (SK1/SK4 4.1; ASLRB A9.4).
             const mgLong = p['mgLong'] as { fp: number; column: number | null } | undefined;
-            lastToast.detail = molThrown && molNoIft ? 'no IFT attack: no other non-armored unit in the AFV\'s Location; the DR is the MOL To Kill DR (ASLRB A22.612)' : `${p['fp']} FP${fpx ? ` (${fpx})` : ''} · ${p['column'] ?? '—'} column${area ? ` · vs concealed, Area Fire: ${area.fp} FP → ${area.column ?? 'no'} column` : ''}${mgLong ? ` · vs Infantry beyond 16 hexes, Area Fire: ${mgLong.fp} FP → ${mgLong.column ?? 'no'} column` : ''} · DRM ${drm >= 0 ? '+' : ''}${drm}${drmx ? ` (${drmx})` : ''}${p['cowered'] ? ' · cowers' : ''}`;
+            const signed = `${drm >= 0 ? '+' : ''}${drm}`;
+            lastToast.detail = molThrown && molNoIft
+              ? t('fx.useGameFx.molNoIft')
+              : [
+                  fpx ? t('fx.useGameFx.fpMods', { fp: String(p['fp']), mods: fpx }) : t('fx.useGameFx.fp', { fp: String(p['fp']) }),
+                  t('fx.useGameFx.column', { column: String(p['column'] ?? '—') }),
+                  ...(area ? [(area.column ?? null) === null ? t('fx.useGameFx.areaConcealedNone', { fp: area.fp }) : t('fx.useGameFx.areaConcealed', { fp: area.fp, column: String(area.column) })] : []),
+                  ...(mgLong ? [(mgLong.column ?? null) === null ? t('fx.useGameFx.areaMgLongNone', { fp: mgLong.fp }) : t('fx.useGameFx.areaMgLong', { fp: mgLong.fp, column: String(mgLong.column) })] : []),
+                  drmx ? t('fx.useGameFx.drmMods', { drm: signed, mods: drmx }) : t('fx.useGameFx.drm', { drm: signed }),
+                  ...(p['cowered'] ? [t('fx.useGameFx.cowers')] : []),
+                ].join(' · ');
             lastToast.firers = [...new Set(attack.parts)].map(chip);
             lastToast.target = hexLabel(attack.target);
           }
@@ -787,18 +814,18 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'sk1.fire.rof': {
           if (!lastToast) break;
           const kept = (p['kept'] as { sw: PieceId }[]).map((k) => k.sw);
-          if (kept.length) rofKept(kept, `coloured dr ${p['colored']}: ${kept.map((id) => chip(id).label).join(', ')} keeps ROF (ASLRB A9.2)`);
+          if (kept.length) rofKept(kept, t('fx.useGameFx.rofKeptWhy', { dr: String(p['colored']), weapons: kept.map((id) => chip(id).label).join(', ') }));
           const lost = p['lost'] as { sw: PieceId; why: string }[];
           const notes = [
-            ...(kept.length ? [`${kept.map((id) => chip(id).label).join(', ')} keeps ROF`] : []),
+            ...(kept.length ? [t('fx.useGameFx.rofKept', { weapons: kept.map((id) => chip(id).label).join(', ') })] : []),
             // Said as the log says it (a phase id or a reason code is never shown).
-            ...lost.filter((l) => l.why !== 'exceeded').map((l) => `${chip(l.sw).label} loses ROF: ${rofLossText(l.why)}`),
+            ...lost.filter((l) => l.why !== 'exceeded').map((l) => t('fx.useGameFx.rofLost', { weapon: chip(l.sw).label, why: rofLossText(l.why) })),
           ];
           if (notes.length) lastToast.detail = `${lastToast.detail ?? ''} · ${notes.join(' · ')}`;
           break;
         }
         case 'sk1.fire.rofDeclined': {
-          fx.push({ id: nextId.current++, kind: 'text', hex: p['hex'] as HexId, text: `${p['residual']} RESIDUAL FP`, color: 0xf0cf72, delay: 0 });
+          fx.push({ id: nextId.current++, kind: 'text', hex: p['hex'] as HexId, text: t('fx.useGameFx.residualFp', { fp: String(p['residual']) }), color: 0xf0cf72, delay: 0 });
           delay = 300;
           break;
         }
@@ -806,11 +833,11 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const target = (p['attack'] as { target: HexId }).target;
           const from = p['from'] as HexId[];
           fx.push({ id: nextId.current++, kind: 'tracer', from, to: target, color: 0xff4040, ...sideOf((p['attack'] as { parts: PieceId[] }).parts) });
-          for (const h of from) fx.push({ id: nextId.current++, kind: 'text', hex: h, text: p['obstructed'] ? 'LOS OBSTRUCTED: NO FT LONG RANGE' : 'NO LOS', color: 0xff6a6a, delay: 350, big: true });
+          for (const h of from) fx.push({ id: nextId.current++, kind: 'text', hex: h, text: p['obstructed'] ? t('fx.useGameFx.losObstructedFt') : t('fx.useGameFx.noLos'), color: 0xff6a6a, delay: 350, big: true });
           // The toast says what the board says (ASLRB A22.32), not the roll's "(no LOS)".
           if (lastToast && p['obstructed']) {
-            lastToast.label = `Fire attack on ${hexLabel(target)}: LOS obstructed: no FT Long Range`;
-            lastToast.results.push('no attack: a FT cannot attack at Long Range through an obstructed LOS; its DR still counts for its X# (ASLRB A22.32)');
+            lastToast.label = t('fx.useGameFx.ftObstructedLabel', { hex: hexLabel(target) });
+            lastToast.results.push(t('fx.useGameFx.ftObstructedResult'));
           }
           for (const w of weaponSounds((p['attack'] as { parts: PieceId[] }).parts)) snd(w.name, 0, w.params);
           snd('hit.none', 400);
@@ -823,7 +850,7 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const from = (p['from'] as HexId[]).filter((h) => h !== target);
           const parts = (p['attack'] as { parts: PieceId[] }).parts;
           if (from.length) fx.push({ id: nextId.current++, kind: 'tracer', from, to: target, color: 0xa8b098, ...sideOf(parts) });
-          fx.push({ id: nextId.current++, kind: 'text', hex: target, text: 'NO DR: NO EFFECT POSSIBLE', color: 0xa8b098, delay: from.length ? 350 : 0 });
+          fx.push({ id: nextId.current++, kind: 'text', hex: target, text: t('fx.useGameFx.noDr'), color: 0xa8b098, delay: from.length ? 350 : 0 });
           for (const w of weaponSounds(parts)) snd(w.name, 0, w.params);
           delay = 450;
           break;
@@ -833,13 +860,13 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           break;
         case 'sk1.fire.result': {
           const r = p['result'] as IftResult;
-          const text = (p['critical'] ? 'eliminated (Critical Hit)' : resultText(r)) + (desperate.has(p['unit'] as PieceId) ? ' · DM' : '');
+          const text = (p['critical'] ? t('fx.useGameFx.criticalEliminated') : resultText(r)) + (desperate.has(p['unit'] as PieceId) ? ` · ${t('fx.useGameFx.dm')}` : '');
           const bad = r.kind !== 'none';
           unitText(p['unit'] as string, text.toUpperCase(), bad ? 0xffb347 : 0xa8b098, r.kind === 'KIA' || r.kind === 'K', r.kind === 'none' ? 'hit.none' : r.kind === 'KIA' || r.kind === 'K' ? 'hit.kia' : 'hit.mc');
           if (lastToast) {
             const own = ((p['explain'] as { label?: string }[] | undefined) ?? []).map((x) => x.label).filter(Boolean).join(', ');
             const who = resultName(p['unit'] as string);
-            if (who) lastToast.results.push(`${who}: ${text}${own ? ` (final ${p['finalDr']}: ${own})` : ''}`);
+            if (who) lastToast.results.push(own ? t('fx.useGameFx.unitResultFinal', { unit: who, result: text, final: String(p['finalDr']), mods: own }) : t('fx.useGameFx.unitResult', { unit: who, result: text }));
             if (bad) lastToast.tone = 'bad';
           }
           affected(p['unit'] as string, text, bad ? 'bad' : undefined);
@@ -855,11 +882,11 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const woundText = wound && wound !== 'reduced' ? { text: wound.toUpperCase(), color: 0xff5f55, tone: 'bad' as const } : null;
           const o = woundText ?? (rally
             ? outcome === 'rallied'
-              ? { text: 'RALLIED', color: 0x9fe07a, tone: 'good' as const }
+              ? { text: t('fx.useGameFx.rallied'), color: 0x9fe07a, tone: 'good' as const }
               : outcome === 'reduced'
-                ? { text: 'REDUCED', color: 0xff5f55, tone: 'bad' as const }
-                : { text: 'NOT RALLIED', color: 0xf0d060, tone: 'bad' as const }
-            : OUTCOME_TEXT[outcome]);
+                ? { text: t('fx.useGameFx.reduced'), color: 0xff5f55, tone: 'bad' as const }
+                : { text: t('fx.useGameFx.notRallied'), color: 0xf0d060, tone: 'bad' as const }
+            : outcomeText(outcome));
           if (!o) break;
           const good = o.tone === 'good';
           const sound: SfxName = rally
@@ -883,22 +910,52 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
             if (fpf) {
               // No roll of its own: the FPF attack's Original DR is a NMC on its firers (SK1 3.3.1), so it
               // joins the attack's card rather than replacing what the attack was.
-              const line = `then FPF NMC on the firers: Original DR ${p['dr']}${notes.length ? ` (${notes.join(', ')})` : ''}`;
+              const line = notes.length ? t('fx.useGameFx.fpfLineMods', { dr: String(p['dr']), mods: notes.join(', ') }) : t('fx.useGameFx.fpfLine', { dr: String(p['dr']) });
               if (!lastToast.detail?.includes(line)) lastToast.detail = `${lastToast.detail ?? ''} · ${line}`;
             } else {
               // What raised the Morale (full ASL: a Commissar's +1, ASLRB A25.221); his "no DM" is among the notes (A25.222).
               const raised = ((p['targetExplain'] as { label?: string }[] | undefined) ?? []).map((n) => n.label).filter(Boolean);
-              const need = `${rally ? 'morale' : `${kind} vs`} ${p['target']}${raised.length ? ` (${raised.join(', ')})` : ''}`;
-              lastToast.detail = [need, `DRM ${drm >= 0 ? '+' : ''}${drm}`, ...notes].join(' · ');
+              const target = String(p['target']);
+              const mods = raised.join(', ');
+              const need = rally
+                ? raised.length ? t('fx.useGameFx.needMoraleMods', { target, mods }) : t('fx.useGameFx.needMorale', { target })
+                : raised.length ? t('fx.useGameFx.needCheckMods', { kind, target, mods }) : t('fx.useGameFx.needCheck', { kind, target });
+              lastToast.detail = [need, t('fx.useGameFx.drm', { drm: `${drm >= 0 ? '+' : ''}${drm}` }), ...notes].join(' · ');
             }
             const leader = p['leader'] as string | null | undefined;
             if (leader && !lastToast.firers.some((u) => u.id === leader)) lastToast.firers.push(chip(leader));
-            const why = rally && outcome === 'reduced' ? `original 12: ${woundText ? wound : 'casualty reduced'}` : `${fpf ? 'FPF NMC ' : ''}${o.text.toLowerCase()} (${p['final']} vs ${p['target']})`;
+            const versus = { outcome: o.text.toLowerCase(), final: String(p['final']), target: String(p['target']) };
+            const why = rally && outcome === 'reduced' ? (woundText && wound ? t('fx.useGameFx.original12', { outcome: wound }) : t('fx.useGameFx.original12Reduced')) : fpf ? t('fx.useGameFx.outcomeFpf', versus) : t('fx.useGameFx.outcome', versus);
             const who = resultName(unit);
-            if (who) lastToast.results.push(`${who}: ${why}`);
+            if (who) lastToast.results.push(t('fx.useGameFx.unitResult', { unit: who, result: why }));
             lastToast.tone = good ? (lastToast.tone === 'bad' ? 'bad' : 'good') : 'bad';
+            // Full ASL: a WP grenade's NMC on a colored 6 is a Critical Hit, its TEM added (ASLRB A24.31): the colored die ringed.
+            if (((p['explain'] as { id?: string; label?: string }[] | undefined) ?? []).some((n) => n.id?.startsWith('asl.wp.tem') && n.label?.includes('colored 6'))) lastToast.ringColored = t('fx.useGameFx.wpColored6');
           }
           affected(unit, o.text.toLowerCase(), good ? 'good' : 'bad');
+          break;
+        }
+        case 'sk1.move.smoke': {
+          // The placement dr's toast says what it did (SK1 3.3; ASLRB A24.1, A24.3).
+          if (lastToast) {
+            const loc = locLabel((p['loc'] as string | undefined) ?? (p['target'] as string));
+            lastToast.results.push(p['placed'] ? (p['wp'] ? t('fx.useGameFx.wpPlaced', { loc }) : t('fx.useGameFx.smokePlaced', { loc })) : p['wp'] ? t('fx.useGameFx.noWp') : t('fx.useGameFx.noSmoke'));
+            lastToast.tone = p['placed'] ? 'good' : 'neutral';
+            lastToast.firers = [chip(p['unit'] as PieceId)];
+          }
+          break;
+        }
+        case 'asl.wp.nmc': {
+          // Full ASL: WP flashes over its Location and every unit there takes a NMC (ASLRB A24.31), each on its own toast.
+          const hex = hexOfLoc(p['loc'] as string) as HexId;
+          fx.push({ id: nextId.current++, kind: 'burst', hex, color: 0xf4f4ee, delay: 0 });
+          fx.push({ id: nextId.current++, kind: 'text', hex, text: t('fx.useGameFx.wp'), color: 0xf4f4ee, delay: 120, big: true });
+          delay = 450;
+          if (lastToast) {
+            const names = (p['units'] as PieceId[]).map(resultName).filter((x): x is string => !!x);
+            const nmc = { loc: locLabel(p['loc'] as string), units: names.join(', ') };
+            lastToast.results.push(!names.length ? t('fx.useGameFx.wpNoNmc', { loc: nmc.loc }) : p['ch'] ? t('fx.useGameFx.wpNmcCritical', nmc) : p['airBurst'] ? t('fx.useGameFx.wpNmcAirBurst', nmc) : t('fx.useGameFx.wpNmc', nmc));
+          }
           break;
         }
         case 'ssr.variableReinforcements': {
@@ -906,7 +963,7 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const v = p as { def: string; count: number; rule: string };
           const d = counters[v.def];
           if (lastToast) {
-            lastToast.results.push(`${v.count}× ${d ? defLabel(d) : v.def} enter this turn (${v.rule})`);
+            lastToast.results.push(t('fx.useGameFx.reinforcementsEnter', { n: v.count, unit: d ? defLabel(d) : v.def, rule: v.rule }));
             lastToast.tone = 'good';
           }
           break;
@@ -915,7 +972,7 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const v = p as { turns: Record<string, number> };
           const forces = (env.statics as Statics).scenario.forces;
           if (lastToast) {
-            for (const [f, t] of Object.entries(v.turns)) lastToast.results.push(`${forces.find((x) => x.id === f)?.group ?? f}: Turn ${t}`);
+            for (const [f, turn] of Object.entries(v.turns)) lastToast.results.push(t('fx.useGameFx.forceTurn', { force: forces.find((x) => x.id === f)?.group ?? f, turn }));
             lastToast.tone = 'good';
           }
           break;
@@ -935,21 +992,20 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           // LMA5 SSR 4: the leader relieved of command and who comes in his place.
           const v = p as { unit: string; name: string; rule: string; replacement: { name: string; turn: number } };
           if (lastToast) {
-            lastToast.results.push(`${v.name} relieved: Pinned for the rest of the game · ${v.replacement.name} enters on Turn ${v.replacement.turn} (${v.rule})`);
+            lastToast.results.push(t('fx.useGameFx.leaderRelieved', { leader: v.name, replacement: v.replacement.name, turn: v.replacement.turn, rule: v.rule }));
             lastToast.tone = 'bad';
           }
-          unitText(v.unit, 'RELIEVED', 0xff8a65);
-          affected(v.unit, 'relieved', 'bad');
+          unitText(v.unit, t('fx.useGameFx.relievedWord'), 0xff8a65);
+          affected(v.unit, t('fx.useGameFx.relieved'), 'bad');
           break;
         }
         case 'ssr.forceChart': {
           const v = p as { counts: Record<string, number>; vp: number | null; chart: string };
           if (lastToast) {
-            lastToast.results.push(
-              `${Object.entries(v.counts)
-                .map(([def, n]) => `${n}× ${counters[def] ? defLabel(counters[def]!) : def}`)
-                .join(', ')}${v.vp !== null ? ` · ${v.vp} VP to win` : ''} (${v.chart})`,
-            );
+            const units = Object.entries(v.counts)
+              .map(([def, n]) => `${n}× ${counters[def] ? defLabel(counters[def]!) : def}`)
+              .join(', ');
+            lastToast.results.push(v.vp !== null ? t('fx.useGameFx.forceChartVp', { units, vp: v.vp, chart: v.chart }) : t('fx.useGameFx.forceChart', { units, chart: v.chart }));
             lastToast.tone = 'good';
           }
           break;
@@ -958,12 +1014,12 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const leader = p['leader'] as string | null;
           const unit = p['unit'] as string;
           if (lastToast) {
-            lastToast.results.push(leader ? `${labelOf(leader)} created: field promotion for ${labelOf(unit)}` : `no leader created (dr ${p['dr']})`);
+            lastToast.results.push(leader ? t('fx.useGameFx.leaderCreated', { leader: labelOf(leader), unit: labelOf(unit) }) : t('fx.useGameFx.noLeaderCreated', { dr: String(p['dr']) }));
             if (leader) lastToast.tone = lastToast.tone === 'bad' ? 'bad' : 'good';
           }
           if (leader) {
-            unitText(leader, 'LEADER CREATED', 0x9fe07a, true, 'hit.pass');
-            affected(leader, 'created', 'good');
+            unitText(leader, t('fx.useGameFx.leaderCreatedWord'), 0x9fe07a, true, 'hit.pass');
+            affected(leader, t('fx.useGameFx.created'), 'good');
           }
           break;
         }
@@ -971,11 +1027,12 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'asl.hob': {
           const unit = p['unit'] as string;
           const who = resultName(unit);
-          const results = (p['results'] as string[]).map((r) => ({ hero: 'hero', harden: 'Battle Hardening', berserk: 'BERSERK', surrender: 'SURRENDER' })[r] ?? r);
+          const hobWord: Partial<Record<string, string>> = { hero: t('fx.useGameFx.hobHero'), harden: t('fx.useGameFx.hobHarden'), berserk: t('fx.useGameFx.hobBerserk'), surrender: t('fx.useGameFx.hobSurrender') };
+          const results = (p['results'] as string[]).map((r) => hobWord[r] ?? r);
           if (lastToast && who) {
             const notes = ((p['explain'] as { label?: string }[] | undefined) ?? []).map((n) => n.label).filter(Boolean);
-            lastToast.detail = [`Heat of Battle DR ${p['dr']} → ${p['final']}`, ...notes].join(' · ');
-            lastToast.results.push(`${who}: ${results.join(', ')}`);
+            lastToast.detail = [t('fx.useGameFx.hobDr', { dr: String(p['dr']), final: String(p['final']) }), ...notes].join(' · ');
+            lastToast.results.push(t('fx.useGameFx.unitResult', { unit: who, result: results.join(', ') }));
             lastToast.tone = (p['results'] as string[]).some((r) => r === 'surrender') ? 'bad' : 'good';
           }
           break;
@@ -984,8 +1041,8 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'asl.integrity.check': {
           if (lastToast) {
             const elr = (p['elr'] as { group: string; from: number; to: number }[]).find((x) => x.group === 'side');
-            lastToast.detail = [`Final ${p['final']}`, ...(p['cases'] as { label: string }[]).map((c) => c.label)].join(' · ');
-            lastToast.results.push(p['lowered'] ? `ELR ${elr ? `${elr.from} → ${elr.to}` : 'lowered'}` : 'No ELR loss');
+            lastToast.detail = [t('fx.useGameFx.final', { final: String(p['final']) }), ...(p['cases'] as { label: string }[]).map((c) => c.label)].join(' · ');
+            lastToast.results.push(p['lowered'] ? (elr ? t('fx.useGameFx.elrChange', { from: elr.from, to: elr.to }) : t('fx.useGameFx.elrLowered')) : t('fx.useGameFx.noElrLoss'));
             lastToast.tone = p['lowered'] ? 'bad' : 'good';
           }
           break;
@@ -993,8 +1050,8 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'asl.integrity.regain': {
           if (lastToast && p['attempt']) {
             const elr = (p['elr'] as { group: string; from: number; to: number }[]).find((x) => x.group === 'side');
-            lastToast.detail = [`Final ${p['final']} (needs ≤ 2)`, ...(p['cases'] as { label: string }[]).map((c) => c.label)].join(' · ');
-            lastToast.results.push(p['success'] ? (elr ? `ELR ${elr.from} → ${elr.to}` : 'Integrity Base Losses cleared') : 'ELR not regained');
+            lastToast.detail = [t('fx.useGameFx.finalNeeds2', { final: String(p['final']) }), ...(p['cases'] as { label: string }[]).map((c) => c.label)].join(' · ');
+            lastToast.results.push(p['success'] ? (elr ? t('fx.useGameFx.elrChange', { from: elr.from, to: elr.to }) : t('fx.useGameFx.ibLossesCleared')) : t('fx.useGameFx.elrNotRegained'));
             lastToast.tone = p['success'] ? 'good' : 'neutral';
           }
           break;
@@ -1002,45 +1059,46 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'asl.hob.hero': {
           const hero = p['hero'] as string | null;
           if (hero) {
-            unitText(hero, 'HERO', 0xffd54a, true, 'rally');
-            affected(hero, 'hero created', 'good');
+            unitText(hero, t('fx.useGameFx.heroWord'), 0xffd54a, true, 'rally');
+            affected(hero, t('fx.useGameFx.heroCreated'), 'good');
           }
           break;
         }
         case 'asl.hob.heroic':
-          unitText(p['unit'] as string, 'HEROIC', 0xffd54a, true, 'rally');
-          affected(p['unit'] as string, 'heroic', 'good');
+          unitText(p['unit'] as string, t('fx.useGameFx.heroicWord'), 0xffd54a, true, 'rally');
+          affected(p['unit'] as string, t('fx.useGameFx.heroic'), 'good');
           break;
         case 'asl.hob.hardened':
-          if (!p['accepted'] && lastToast) lastToast.results.push(`${labelOf(p['unit'] as string)}: Battle Hardening refused`);
+          if (!p['accepted'] && lastToast) lastToast.results.push(t('fx.useGameFx.hardeningRefused', { unit: labelOf(p['unit'] as string) }));
           // A Fanatic hardening exchanges no counter: said here (an exchange says it on `piece.replaced`).
           if (p['accepted'] && p['to'] === 'fanatic') {
-            unitText(p['unit'] as string, 'FANATIC', 0x9fe07a, false, 'rally');
-            affected(p['unit'] as string, 'fanatic', 'good');
+            unitText(p['unit'] as string, t('fx.useGameFx.fanaticWord'), 0x9fe07a, false, 'rally');
+            affected(p['unit'] as string, t('fx.useGameFx.fanatic'), 'good');
           }
           break;
         case 'asl.berserk':
-          unitText(p['unit'] as string, 'BERSERK', 0xff8c00, true, 'hit.break');
-          affected(p['unit'] as string, 'berserk', 'bad');
+          unitText(p['unit'] as string, t('fx.useGameFx.berserkWord'), 0xff8c00, true, 'hit.break');
+          affected(p['unit'] as string, t('fx.useGameFx.berserk'), 'bad');
           break;
         case 'asl.berserk.tc': {
           if (lastToast) {
-            lastToast.results.push(`${labelOf(p['unit'] as string)}: Berserk TC ${p['final']} vs ${p['morale']}: ${p['passed'] ? 'BERSERK' : 'stays'}`);
+            const tc = { unit: labelOf(p['unit'] as string), final: String(p['final']), morale: String(p['morale']) };
+            lastToast.results.push(p['passed'] ? t('fx.useGameFx.berserkTcPassed', tc) : t('fx.useGameFx.berserkTcStays', tc));
             lastToast.tone = p['passed'] ? 'bad' : 'neutral';
           }
           break;
         }
         case 'asl.berserk.ended':
-          unitText(p['unit'] as string, 'NO LONGER BERSERK', 0x9fe07a, false);
+          unitText(p['unit'] as string, t('fx.useGameFx.noLongerBerserk'), 0x9fe07a, false);
           break;
         case 'asl.hob.surrender':
-          unitText(p['unit'] as string, 'SURRENDERS', 0xff5f55, true, 'hit.break');
-          affected(p['unit'] as string, 'surrenders', 'bad');
+          unitText(p['unit'] as string, t('fx.useGameFx.surrendersWord'), 0xff5f55, true, 'hit.break');
+          affected(p['unit'] as string, t('fx.useGameFx.surrenders'), 'bad');
           break;
         // Full ASL Fire, rubble and wind (ASLRB B25, B24): the roll's toast says what it did, the board shows it.
         case 'asl.fire.ntc': {
           if (lastToast) {
-            lastToast.results.push(`${labelOf(p['unit'] as string)}: NTC ${p['passed'] ? 'passed' : 'failed: no Kindling attempt'}`);
+            lastToast.results.push(p['passed'] ? t('fx.useGameFx.ntcPassed', { unit: labelOf(p['unit'] as string) }) : t('fx.useGameFx.ntcFailed', { unit: labelOf(p['unit'] as string) }));
             lastToast.tone = p['passed'] ? 'good' : 'bad';
           }
           break;
@@ -1048,7 +1106,8 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'asl.entrench.attempt': {
           const dug = p['success'] as boolean;
           if (lastToast) {
-            lastToast.results.push(`${labelOf(p['unit'] as string)}: needs ≤ ${5 - (p['drm'] as number)}: ${dug ? `a FOXHOLE ${p['capacity']}S` : `no${p['labor'] !== undefined ? ` · Labor ${p['labor']}` : ''}`} · TI`);
+            const dig = { unit: labelOf(p['unit'] as string), need: 5 - (p['drm'] as number) };
+            lastToast.results.push(dug ? t('fx.useGameFx.foxhole', { ...dig, capacity: String(p['capacity']) }) : p['labor'] !== undefined ? t('fx.useGameFx.noFoxholeLabor', { ...dig, labor: String(p['labor']) }) : t('fx.useGameFx.noFoxhole', dig));
             lastToast.tone = dug ? 'good' : 'neutral';
           }
           break;
@@ -1056,7 +1115,8 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'asl.fire.kindle': {
           const flame = p['flame'] as boolean;
           if (lastToast) {
-            lastToast.results.push(`${labelOf(p['unit'] as string)}: needs ${p['needed']}${(p['drm'] as number) ? ` (${(p['drm'] as number) > 0 ? '+' : ''}${p['drm']})` : ''}: ${flame ? 'a FLAME' : 'no fire'}`);
+            const kindle = { unit: labelOf(p['unit'] as string), needed: String(p['needed']), drm: `${(p['drm'] as number) > 0 ? '+' : ''}${p['drm']}` };
+            lastToast.results.push((p['drm'] as number) ? (flame ? t('fx.useGameFx.kindleFlameDrm', kindle) : t('fx.useGameFx.kindleNoFireDrm', kindle)) : flame ? t('fx.useGameFx.kindleFlame', kindle) : t('fx.useGameFx.kindleNoFire', kindle));
             lastToast.tone = flame ? 'good' : 'neutral';
           }
           if (flame) fx.push({ id: nextId.current++, kind: 'burst', hex: hexOfLoc(p['loc'] as string), color: 0xff8c00, delay });
@@ -1064,7 +1124,11 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         }
         case 'asl.fire.attackFlame': {
           if (lastToast) {
-            lastToast.results.push(`Flame in ${hexLabel(hexOfLoc(p['loc'] as string))}: needs ${p['needed']}: ${p['flame'] ? 'a FLAME' : 'no fire'}`);
+            // The DR with its DRM and the Final DR against the Kindling Number (ASLRB B25.11, A24.32: WP's -1, the EC DRM).
+            const dr = (p['dr'] as number[]).reduce((a, b) => a + b, 0);
+            const drm = p['drm'] as number;
+            const flame = { hex: hexLabel(hexOfLoc(p['loc'] as string)), dr, drm: `${drm > 0 ? '+' : ''}${drm}`, final: dr + drm, needed: String(p['needed']) };
+            lastToast.results.push(drm ? (p['flame'] ? t('fx.useGameFx.flameInDrm', flame) : t('fx.useGameFx.noFireInDrm', flame)) : p['flame'] ? t('fx.useGameFx.flameIn', flame) : t('fx.useGameFx.noFireIn', flame));
             if (p['flame']) lastToast.tone = 'bad';
           }
           break;
@@ -1072,7 +1136,8 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'asl.fire.blazeCheck': {
           const o = p['outcome'] as string;
           if (lastToast) {
-            lastToast.results.push(`${hexLabel(hexOfLoc(p['loc'] as string))}: ${o === 'blaze' ? 'BLAZE' : o === 'out' ? 'the Flame goes out' : 'still a Flame'} (needs ${p['needed']})`);
+            const blaze = { hex: hexLabel(hexOfLoc(p['loc'] as string)), needed: String(p['needed']) };
+            lastToast.results.push(o === 'blaze' ? t('fx.useGameFx.blaze', blaze) : o === 'out' ? t('fx.useGameFx.flameOut', blaze) : t('fx.useGameFx.stillFlame', blaze));
             lastToast.tone = o === 'blaze' ? 'bad' : 'neutral';
           }
           if (o === 'blaze') fx.push({ id: nextId.current++, kind: 'burst', hex: hexOfLoc(p['loc'] as string), color: 0xe11e14, delay });
@@ -1081,27 +1146,30 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'asl.fire.spread': {
           const to = p['to'] as string;
           if (p['dr'] && lastToast) {
-            lastToast.results.push(`${hexLabel(hexOfLoc(p['from'] as string))} → ${hexLabel(hexOfLoc(to))}: ${p['flame'] ? 'SPREADS' : 'no spread'} (needs ${p['needed']})`);
+            const spread = { from: hexLabel(hexOfLoc(p['from'] as string)), to: hexLabel(hexOfLoc(to)), needed: String(p['needed']) };
+            lastToast.results.push(p['flame'] ? t('fx.useGameFx.spreads', spread) : t('fx.useGameFx.noSpread', spread));
             if (p['flame']) lastToast.tone = 'bad';
           }
-          if (p['flame']) fx.push({ id: nextId.current++, kind: 'text', hex: hexOfLoc(to), text: p['auto'] === 'gust' ? (p['far'] ? 'GUST: FIRE SPREADS 2 HEXES' : 'GUST: FIRE SPREADS') : p['auto'] === 'heavy' ? 'WIND: FIRE SPREADS' : 'FIRE SPREADS', color: 0xff8c00, delay });
+          if (p['flame']) fx.push({ id: nextId.current++, kind: 'text', hex: hexOfLoc(to), text: p['auto'] === 'gust' ? (p['far'] ? t('fx.useGameFx.gustSpreads2') : t('fx.useGameFx.gustSpreads')) : p['auto'] === 'heavy' ? t('fx.useGameFx.windSpreads') : t('fx.useGameFx.fireSpreads'), color: 0xff8c00, delay });
           break;
         }
         case 'asl.fire.eliminated': {
-          for (const u of p['units'] as string[]) unitText(u, 'LOST IN THE BLAZE', 0xff3b30, true, 'hit.kia');
+          for (const u of p['units'] as string[]) unitText(u, t('fx.useGameFx.lostInBlaze'), 0xff3b30, true, 'hit.kia');
           break;
         }
         case 'asl.fire.extinguish': {
           const o = p['outcome'] as string;
           if (lastToast) {
-            lastToast.results.push(`${hexLabel(hexOfLoc(p['loc'] as string))}: ${o === 'extinguished' ? 'FLAME OUT' : o === 'hampered' ? 'Hampered this Player Turn' : `no effect${p['labor'] !== undefined ? ` · Labor ${p['labor']}` : ''}`}`);
+            const hex = hexLabel(hexOfLoc(p['loc'] as string));
+            lastToast.results.push(o === 'extinguished' ? t('fx.useGameFx.extinguished', { hex }) : o === 'hampered' ? t('fx.useGameFx.hampered', { hex }) : p['labor'] !== undefined ? t('fx.useGameFx.extinguishNoEffectLabor', { hex, labor: String(p['labor']) }) : t('fx.useGameFx.extinguishNoEffect', { hex }));
             lastToast.tone = o === 'extinguished' ? 'good' : 'neutral';
           }
           break;
         }
         case 'asl.rubble.check': {
           if (lastToast) {
-            lastToast.results.push(`Rubble dr ${p['dr']}${(p['drm'] as number) ? ` +${p['drm']} stone` : ''} vs ${p['kia']}KIA: ${p['rubbled'] ? 'the building COLLAPSES' : 'the building stands'}`);
+            const rubble = { dr: String(p['dr']), drm: String(p['drm']), kia: String(p['kia']) };
+            lastToast.results.push((p['drm'] as number) ? (p['rubbled'] ? t('fx.useGameFx.rubbleCollapsesStone', rubble) : t('fx.useGameFx.rubbleStandsStone', rubble)) : p['rubbled'] ? t('fx.useGameFx.rubbleCollapses', rubble) : t('fx.useGameFx.rubbleStands', rubble));
             if (p['rubbled']) lastToast.tone = 'bad';
           }
           break;
@@ -1110,20 +1178,21 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const hex = p['hex'] as HexId;
           snd('building.collapse', delay);
           fx.push({ id: nextId.current++, kind: 'burst', hex, color: 0xb0b0b0, delay });
-          fx.push({ id: nextId.current++, kind: 'text', hex, text: p['by'] === 'falling' ? 'FALLING RUBBLE' : 'COLLAPSE', color: 0xd0d0d0, delay, big: true });
+          fx.push({ id: nextId.current++, kind: 'text', hex, text: p['by'] === 'falling' ? t('fx.useGameFx.fallingRubble') : t('fx.useGameFx.collapse'), color: 0xd0d0d0, delay, big: true });
           delay += 600;
           break;
         }
         case 'asl.rubble.falling': {
           if (lastToast) {
-            lastToast.results.push(`Falling rubble from ${hexLabel(p['hex'] as string)}: colored ${(p['dr'] as number[])[1]}${(p['drm'] as number) ? ` +${p['drm']}` : ''}: ${p['falls'] ? `FALLS into ${hexLabel((p['to'] as string | undefined) ?? '')}` : 'stays'}`);
+            const falling = { hex: hexLabel(p['hex'] as string), dr: String((p['dr'] as number[])[1]), drm: String(p['drm']), to: hexLabel((p['to'] as string | undefined) ?? '') };
+            lastToast.results.push((p['drm'] as number) ? (p['falls'] ? t('fx.useGameFx.rubbleFallsDrm', falling) : t('fx.useGameFx.rubbleStaysDrm', falling)) : p['falls'] ? t('fx.useGameFx.rubbleFalls', falling) : t('fx.useGameFx.rubbleStays', falling));
             if (p['falls']) lastToast.tone = 'bad';
           }
           break;
         }
         case 'asl.wind.changeDr': {
           if (lastToast) {
-            lastToast.results.push(p['gusts'] ? 'GUSTS this Player Turn' : p['change'] !== null ? 'the wind changes' : 'no change');
+            lastToast.results.push(p['gusts'] ? t('fx.useGameFx.gusts') : p['change'] !== null ? t('fx.useGameFx.windChanges') : t('fx.useGameFx.noWindChange'));
             if (p['gusts']) lastToast.tone = 'bad';
           }
           break;
@@ -1136,11 +1205,11 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           // A "?" taken off the board is no casualty (ASLRB A12.11): no ELIMINATED text, no kill sound, no chip on the DR's card.
           if (pc && isCz(pc)) break;
           if (pc && pc.loc.kind === 'eliminated' && (pc.defId.includes('.L') || !/sw/.test(id))) {
-            unitText(id, 'ELIMINATED', 0xff3b30, true, 'hit.kia');
-            affected(id, 'eliminated', 'bad');
+            unitText(id, t('fx.useGameFx.eliminated'), 0xff3b30, true, 'hit.kia');
+            affected(id, t('fx.useGameFx.eliminatedChip'), 'bad');
           }
           // A FT removed on its breakdown DR (SK1 4.2; ASLRB A22.5): on the toast of the DR that removed it, as in the log.
-          if (pc && lastToast && /removed/.test(String(p['reason'] ?? '')) && (defOf(env, pc) as { type?: string }).type === 'FT') lastToast.results.push(`${chip(id).label} removed (breakdown: Original DR ≥ its X#)`);
+          if (pc && lastToast && /removed/.test(String(p['reason'] ?? '')) && (defOf(env, pc) as { type?: string }).type === 'FT') lastToast.results.push(t('fx.useGameFx.ftRemoved', { weapon: chip(id).label }));
           break;
         }
         case 'piece.tagged': {
@@ -1156,8 +1225,8 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
             // (a repair has its own event below).
             const mg = vehicleMgHolder(id);
             if (mg && tags['malf'] === true) {
-              unitText(mg.vehicle, `${mg.type} MALFUNCTION`, 0xff8a65, true, 'hit.break');
-              affected(mg.vehicle, `${mg.type} malfunctioned`, 'bad');
+              unitText(mg.vehicle, t('fx.useGameFx.mgMalfunction', { weapon: mg.type }), 0xff8a65, true, 'hit.break');
+              affected(mg.vehicle, t('fx.useGameFx.mgMalfunctioned', { weapon: mg.type }), 'bad');
             } else if (!mg) face(id, tags['malf'] === true ? 'malf' : 'repaired');
           }
           break;
@@ -1166,15 +1235,15 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           // RPh repair of a vehicle's MA or MG (SK4 3.1 c, 7.8): a dr of 1 repairs, a 6 disables it for good.
           const vehicle = p['vehicle'] as PieceId;
           const weapon = p['weapon'] as PieceId | 'ma';
-          const what = weapon === 'ma' ? 'MA' : (vehicleMgHolder(weapon)?.type ?? 'MG');
+          const what = weapon === 'ma' ? t('fx.useGameFx.ma') : (vehicleMgHolder(weapon)?.type ?? t('fx.useGameFx.mg'));
           const result = p['result'] as 'repaired' | 'disabled' | 'none';
           if (result === 'repaired') {
-            unitText(vehicle, `${what} REPAIRED`, 0x9fe07a, true);
-            affected(vehicle, `${what} repaired`, 'good');
+            unitText(vehicle, t('fx.useGameFx.repairedWord', { weapon: what }), 0x9fe07a, true);
+            affected(vehicle, t('fx.useGameFx.repaired', { weapon: what }), 'good');
           } else if (result === 'disabled') {
-            unitText(vehicle, `${what} DISABLED`, 0xff3b30, true, 'hit.break');
-            affected(vehicle, `${what} disabled${weapon === 'ma' ? ' · Recalled' : ''}`, 'bad');
-          } else affected(vehicle, `${what} still malfunctioned`);
+            unitText(vehicle, t('fx.useGameFx.disabledWord', { weapon: what }), 0xff3b30, true, 'hit.break');
+            affected(vehicle, weapon === 'ma' ? t('fx.useGameFx.disabledRecalled', { weapon: what }) : t('fx.useGameFx.disabled', { weapon: what }), 'bad');
+          } else affected(vehicle, t('fx.useGameFx.stillMalfunctioned', { weapon: what }));
           break;
         }
         case 'sk1.cc.attack': {
@@ -1185,7 +1254,7 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           delay += 500;
           const toast = ccToasts[p['side'] as string] ?? lastToast;
           if (toast) {
-            toast.detail = `${p['odds']} · kill ≤ ${p['kill']}`;
+            toast.detail = t('fx.useGameFx.ccOdds', { odds: String(p['odds']), kill: String(p['kill']) });
             toast.results.push(String(p['result']));
           }
           break;
@@ -1200,7 +1269,7 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
             face(p['id'] as string, 'rallied');
             // A squad deployed at setup is part of placing the force: nothing to call out.
             if (p['reason'] === 'recombine' || state.phase !== 'setup') {
-              const word = p['reason'] === 'recombine' ? 'recombined' : 'deployed';
+              const word = p['reason'] === 'recombine' ? t('fx.useGameFx.recombined') : t('fx.useGameFx.deployed');
               unitText(p['id'] as string, word.toUpperCase(), 0x9fe07a, false, 'ui.flip');
               affected(p['id'] as string, word, 'good');
             }
@@ -1209,8 +1278,8 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           // Full ASL Battle Hardening (ASLRB A15.3): an exchange for a better unit, unbroken and unpinned.
           if (p['reason'] === 'bh') {
             face(p['id'] as string, 'rallied');
-            unitText(p['id'] as string, 'BATTLE HARDENED', 0x9fe07a, false, 'rally');
-            affected(p['id'] as string, 'battle hardened', 'good');
+            unitText(p['id'] as string, t('fx.useGameFx.battleHardenedWord'), 0x9fe07a, false, 'rally');
+            affected(p['id'] as string, t('fx.useGameFx.battleHardened'), 'good');
             break;
           }
           // Full ASL: a leader made a Commissar at setup (ASLRB A25.22): an exchange the owner chose.
@@ -1219,32 +1288,32 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
             const wheel = WHEEL_TIMING[level];
             delay = Math.max(delay, wheel.enter + wheel.holdTurn + wheel.exit);
             face(p['id'] as string, 'rallied');
-            unitText(p['id'] as string, 'COMMISSAR', 0xff6b5a, false, 'ui.flip');
+            unitText(p['id'] as string, t('fx.useGameFx.commissar'), 0xff6b5a, false, 'ui.flip');
             break;
           }
           face(p['id'] as string, 'reduced');
           // Full ASL: a unit failing to rally under a Commissar is Replaced by the next lower one (ASLRB A25.222).
           if (p['reason'] === 'commissar') {
-            unitText(p['id'] as string, 'COMMISSAR', 0xff6b5a, false, 'hit.break');
+            unitText(p['id'] as string, t('fx.useGameFx.commissar'), 0xff6b5a, false, 'hit.break');
             const was = counters[p['from'] as string];
             const now = counters[p['defId'] as string];
-            if (lastToast && !hiddenFrom(p['id'] as string)) lastToast.results.push(`${was ? defLabel(was) : String(p['from'] ?? '')} → ${now ? defLabel(now) : String(p['defId'])}: Replaced under the Commissar (ASLRB A25.222)`);
-            affected(p['id'] as string, 'replaced', 'bad');
+            if (lastToast && !hiddenFrom(p['id'] as string)) lastToast.results.push(t('fx.useGameFx.commissarReplaced', { from: was ? defLabel(was) : String(p['from'] ?? ''), to: now ? defLabel(now) : String(p['defId']) }));
+            affected(p['id'] as string, t('fx.useGameFx.replaced'), 'bad');
             break;
           }
           // An ELR replacement is not a Casualty Reduction: its own event (next) says what happened; nor is a Japanese Step
           // Reduction (its check's outcome already said so, SK4 8.1.2).
           if (p['reason'] === 'elr' || p['reason'] === 'step') break;
-          unitText(p['id'] as string, p['reason'] === 'rally' ? 'REPLACED' : 'REDUCED', 0xff8a65, false, 'hit.break');
-          affected(p['id'] as string, 'reduced', 'bad');
+          unitText(p['id'] as string, p['reason'] === 'rally' ? t('fx.useGameFx.replacedWord') : t('fx.useGameFx.reduced'), 0xff8a65, false, 'hit.break');
+          affected(p['id'] as string, t('fx.useGameFx.reducedChip'), 'bad');
           break;
         case 'sk1.elr': {
           const unit = p['unit'] as string;
           const was = counters[p['from'] as string];
           const from = was ? `${NATION[was.nationality] ?? was.nationality} ${defLabel(was)}` : (p['from'] as string);
-          unitText(unit, 'ELR', 0xff8a65);
-          if (lastToast) lastToast.results.push(`${from} → ${labelOf(unit)}: ELR replacement (failed by ${p['failedBy']}, ELR ${p['elr']})`);
-          affected(unit, 'elr', 'bad');
+          unitText(unit, t('fx.useGameFx.elrWord'), 0xff8a65);
+          if (lastToast) lastToast.results.push(t('fx.useGameFx.elrReplacement', { from, to: labelOf(unit), failedBy: String(p['failedBy']), elr: String(p['elr']) }));
+          affected(unit, t('fx.useGameFx.elrChip'), 'bad');
           break;
         }
         case 'piece.moved': {
@@ -1270,12 +1339,12 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const ammo = p['ammo'] as string | undefined;
           // The Gun never had the Special Ammo it announced: it has not fired (SK4 6.2).
           if (outcome === 'noAmmo') {
-            fx.push({ id: nextId.current++, kind: 'text', hex: hexOfPiece(state, weapon) ?? target, text: `NO ${ammo === 'SMOKE' ? 'SMOKE' : ammo ?? 'AMMO'}`, color: 0xb0b0b0, delay: 0, big: true });
+            fx.push({ id: nextId.current++, kind: 'text', hex: hexOfPiece(state, weapon) ?? target, text: ammo === 'SMOKE' ? t('fx.useGameFx.noSmokeWord') : ammo === undefined ? t('fx.useGameFx.noAmmoWord') : t('fx.useGameFx.noAmmoKindWord', { ammo }), color: 0xb0b0b0, delay: 0, big: true });
             snd('hit.none', 0);
             delay = 450;
             if (lastToast) {
               lastToast.target = hexLabel(target);
-              lastToast.results.push(`no ${ammo === 'SMOKE' ? 'Smoke' : ammo} (not fired)`);
+              lastToast.results.push(ammo === 'SMOKE' ? t('fx.useGameFx.noSmokeNotFired') : t('fx.useGameFx.noAmmoNotFired', { ammo: String(ammo) }));
               lastToast.tone = 'neutral';
             }
             break;
@@ -1284,7 +1353,7 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           ordnanceFired.add(weapon);
           const from = hexOfPiece(state, weapon);
           if (from) fx.push({ id: nextId.current++, kind: 'tracer', from: [from], to: target, color: hit ? 0xffc85a : 0xb0b0b0, ...sideOf([weapon]) });
-          fx.push({ id: nextId.current++, kind: 'text', hex: target, text: hit && (ammo === 'SMOKE' || ammo === 'WP') ? (ammo === 'WP' ? 'WP' : 'SMOKE') : outcome === 'ch' ? 'CRITICAL HIT!' : hit ? 'HIT' : 'MISS', color: outcome === 'ch' ? 0xff5f55 : hit ? 0xffb347 : 0xa8b098, delay: 250, big: hit });
+          fx.push({ id: nextId.current++, kind: 'text', hex: target, text: hit && (ammo === 'SMOKE' || ammo === 'WP') ? (ammo === 'WP' ? t('fx.useGameFx.wp') : t('fx.useGameFx.smokeWord')) : outcome === 'ch' ? t('fx.useGameFx.criticalHitWord') : hit ? t('fx.useGameFx.hit') : t('fx.useGameFx.missWord'), color: outcome === 'ch' ? 0xff5f55 : hit ? 0xffb347 : 0xa8b098, delay: 250, big: hit });
           // The weapon fires; a moment later the round arrives: Smoke or WP bursts, AP rings off the
           // armor it hit, HE explodes, and a miss tears past to land beyond.
           const wpn = state.pieces[weapon];
@@ -1299,12 +1368,26 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           if (lastToast) {
             const drm = p['drm'] as number;
             const notes = ((p['explain'] as { label?: string }[] | undefined) ?? []).map((x) => x.label).filter(Boolean).join(', ');
-            lastToast.detail = `${p['intensive'] ? 'Intensive Fire · ' : ''}${p['targetType']}${ammo && ammo !== 'HE' ? ` · ${ammo === 'SMOKE' ? 'Smoke' : ammo}` : ''} · range ${p['range']} · TH ${p['th']}${p['red'] ? ' (red)' : ''} · DRM ${drm >= 0 ? '+' : ''}${drm}${notes ? ` (${notes})` : ''}`;
+            const signed = `${drm >= 0 ? '+' : ''}${drm}`;
+            lastToast.detail = [
+              ...(p['intensive'] ? [t('fx.useGameFx.intensiveFire')] : []),
+              String(p['targetType']),
+              ...(ammo && ammo !== 'HE' ? [ammo === 'SMOKE' ? t('fx.useGameFx.smoke') : ammo] : []),
+              t('fx.useGameFx.range', { range: String(p['range']) }),
+              p['red'] ? t('fx.useGameFx.toHitRed', { th: String(p['th']) }) : t('fx.useGameFx.toHit', { th: String(p['th']) }),
+              notes ? t('fx.useGameFx.drmMods', { drm: signed, mods: notes }) : t('fx.useGameFx.drm', { drm: signed }),
+            ].join(' · ');
             // A Gun shows its crew beside it; a vehicle's Main Armament is the vehicle itself, shown once.
             const firer = p['firer'] as PieceId | undefined;
             lastToast.firers = [chip(weapon), ...(firer && firer !== weapon ? [chip(firer)] : [])];
             lastToast.target = hexLabel(target);
-            lastToast.results.push(hit && (ammo === 'SMOKE' || ammo === 'WP') ? `${ammo === 'WP' ? 'WP' : 'Smoke'} placed${outcome === 'ch' ? ' (Critical Hit)' : ''}` : outcome === 'ch' ? 'CRITICAL HIT' : hit ? 'HIT' : 'miss');
+            lastToast.results.push(
+              hit && (ammo === 'SMOKE' || ammo === 'WP')
+                ? ammo === 'WP'
+                  ? outcome === 'ch' ? t('fx.useGameFx.wpShotCritical') : t('fx.useGameFx.wpShot')
+                  : outcome === 'ch' ? t('fx.useGameFx.smokeShotCritical') : t('fx.useGameFx.smokeShot')
+                : outcome === 'ch' ? t('fx.useGameFx.criticalHit') : hit ? t('fx.useGameFx.hit') : t('fx.useGameFx.miss'),
+            );
             lastToast.tone = hit ? 'bad' : 'neutral';
           }
           break;
@@ -1315,7 +1398,7 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const from = hexOfPiece(state, weapon);
           if (from) {
             fx.push({ id: nextId.current++, kind: 'tracer', from: [from], to: target, color: 0xff4040, ...sideOf([weapon]) });
-            fx.push({ id: nextId.current++, kind: 'text', hex: from, text: 'NO LOS', color: 0xff6a6a, delay: 350, big: true });
+            fx.push({ id: nextId.current++, kind: 'text', hex: from, text: t('fx.useGameFx.noLos'), color: 0xff6a6a, delay: 350, big: true });
           }
           snd('hit.none', 400);
           delay = 450;
@@ -1326,32 +1409,32 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const kept = p['kept'] as boolean;
           const why = p['why'] as string | null;
           if (kept) {
-            lastToast.detail = `${lastToast.detail ?? ''} · keeps ROF`;
-            rofKept([p['weapon'] as PieceId], `coloured dr ${p['colored']}: keeps ROF (ASLRB C2.24)`);
+            lastToast.detail = `${lastToast.detail ?? ''} · ${t('fx.useGameFx.keepsRof')}`;
+            rofKept([p['weapon'] as PieceId], t('fx.useGameFx.gunRofKeptWhy', { dr: String(p['colored']) }));
           }
-          else if (why && why !== 'exceeded') lastToast.detail = `${lastToast.detail ?? ''} · loses ROF: ${gunRofLossText(why)}`;
+          else if (why && why !== 'exceeded') lastToast.detail = `${lastToast.detail ?? ''} · ${t('fx.useGameFx.losesRof', { why: gunRofLossText(why) })}`;
           break;
         }
         case 'sk2.acquired': {
           if (!lastToast) break;
-          lastToast.results.push(`acquired (-${p['level']})`);
+          lastToast.results.push(t('fx.useGameFx.acquired', { level: String(p['level']) }));
           break;
         }
         case 'sk2.gun.malf': {
           const gun = p['gun'] as PieceId;
-          unitText(gun, p['removed'] ? 'GUN REMOVED' : 'GUN MALFUNCTION', 0xff8a65, true, 'hit.break');
-          affected(gun, p['removed'] ? 'removed' : 'malfunctioned', 'bad');
+          unitText(gun, p['removed'] ? t('fx.useGameFx.gunRemoved') : t('fx.useGameFx.gunMalfunction'), 0xff8a65, true, 'hit.break');
+          affected(gun, p['removed'] ? t('fx.useGameFx.removed') : t('fx.useGameFx.malfunctioned'), 'bad');
           break;
         }
         case 'sk2.gun.destroyed': {
           const gun = p['gun'] as PieceId;
-          unitText(gun, 'GUN DESTROYED', 0xff3b30, true, 'hit.kia');
-          affected(gun, 'destroyed', 'bad');
+          unitText(gun, t('fx.useGameFx.gunDestroyed'), 0xff3b30, true, 'hit.kia');
+          affected(gun, t('fx.useGameFx.destroyed'), 'bad');
           break;
         }
         case 'sk2.gun.captured': {
           const gun = p['gun'] as PieceId;
-          unitText(gun, 'CAPTURED', 0xffc85a, true, 'ui.place');
+          unitText(gun, t('fx.useGameFx.captured'), 0xffc85a, true, 'ui.place');
           break;
         }
         case 'sk2.gun.ca':
@@ -1366,10 +1449,10 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'sk2.gun.manhandle': {
           const gun = p['gun'] as PieceId;
           const outcome = p['outcome'] as string;
-          unitText(gun, outcome === 'failed' ? 'STUCK' : outcome === 'stopped' ? 'PUSHED (STOPS)' : 'PUSHED', outcome === 'failed' ? 0xff8a65 : 0x9fe07a, false, outcome === 'failed' ? 'ui.deny' : 'move.step');
+          unitText(gun, outcome === 'failed' ? t('fx.useGameFx.stuck') : outcome === 'stopped' ? t('fx.useGameFx.pushedStops') : t('fx.useGameFx.pushed'), outcome === 'failed' ? 0xff8a65 : 0x9fe07a, false, outcome === 'failed' ? 'ui.deny' : 'move.step');
           if (lastToast) {
-            lastToast.detail = `M${p['m']} · DRM ${(p['drm'] as number) >= 0 ? '+' : ''}${p['drm']}`;
-            lastToast.results.push(outcome === 'failed' ? 'the Gun does not move' : outcome === 'stopped' ? 'moved, and stops' : 'moved');
+            lastToast.detail = t('fx.useGameFx.manhandleDetail', { m: String(p['m']), drm: `${(p['drm'] as number) >= 0 ? '+' : ''}${p['drm']}` });
+            lastToast.results.push(outcome === 'failed' ? t('fx.useGameFx.gunDoesNotMove') : outcome === 'stopped' ? t('fx.useGameFx.movedStops') : t('fx.useGameFx.moved'));
             lastToast.tone = outcome === 'failed' ? 'bad' : 'good';
           }
           break;
@@ -1386,20 +1469,21 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           if (p['ammo'] === 'FT' && !(lastToast && ftHeard.has(lastToast))) for (const w of weaponSounds([p['weapon'] as PieceId])) snd(w.name, 0, w.params);
           // A MOL: below the Final TK# a burning wreck, equal eliminated (A22.612).
           const tkDr = ((p['dr'] as number[] | null) ?? []).reduce((a, b) => a + b, 0);
-          const killText = mol ? (tkDr < (tk ?? 0) ? 'BURNING WRECK' : 'ELIMINATED') : 'DESTROYED';
+          const killText = mol ? (tkDr < (tk ?? 0) ? t('fx.useGameFx.burningWreck') : t('fx.useGameFx.eliminated')) : t('fx.useGameFx.destroyedWord');
           if (lastToast) {
             const aerial = p['ammo'] === 'DC' && dcAerial === target;
-            lastToast.label = `${mol ? 'MOL ' : p['ammo'] === 'FT' ? 'Flamethrower ' : ''}To Kill: ${aerial ? 'Aerial AF' : `${p['location']} ${p['facing']}`}`;
-            lastToast.detail = tk === null ? `${p['ammo']} has no To Kill number` : flame ? flameTkDetail(p) : `${p['ammo']}${p['ch'] ? ' Critical Hit ×2' : ''} TK ${p['modifiedTk']} − ${aerial ? 'Aerial ' : ''}AF ${p['af']} = Final TK ${tk} · kills below ${tk}`;
+            const aim = aerial ? t('fx.useGameFx.aerialAf') : `${p['location']} ${p['facing']}`;
+            lastToast.label = mol ? t('fx.useGameFx.molToKill', { aim }) : p['ammo'] === 'FT' ? t('fx.useGameFx.ftToKill', { aim }) : t('fx.useGameFx.toKill', { aim });
+            const tkd = { ammo: String(p['ammo']), tk: String(p['modifiedTk']), af: String(p['af']), final: tk ?? 0 };
+            lastToast.detail = tk === null ? t('fx.useGameFx.noTkNumber', { ammo: String(p['ammo']) }) : flame ? flameTkDetail(p) : p['ch'] ? (aerial ? t('fx.useGameFx.tkDetailCriticalAerial', tkd) : t('fx.useGameFx.tkDetailCritical', tkd)) : aerial ? t('fx.useGameFx.tkDetailAerial', tkd) : t('fx.useGameFx.tkDetail', tkd);
             lastToast.target = chip(target).label;
-            lastToast.results.push(
-              `${flame ? `${chip(target).label}: ` : ''}${result === 'kill' ? killText : result === 'immobilized' ? 'IMMOBILIZED' : result === 'shock' ? 'SHOCK' : result === 'stun' ? (p['stunned'] === 'STUN' ? 'STUN' : 'Stun') : result === 'possibleShock' ? (p['shocked'] ? 'Possible Shock: crew fails → SHOCK' : 'Possible Shock: crew holds') : result === 'dud' ? 'dud (12)' : 'no effect'}`,
-            );
+            const word = result === 'kill' ? killText : result === 'immobilized' ? t('fx.useGameFx.immobilizedWord') : result === 'shock' ? t('fx.useGameFx.shockWord') : result === 'stun' ? (p['stunned'] === 'STUN' ? t('fx.useGameFx.stunWord') : t('fx.useGameFx.stun')) : result === 'possibleShock' ? (p['shocked'] ? t('fx.useGameFx.possibleShockFails') : t('fx.useGameFx.possibleShockHolds')) : result === 'dud' ? t('fx.useGameFx.dud') : t('fx.useGameFx.noEffect');
+            lastToast.results.push(flame ? t('fx.useGameFx.unitResult', { unit: chip(target).label, result: word }) : word);
             lastToast.tone = result === 'none' || result === 'dud' || (result === 'possibleShock' && !p['shocked']) ? 'neutral' : 'bad';
           }
           // The AFV's chip under a flame or DC attack's toast: its result is on the line above, not again under the counter.
           const once = flame || p['ammo'] === 'DC';
-          affected(target, once ? undefined : result === 'kill' ? 'destroyed' : result === 'none' || result === 'dud' ? undefined : result, result === 'none' || result === 'dud' ? undefined : 'bad');
+          affected(target, once ? undefined : result === 'kill' ? t('fx.useGameFx.destroyed') : result === 'none' || result === 'dud' ? undefined : result, result === 'none' || result === 'dud' ? undefined : 'bad');
           if (result === 'kill') snd('hit.kia', 0);
           else if (result !== 'none' && result !== 'dud') snd('hit.break', 200);
           break;
@@ -1407,11 +1491,11 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'sk3.paatc': {
           const unit = p['unit'] as PieceId;
           const passed = p['passed'] as boolean;
-          unitText(unit, passed ? 'PAATC PASSED' : 'PAATC FAILED · PINNED', passed ? 0x9fe07a : 0xff8a65, !passed, passed ? 'ui.flip' : 'ui.deny');
+          unitText(unit, passed ? t('fx.useGameFx.paatcPassed') : t('fx.useGameFx.paatcFailed'), passed ? 0x9fe07a : 0xff8a65, !passed, passed ? 'ui.flip' : 'ui.deny');
           if (lastToast) {
-            lastToast.label = `PAATC: ${chip(unit).label} vs ${chip(p['vehicle'] as PieceId).label}`;
-            lastToast.detail = `morale ${p['morale']}${(p['drm'] as number) ? ` · DRM ${(p['drm'] as number) > 0 ? '+' : ''}${p['drm']}` : ''}`;
-            lastToast.results.push(passed ? 'passes' : 'fails: pinned');
+            lastToast.label = t('fx.useGameFx.paatcLabel', { unit: chip(unit).label, vehicle: chip(p['vehicle'] as PieceId).label });
+            lastToast.detail = (p['drm'] as number) ? t('fx.useGameFx.paatcMoraleDrm', { morale: String(p['morale']), drm: `${(p['drm'] as number) > 0 ? '+' : ''}${p['drm']}` }) : t('fx.useGameFx.paatcMorale', { morale: String(p['morale']) });
+            lastToast.results.push(passed ? t('fx.useGameFx.passes') : t('fx.useGameFx.failsPinned'));
             lastToast.tone = passed ? 'good' : 'bad';
             lastToast.units = [chip(unit)];
           }
@@ -1422,14 +1506,16 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const result = p['result'] as string;
           if (hex) {
             fx.push({ id: nextId.current++, kind: 'burst', hex, color: 0xff6a3a, delay });
-            fx.push({ id: nextId.current++, kind: 'text', hex, text: result === 'eliminated' ? 'DESTROYED' : result === 'immobilized' ? 'IMMOBILIZED' : result === 'casualtyReduction' ? 'CASUALTY REDUCTION' : 'NO EFFECT', color: 0xffa070, delay: delay + 150, big: true });
+            fx.push({ id: nextId.current++, kind: 'text', hex, text: result === 'eliminated' ? t('fx.useGameFx.destroyedWord') : result === 'immobilized' ? t('fx.useGameFx.immobilizedWord') : result === 'casualtyReduction' ? t('fx.useGameFx.casualtyReductionWord') : t('fx.useGameFx.noEffectWord'), color: 0xffa070, delay: delay + 150, big: true });
             snd('cc', delay);
             delay += 500;
           }
           if (lastToast) {
-            lastToast.label = `${p['reaction'] ? 'CC Reaction Fire' : 'Close Combat'} vs ${chip(p['vehicle'] as PieceId).label}`;
-            lastToast.detail = `CCV ${p['ccv']} · DRM ${(p['drm'] as number) >= 0 ? '+' : ''}${p['drm']}${p['third'] !== undefined ? ` · third die ${p['third']}` : ''}`;
-            lastToast.results.push(result === 'eliminated' ? 'DESTROYED' : result === 'immobilized' ? 'IMMOBILIZED' : result === 'casualtyReduction' ? 'original 12: Casualty Reduction' : 'no effect');
+            const vehicle = chip(p['vehicle'] as PieceId).label;
+            lastToast.label = p['reaction'] ? t('fx.useGameFx.ccReactionVs', { vehicle }) : t('fx.useGameFx.ccVs', { vehicle });
+            const ccv = { ccv: String(p['ccv']), drm: `${(p['drm'] as number) >= 0 ? '+' : ''}${p['drm']}` };
+            lastToast.detail = p['third'] !== undefined ? t('fx.useGameFx.ccvDetailThird', { ...ccv, third: String(p['third']) }) : t('fx.useGameFx.ccvDetail', ccv);
+            lastToast.results.push(result === 'eliminated' ? t('fx.useGameFx.destroyedWord') : result === 'immobilized' ? t('fx.useGameFx.immobilizedWord') : result === 'casualtyReduction' ? t('fx.useGameFx.original12CasualtyReduction') : t('fx.useGameFx.noEffect'));
             lastToast.tone = result === 'none' ? 'neutral' : result === 'casualtyReduction' ? 'bad' : 'good';
           }
           break;
@@ -1438,30 +1524,31 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           dcAerial = p['aerialAf'] !== undefined ? (p['vehicle'] as PieceId) : null;
           if (lastToast) {
             const r = p['result'] as string;
-            lastToast.label = `${p['thrown'] ? 'Thrown DC: Position DR' : 'DC placement'} vs ${chip(p['vehicle'] as PieceId).label}`;
-            lastToast.detail = `DRM ${(p['drm'] as number) >= 0 ? '+' : ''}${p['drm']} · ${p['final']}`;
-            lastToast.results.push(r === 'armor' ? (p['aerialAf'] !== undefined ? `against the Aerial AF ${p['aerialAf']}` : 'against the armor') : r === 'crew' ? 'on the CE crew only' : 'Area Fire on the others, the AFV is spared');
+            const vehicle = chip(p['vehicle'] as PieceId).label;
+            lastToast.label = p['thrown'] ? t('fx.useGameFx.thrownDcVs', { vehicle }) : t('fx.useGameFx.dcPlacementVs', { vehicle });
+            lastToast.detail = t('fx.useGameFx.drmFinal', { drm: `${(p['drm'] as number) >= 0 ? '+' : ''}${p['drm']}`, final: String(p['final']) });
+            lastToast.results.push(r === 'armor' ? (p['aerialAf'] !== undefined ? t('fx.useGameFx.againstAerialAf', { af: String(p['aerialAf']) }) : t('fx.useGameFx.againstArmor')) : r === 'crew' ? t('fx.useGameFx.ceCrewOnly') : t('fx.useGameFx.afvSpared'));
           }
           break;
         }
         case 'sk3.vehicle.wrecked': {
           const v = p['vehicle'] as PieceId;
-          unitText(v, 'KNOCKED OUT', 0xff3b30, true, 'fire.explosion');
+          unitText(v, t('fx.useGameFx.knockedOut'), 0xff3b30, true, 'fire.explosion');
           face(v, 'wrecked');
           break;
         }
         case 'sk3.vehicle.status': {
           const v = p['vehicle'] as PieceId;
           const st = p['status'] as string;
-          const label = st === 'immobilized' ? 'IMMOBILIZED' : st === 'shock' ? 'SHOCK' : st === 'stun' ? 'Stun' : st === 'STUN' ? 'STUN · RECALL' : st === 'bu' ? 'BUTTONS UP' : st === 'uk' ? 'UNCONFIRMED KILL' : 'RECOVERED';
+          const label = st === 'immobilized' ? t('fx.useGameFx.immobilizedWord') : st === 'shock' ? t('fx.useGameFx.shockWord') : st === 'stun' ? t('fx.useGameFx.stun') : st === 'STUN' ? t('fx.useGameFx.stunRecallWord') : st === 'bu' ? t('fx.useGameFx.buttonsUp') : st === 'uk' ? t('fx.useGameFx.unconfirmedKill') : t('fx.useGameFx.recovered');
           unitText(v, label, st === 'bu' || st === 'recovered' ? 0xffe066 : 0xff8a65, st !== 'bu', st === 'bu' || st === 'recovered' ? 'ui.flip' : 'hit.break');
           break;
         }
         case 'sk3.vehicle.check': {
           if (lastToast) {
-            lastToast.label = `${p['kind']} for the crew of ${chip(p['vehicle'] as PieceId).label}`;
-            lastToast.detail = `crew morale ${p['morale']}${p['mod'] ? ` · +${p['mod']}` : ''}`;
-            lastToast.results.push(p['passed'] ? 'passes' : 'fails');
+            lastToast.label = t('fx.useGameFx.crewCheck', { check: String(p['kind']), vehicle: chip(p['vehicle'] as PieceId).label });
+            lastToast.detail = p['mod'] ? t('fx.useGameFx.crewMoraleMod', { morale: String(p['morale']), mod: `${(p['mod'] as number) > 0 ? '+' : ''}${p['mod']}` }) : t('fx.useGameFx.crewMorale', { morale: String(p['morale']) });
+            lastToast.results.push(p['passed'] ? t('fx.useGameFx.passes') : t('fx.useGameFx.fails'));
             lastToast.tone = p['passed'] ? 'good' : 'bad';
             lastToast.units = [chip(p['vehicle'] as PieceId)];
           }
@@ -1469,16 +1556,17 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         }
         // Full ASL Thrown and Set DC (ASLRB A23.4, A23.6, A23.7, A23.71, A9.74): what each roll did, on its toast.
         case 'asl.dc.throw': {
-          const t = p['target'] as string;
-          unitText(p['thrower'] as string, 'THROWS DC', 0xffa040);
-          fx.push({ id: nextId.current++, kind: 'text', hex: hexOfLoc(t), text: 'DC', color: 0xffa040, delay });
+          const loc = p['target'] as string;
+          unitText(p['thrower'] as string, t('fx.useGameFx.throwsDc'), 0xffa040);
+          fx.push({ id: nextId.current++, kind: 'text', hex: hexOfLoc(loc), text: t('fx.useGameFx.dc'), color: 0xffa040, delay });
           break;
         }
         case 'asl.dc.malfunction':
         case 'asl.dc.setMalfunction': {
           const set = e.type === 'asl.dc.setMalfunction';
           if (lastToast) {
-            lastToast.results.push(set ? `MALFUNCTION: DR ${(p['dr'] as number[]).reduce((a, b) => a + b, 0)}${p['enemies'] ? ` +${p['enemies']} (enemy units there)` : ''} ≥ X# ${p['x']}; the Set DC is removed, no attack` : `MALFUNCTION: DR ≥ X# ${p['x']}; the DC is removed, no attack`);
+            const malf = { dr: (p['dr'] as number[]).reduce((a, b) => a + b, 0), enemies: String(p['enemies']), x: String(p['x']) };
+            lastToast.results.push(set ? (p['enemies'] ? t('fx.useGameFx.setDcMalfunctionEnemies', malf) : t('fx.useGameFx.setDcMalfunction', malf)) : t('fx.useGameFx.dcMalfunction', { x: malf.x }));
             lastToast.tone = 'bad';
           }
           snd('ui.deny', delay);
@@ -1486,9 +1574,12 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         }
         case 'asl.dc.detonate': {
           if (lastToast) {
-            lastToast.label = `Set DC NTC${p['detonator'] ? ` for ${chip(p['detonator'] as PieceId).label}` : ''}`;
-            if (p['morale'] !== undefined) lastToast.detail = `DR ≤ ${(p['morale'] as number) - ((p['drm'] as number | undefined) ?? 0)} (Morale ${p['morale']}${p['drm'] ? `, ${(p['drm'] as number) > 0 ? '+' : ''}${p['drm']}` : ''})`;
-            lastToast.results.push(p['passed'] ? 'passes: the Set DC detonates' : 'fails: no detonation (a SW use all the same)');
+            lastToast.label = p['detonator'] ? t('fx.useGameFx.setDcNtcFor', { unit: chip(p['detonator'] as PieceId).label }) : t('fx.useGameFx.setDcNtc');
+            if (p['morale'] !== undefined) {
+              const ntc = { need: (p['morale'] as number) - ((p['drm'] as number | undefined) ?? 0), morale: String(p['morale']), drm: `${(p['drm'] as number) > 0 ? '+' : ''}${p['drm']}` };
+              lastToast.detail = p['drm'] ? t('fx.useGameFx.ntcNeedDrm', ntc) : t('fx.useGameFx.ntcNeed', ntc);
+            }
+            lastToast.results.push(p['passed'] ? t('fx.useGameFx.detonates') : t('fx.useGameFx.noDetonation'));
             lastToast.tone = p['passed'] ? 'good' : 'bad';
           }
           break;
@@ -1496,16 +1587,16 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'asl.dc.setDr': {
           // Its dr is secret when the setter is unseen (ASLRB A12.1): only the toast of that dr takes the result.
           if (lastToast && p['dr'] !== undefined && /^Set DC dr/.test(lastToast.label)) {
-            lastToast.label = `Set DC dr for ${chip(p['setter'] as PieceId).label}`;
-            lastToast.detail = `dr ≤ US# ${p['us']}${p['drm'] ? ` (${(p['drm'] as number) > 0 ? '+' : ''}${p['drm']} leader)` : ''}`;
-            lastToast.results.push(p['set'] ? 'DC SET' : 'NOT SET: the DC stays with it');
+            lastToast.label = t('fx.useGameFx.setDcDrFor', { unit: chip(p['setter'] as PieceId).label });
+            lastToast.detail = p['drm'] ? t('fx.useGameFx.setDcNeedLeader', { us: String(p['us']), drm: `${(p['drm'] as number) > 0 ? '+' : ''}${p['drm']}` }) : t('fx.useGameFx.setDcNeed', { us: String(p['us']) });
+            lastToast.results.push(p['set'] ? t('fx.useGameFx.dcSet') : t('fx.useGameFx.notSetStays'));
             lastToast.tone = p['set'] ? 'good' : 'bad';
-          } else if (!p['set'] && p['why']) unitText(p['setter'] as string, 'NOT SET', 0xa8b098);
+          } else if (!p['set'] && p['why']) unitText(p['setter'] as string, t('fx.useGameFx.notSet'), 0xa8b098);
           break;
         }
         case 'asl.dc.setDestruction': {
           if (lastToast) {
-            lastToast.results.push(p['destroyed'] ? 'the Set DC is destroyed (Random SW Destruction)' : 'the Set DC survives');
+            lastToast.results.push(p['destroyed'] ? t('fx.useGameFx.setDcDestroyed') : t('fx.useGameFx.setDcSurvives'));
             if (p['destroyed']) lastToast.tone = 'good';
           }
           break;
@@ -1513,12 +1604,13 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         // Full ASL Molotov Cocktails (ASLRB A22.611, A22.6111, A22.612).
         case 'asl.mol.check': {
           const passed = p['passed'] as boolean;
-          unitText(p['unit'] as string, passed ? 'MOL' : 'NO MOL', passed ? 0xffa040 : 0xa8b098, false, passed ? undefined : 'ui.deny');
+          unitText(p['unit'] as string, passed ? t('fx.useGameFx.mol') : t('fx.useGameFx.noMolWord'), passed ? 0xffa040 : 0xa8b098, false, passed ? undefined : 'ui.deny');
           if (lastToast) {
             const drm = p['drm'] as number;
-            lastToast.label = `MOL Check: ${chip(p['unit'] as PieceId).label}${p['use'] === 'kindle' ? ' (Kindling)' : ''}`;
-            lastToast.detail = `dr ${p['dr']}${drm ? ` ${drm > 0 ? '+' : ''}${drm} (${(p['notes'] as string[]).join(', ')}) = ${p['final']}` : ''} · has a MOL on a final 1-3 (ASLRB A22.611)`;
-            lastToast.results.push(passed ? (p['use'] === 'kindle' ? 'MOL: +2 to the Kindling DR' : p['use'] === 'afv' ? 'MOL: the attack\'s DR is its To Kill DR' : 'MOL: +4 FP') : p['use'] === 'kindle' ? 'no MOL: the attempt goes on with no DRM' : p['noAttack'] ? 'no MOL: no attack' : 'no MOL');
+            const unit = chip(p['unit'] as PieceId).label;
+            lastToast.label = p['use'] === 'kindle' ? t('fx.useGameFx.molCheckKindling', { unit }) : t('fx.useGameFx.molCheck', { unit });
+            lastToast.detail = drm ? t('fx.useGameFx.molCheckDetailDrm', { dr: String(p['dr']), drm: `${drm > 0 ? '+' : ''}${drm}`, notes: (p['notes'] as string[]).join(', '), final: String(p['final']) }) : t('fx.useGameFx.molCheckDetail', { dr: String(p['dr']) });
+            lastToast.results.push(passed ? (p['use'] === 'kindle' ? t('fx.useGameFx.molKindling') : p['use'] === 'afv' ? t('fx.useGameFx.molAfv') : t('fx.useGameFx.molFp')) : p['use'] === 'kindle' ? t('fx.useGameFx.noMolKindling') : p['noAttack'] ? t('fx.useGameFx.noMolNoAttack') : t('fx.useGameFx.noMol'));
             lastToast.tone = passed ? 'good' : 'neutral';
             lastToast.units = [chip(p['unit'] as PieceId)];
           }
@@ -1530,91 +1622,93 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           if (molToast) lastToast = molToast;
           const flame = p['flame'] as { loc: string; placed: boolean } | null;
           const breaks = p['colored'] === 6;
-          if (breaks && p['breaks']) unitText(thrower, 'MOL THROWER BREAKS', 0xff8a65, true, 'hit.break');
+          if (breaks && p['breaks']) unitText(thrower, t('fx.useGameFx.molThrowerBreaks'), 0xff8a65, true, 'hit.break');
           if (flame?.placed) {
             fx.push({ id: nextId.current++, kind: 'burst', hex: hexOfLoc(flame.loc), color: 0xff6a1a, delay });
-            fx.push({ id: nextId.current++, kind: 'text', hex: hexOfLoc(flame.loc), text: 'FLAME', color: 0xffa040, delay: delay + 150, big: true });
+            fx.push({ id: nextId.current++, kind: 'text', hex: hexOfLoc(flame.loc), text: t('fx.useGameFx.flameWord'), color: 0xffa040, delay: delay + 150, big: true });
             snd('fire.mol', delay);
             delay += 450;
           }
           if (lastToast) {
             const where = flame ? hexLabel(hexOfLoc(flame.loc)) : null;
-            const flameText = flame ? (flame.placed ? `Flame in ${where}` : `no Flame in ${where}`) : 'no Flame (not Burnable)';
-            lastToast.ringColored = breaks ? `coloured dr 6: ${p['breaks'] ? 'the MOL thrower breaks; ' : ''}its FP and the MOL voided; ${flameText} (ASLRB A22.6111)` : `coloured dr 1: ${flameText} (ASLRB A22.6111)`;
-            lastToast.results.push(breaks ? `coloured 6: ${chip(thrower).label} ${p['breaks'] ? 'breaks' : 'is berserk: unaffected'}; its FP and the MOL voided · ${flameText}` : `coloured 1: ${flameText}`);
+            const flameText = flame ? (flame.placed ? t('fx.useGameFx.flameInHex', { hex: where! }) : t('fx.useGameFx.noFlameInHex', { hex: where! })) : t('fx.useGameFx.noFlameNotBurnable');
+            lastToast.ringColored = breaks ? (p['breaks'] ? t('fx.useGameFx.molColored6Breaks', { flame: flameText }) : t('fx.useGameFx.molColored6', { flame: flameText })) : t('fx.useGameFx.molColored1', { flame: flameText });
+            lastToast.results.push(breaks ? (p['breaks'] ? t('fx.useGameFx.molThrowerBroke', { unit: chip(thrower).label, flame: flameText }) : t('fx.useGameFx.molThrowerBerserk', { unit: chip(thrower).label, flame: flameText })) : t('fx.useGameFx.molColoured1', { flame: flameText }));
             if (breaks) lastToast.tone = 'bad';
           }
           break;
         }
         case 'asl.mol.tkNegated': {
           if (molToast) lastToast = molToast;
-          if (lastToast) lastToast.results.push('coloured 6: the MOL To Kill attempt is negated, no Collateral Attack (ASLRB A22.612)');
+          if (lastToast) lastToast.results.push(t('fx.useGameFx.molTkNegated'));
           break;
         }
         case 'sk3.collateral': {
           if (lastToast) {
             const res = p['result'] as { kind: string; n?: number };
-            lastToast.results.push(`collateral on the CE crew: ${p['column']} column +${p['drm']} → ${res.kind === 'none' ? 'no effect' : res.kind === 'MC' ? `${res.n}MC` : res.kind === 'K' ? `K/${res.n}` : res.kind === 'KIA' ? `${res.n ?? ''}KIA` : res.kind}`);
+            const result = res.kind === 'none' ? t('fx.useGameFx.noEffect') : res.kind === 'MC' ? t('fx.useGameFx.mc', { n: String(res.n) }) : res.kind === 'K' ? t('fx.useGameFx.k', { n: String(res.n) }) : res.kind === 'KIA' ? t('fx.useGameFx.kia', { n: res.n ?? '' }) : res.kind;
+            lastToast.results.push(t('fx.useGameFx.collateral', { column: String(p['column']), drm: String(p['drm']), result }));
           }
           break;
         }
         case 'sk3.areaHit': {
           const eff = p['effect'] as string;
-          if (lastToast) lastToast.results.push(`AFV ${p['location']} hit: ${p['spared'] ? 'no effect (Hull Down)' : eff === 'kill' ? 'DESTROYED' : eff === 'shock' ? 'SHOCK' : eff === 'immobilized' ? 'IMMOBILIZED' : 'no effect on the AFV'}`);
+          if (lastToast) lastToast.results.push(t('fx.useGameFx.afvHit', { location: String(p['location']), result: p['spared'] ? t('fx.useGameFx.noEffectHullDown') : eff === 'kill' ? t('fx.useGameFx.destroyedWord') : eff === 'shock' ? t('fx.useGameFx.shockWord') : eff === 'immobilized' ? t('fx.useGameFx.immobilizedWord') : t('fx.useGameFx.noEffectOnAfv') }));
           break;
         }
         // Full ASL: a hull hit on a Hull Down vehicle is no hit at all (ASLRB D4.2, B27.52, B9.36).
         case 'asl.hd.hullHit': {
-          if (lastToast) lastToast.results.push('hull hit: no effect (Hull Down)');
+          if (lastToast) lastToast.results.push(t('fx.useGameFx.hullHitHullDown'));
           break;
         }
         case 'sk3.vehicle.recuperation': {
           const v = p['vehicle'] as PieceId;
           const res = p['result'] as string;
           if (lastToast) {
-            lastToast.results.push(res === 'recovered' ? 'recovers' : res === 'uk' ? 'Unconfirmed Kill' : 'burns out: a wreck');
+            lastToast.results.push(res === 'recovered' ? t('fx.useGameFx.recovers') : res === 'uk' ? t('fx.useGameFx.unconfirmedKillResult') : t('fx.useGameFx.burnsOut'));
             lastToast.tone = res === 'recovered' ? 'good' : 'bad';
             lastToast.units = [chip(v)];
           }
-          if (res === 'recovered') unitText(v, 'RECOVERED', 0x9fe07a, false, 'ui.flip');
-          else if (res === 'uk') unitText(v, 'UNCONFIRMED KILL', 0xff8a65, false, 'hit.break');
+          if (res === 'recovered') unitText(v, t('fx.useGameFx.recovered'), 0x9fe07a, false, 'ui.flip');
+          else if (res === 'uk') unitText(v, t('fx.useGameFx.unconfirmedKill'), 0xff8a65, false, 'hit.break');
           break;
         }
         case 'sk3.vehicle.reliability': {
           const r = p['result'] as string;
           if (lastToast) {
-            lastToast.results.push(r === 'ok' ? 'the engine runs' : r === 'stall' ? `stalls: ${p['wasted']} MP wasted` : 'breaks down: Immobilized');
+            lastToast.results.push(r === 'ok' ? t('fx.useGameFx.engineRuns') : r === 'stall' ? t('fx.useGameFx.stalls', { mp: String(p['wasted']) }) : t('fx.useGameFx.breaksDown'));
             lastToast.tone = r === 'ok' ? 'good' : 'bad';
             lastToast.firers = [chip(p['vehicle'] as PieceId)];
           }
-          if (r !== 'ok') unitText(p['vehicle'] as PieceId, r === 'stall' ? 'STALLED' : 'IMMOBILIZED', 0xff8a65, true, 'vehicle.stall');
+          if (r !== 'ok') unitText(p['vehicle'] as PieceId, r === 'stall' ? t('fx.useGameFx.stalled') : t('fx.useGameFx.immobilizedWord'), 0xff8a65, true, 'vehicle.stall');
           break;
         }
         case 'sk3.vehicle.bog': {
           const bogged = p['bogged'] as boolean;
           if (lastToast) {
             const labels = ((p['explain'] as { label?: string }[] | undefined) ?? []).map((x) => x.label).filter(Boolean).join(', ');
-            lastToast.detail = `DRM ${(p['drm'] as number) >= 0 ? '+' : ''}${p['drm']}${labels ? ` (${labels})` : ''} · bogs on 12`;
-            lastToast.results.push(bogged ? 'BOGGED' : 'passes');
+            const bog = { drm: `${(p['drm'] as number) >= 0 ? '+' : ''}${p['drm']}`, mods: labels };
+            lastToast.detail = labels ? t('fx.useGameFx.bogDetailMods', bog) : t('fx.useGameFx.bogDetail', bog);
+            lastToast.results.push(bogged ? t('fx.useGameFx.bogged') : t('fx.useGameFx.passes'));
             lastToast.tone = bogged ? 'bad' : 'good';
             lastToast.firers = [chip(p['vehicle'] as PieceId)];
           }
-          if (bogged) unitText(p['vehicle'] as PieceId, 'BOGGED', 0xff8a65, true, 'vehicle.bog');
+          if (bogged) unitText(p['vehicle'] as PieceId, t('fx.useGameFx.bogged'), 0xff8a65, true, 'vehicle.bog');
           break;
         }
         case 'sk3.vehicle.unbog': {
           const r = p['result'] as string;
           if (lastToast) {
-            lastToast.results.push(r === 'freed' ? `freed (${p['mp']} MP)` : r === 'mired' ? 'MIRED' : 'IMMOBILIZED');
+            lastToast.results.push(r === 'freed' ? t('fx.useGameFx.freedMp', { mp: String(p['mp']) }) : r === 'mired' ? t('fx.useGameFx.mired') : t('fx.useGameFx.immobilizedWord'));
             lastToast.tone = r === 'freed' ? 'good' : 'bad';
             lastToast.firers = [chip(p['vehicle'] as PieceId)];
           }
-          unitText(p['vehicle'] as PieceId, r === 'freed' ? 'FREED' : r === 'mired' ? 'MIRED' : 'IMMOBILIZED', r === 'freed' ? 0x9fe07a : 0xff8a65, r !== 'freed', r === 'freed' ? 'vehicle.move' : 'vehicle.bog');
+          unitText(p['vehicle'] as PieceId, r === 'freed' ? t('fx.useGameFx.freed') : r === 'mired' ? t('fx.useGameFx.mired') : t('fx.useGameFx.immobilizedWord'), r === 'freed' ? 0x9fe07a : 0xff8a65, r !== 'freed', r === 'freed' ? 'vehicle.move' : 'vehicle.bog');
           break;
         }
         case 'sk3.vehicle.move': {
           const kind = p['kind'] as string;
-          if (kind === 'motion') unitText(p['vehicle'] as PieceId, 'IN MOTION', 0xffe066, false, 'ui.flip');
+          if (kind === 'motion') unitText(p['vehicle'] as PieceId, t('fx.useGameFx.inMotion'), 0xffe066, false, 'ui.flip');
           else if (kind === 'turn') snd('vehicle.turn', 0);
           else if (kind === 'turret') snd('vehicle.turret', 0);
           // A start that costs MP brings the engine up (SK4 3.3.2); one already in Motion just goes on.
@@ -1630,15 +1724,16 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const unit = p['unit'] as PieceId;
           const r = p['result'] as string;
           const drm = p['drm'] as number;
-          const sum = `dr ${p['dr']}${drm ? ` ${drm > 0 ? '+' : ''}${drm} = ${p['final']}` : ''}`;
+          const sum = drm ? t('fx.useGameFx.pfRollDrm', { dr: String(p['dr']), drm: `${drm > 0 ? '+' : ''}${drm}`, final: String(p['final']) }) : t('fx.useGameFx.pfRoll', { dr: String(p['dr']) });
           if (lastToast) {
-            lastToast.label = `Panzerfaust check: ${chip(unit).label}`;
-            lastToast.detail = `${sum} · a final 1-3 finds a PF${(p['notes'] as string[]).length ? ` (${(p['notes'] as string[]).join(', ')})` : ''}`;
-            lastToast.results.push(r === 'pf' ? 'has a PF: fires it' : r === 'none' ? 'no PF shot' : r === 'pinned' ? 'no PF, pinned (original 6)' : 'no PF, broken (original 6 while pinned)');
+            lastToast.label = t('fx.useGameFx.pfCheck', { unit: chip(unit).label });
+            const notes = (p['notes'] as string[]).join(', ');
+            lastToast.detail = notes ? t('fx.useGameFx.pfDetailNotes', { roll: sum, notes }) : t('fx.useGameFx.pfDetail', { roll: sum });
+            lastToast.results.push(r === 'pf' ? t('fx.useGameFx.hasPf') : r === 'none' ? t('fx.useGameFx.noPfShot') : r === 'pinned' ? t('fx.useGameFx.noPfPinned') : t('fx.useGameFx.noPfBroken'));
             lastToast.tone = r === 'pf' ? 'good' : 'bad';
             lastToast.firers = [chip(unit)];
           }
-          unitText(unit, r === 'pf' ? 'PANZERFAUST!' : r === 'none' ? 'NO PF SHOT' : r === 'pinned' ? 'NO PF · PINNED' : 'NO PF · BROKEN', r === 'pf' ? 0x9fe07a : 0xff8a65, r !== 'none', r === 'none' || r === 'pf' ? undefined : 'hit.pin');
+          unitText(unit, r === 'pf' ? t('fx.useGameFx.panzerfaust') : r === 'none' ? t('fx.useGameFx.noPfShotWord') : r === 'pinned' ? t('fx.useGameFx.noPfPinnedWord') : t('fx.useGameFx.noPfBrokenWord'), r === 'pf' ? 0x9fe07a : 0xff8a65, r !== 'none', r === 'none' || r === 'pf' ? undefined : 'hit.pin');
           break;
         }
         case 'sk2.smoke.placed':
@@ -1647,8 +1742,8 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         case 'sk3.vehicle.smoke': {
           const placed = p['placed'] as boolean;
           if (lastToast) {
-            lastToast.detail = `${p['kind']}${p['n']}${(p['drm'] as number) ? ` · DRM +${p['drm']}` : ''}`;
-            lastToast.results.push(placed ? 'Dispersed Smoke placed' : 'no smoke');
+            lastToast.detail = [`${p['kind']}${p['n']}`, ...((p['drm'] as number) ? [t('fx.useGameFx.drm', { drm: `+${p['drm']}` })] : [])].join(' · ');
+            lastToast.results.push(placed ? t('fx.useGameFx.dispersedSmoke') : t('fx.useGameFx.noSmokeLower'));
             lastToast.tone = placed ? 'good' : 'neutral';
             lastToast.units = [chip(p['vehicle'] as PieceId)];
           }
@@ -1657,24 +1752,24 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
         }
         case 'sk3.vehicle.motionAttempt': {
           if (lastToast) {
-            lastToast.detail = `needs ≤ ${p['mp']} (MP/MF spent in its LOS)`;
-            lastToast.results.push(p['success'] ? 'IN MOTION' : 'fails');
+            lastToast.detail = t('fx.useGameFx.motionNeeds', { mp: String(p['mp']) });
+            lastToast.results.push(p['success'] ? t('fx.useGameFx.inMotion') : t('fx.useGameFx.fails'));
             lastToast.tone = p['success'] ? 'good' : 'neutral';
             lastToast.units = [chip(p['vehicle'] as PieceId)];
           }
-          if (p['success']) unitText(p['vehicle'] as PieceId, 'IN MOTION', 0xffe066, false, 'ui.flip');
+          if (p['success']) unitText(p['vehicle'] as PieceId, t('fx.useGameFx.inMotion'), 0xffe066, false, 'ui.flip');
           break;
         }
         case 'sk3.vehicle.ce':
-          unitText(p['vehicle'] as PieceId, p['ce'] ? 'CE' : 'BU', 0xffe066, false, 'ui.flip');
+          unitText(p['vehicle'] as PieceId, p['ce'] ? t('fx.useGameFx.ce') : t('fx.useGameFx.bu'), 0xffe066, false, 'ui.flip');
           break;
         case 'sk2.hip.revealed': {
           const gun = p['gun'] as PieceId;
-          unitText(gun, 'REVEALED', 0xffe066, true, 'ui.flip');
+          unitText(gun, t('fx.useGameFx.revealed'), 0xffe066, true, 'ui.flip');
           break;
         }
         case 'sk2.hip.unitRevealed':
-          unitText(p['unit'] as PieceId, 'REVEALED', 0xffe066, true, 'ui.flip');
+          unitText(p['unit'] as PieceId, t('fx.useGameFx.revealed'), 0xffe066, true, 'ui.flip');
           break;
         // A card's sniper (a Starter Kit SSR): its shot is heard on a dr of 1 or 2, as the full ASL Sniper's is (presentation only).
         case 'ssr.sniper.attack':

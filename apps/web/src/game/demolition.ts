@@ -35,6 +35,7 @@ import {
   type LocId,
   type SetDcDetonation,
 } from '@asl/rules';
+import { t } from '../i18n';
 
 /*
  * The Thrown and Set Demolition Charge on the wheel and the map (full ASL, ASLRB A23.6, A23.7): "Throw DC" and "Throw DC at
@@ -78,12 +79,12 @@ export function dcAfvTargets(env: QueryEnv, target: LocId, side: SideId): Piece[
  * -2 Immobile, and the full ASL terms the engine adds (Non-Stopped or concealed +2, OT -2, Case B). As the engine sums it.
  */
 export function dcThrowPositionDrm(env: QueryEnv, dc: PieceId, thrower: PieceId, v: PieceId, mode: FireMode, moving = false): { drm: number; notes: string[] } {
-  const t = env.state.pieces[thrower];
+  const tp = env.state.pieces[thrower];
   const p = env.state.pieces[v];
   const d = p ? vehicle(env, p) : null;
-  const from = t ? locOf(env.state, t) : null;
+  const from = tp ? locOf(env.state, tp) : null;
   const at = p ? locOf(env.state, p) : null;
-  if (!t || !p || !d || !from || !at) return { drm: 0, notes: [] };
+  if (!tp || !p || !d || !from || !at) return { drm: 0, notes: [] };
   const map = statics(env).map;
   const same = hexOfLoc(from) === hexOfLoc(at);
   const facing = same ? 'rear' : facingOf(map.hex(hexOfLoc(at))!.cube, vcaOf(p), map.hex(hexOfLoc(from))!.cube, d.af.hull);
@@ -93,12 +94,12 @@ export function dcThrowPositionDrm(env: QueryEnv, dc: PieceId, thrower: PieceId,
     drm += n;
     notes.push(label);
   };
-  if (inMotion(p)) add(2, '+2 Motion');
-  if (isCx(t)) add(1, '+1 CX thrower');
-  if (isCe(p)) add(1, '+1 CE');
-  if (facing === 'front') add(1, '+1 hull front');
-  if (facing === 'rear') add(-1, same ? '-1 rear (from its own hex)' : '-1 hull rear');
-  if (isImmobile(p)) add(-2, '-2 Immobile');
+  if (inMotion(p)) add(2, t('game.demolition.drmMotion'));
+  if (isCx(tp)) add(1, t('game.demolition.drmCx'));
+  if (isCe(p)) add(1, t('game.demolition.drmCe'));
+  if (facing === 'front') add(1, t('game.demolition.drmHullFront'));
+  if (facing === 'rear') add(-1, same ? t('game.demolition.drmRearOwnHex') : t('game.demolition.drmHullRear'));
+  if (isImmobile(p)) add(-2, t('game.demolition.drmImmobile'));
   const afph = dcThrownAfph(env, mode, thrower, dc);
   const more = env.explain('dc.position.drm', { dc, vehicle: v, from, facing, moving: moving || isMovingTarget(p), sameHexBypass: false, thrown: true, afph }, 0);
   drm += more.value;
@@ -109,20 +110,18 @@ export function dcThrowPositionDrm(env: QueryEnv, dc: PieceId, thrower: PieceId,
 /** "uL5" or "uK5 level 1" or "the pillbox in uK5": a Location as the wheel names it. */
 export function locWords(env: QueryEnv, loc: LocId): string {
   const hex = hexName(env, hexOfLoc(loc));
-  if (loc.endsWith(':pb')) return `the pillbox in ${hex}`;
+  if (loc.endsWith(':pb')) return t('game.demolition.pillboxIn', { hex });
   const lv = levelOfLoc(loc);
-  return lv ? `${hex} level ${lv}` : hex;
+  return lv ? t('game.demolition.hexLevel', { hex, level: lv }) : hex;
 }
 
 /** What a Throw risks and does, said once in each enabled hint (A23.6, A23.62, A23.4). */
-function throwWords(env: QueryEnv, t: DcThrower, mode: FireMode, name: string): string {
-  const from = locOf(env.state, env.state.pieces[t.unit]!)!;
-  const afph = dcThrownAfph(env, mode, t.unit, t.dc);
-  const spared = throwerSpared(env, from, t.decl.target);
-  const own = spared
-    ? 'his own Location, two or more levels above, is not attacked (ASLRB A23.6 EXC)'
-    : `then his own Location ${locWords(env, from)} is attacked too, ${afph ? '+3 +1' : '+3'}, every unit there (ASLRB A23.6)`;
-  return `${name} throws it (X# ${t.x}: an Original DR ≥ ${t.x} on the first attack malfunctions, no attack; ASLRB A23.4): ${own}; 30 FP, no leadership or Hindrance (A23.1); a SW use, his one FT/DC of the Player Turn (A22.3)`;
+function throwWords(env: QueryEnv, th: DcThrower, mode: FireMode, name: string): string {
+  const from = locOf(env.state, env.state.pieces[th.unit]!)!;
+  const afph = dcThrownAfph(env, mode, th.unit, th.dc);
+  const spared = throwerSpared(env, from, th.decl.target);
+  const own = spared ? t('game.demolition.ownSpared') : t(afph ? 'game.demolition.ownAttackedAfph' : 'game.demolition.ownAttacked', { location: locWords(env, from) });
+  return t('game.demolition.throws', { name, x: th.x, own });
 }
 
 /**
@@ -146,32 +145,38 @@ export function dcThrowEntries(
       hex: hexOfLoc(locOf(env.state, env.state.pieces[c.unit]!)!),
       ...(vehicleId ? { position: dcThrowPositionDrm(env, c.dc, c.unit, vehicleId, mode, !!opts.moving?.includes(vehicleId)) } : {}),
     }));
-  const entry = (label: string, vehicleId: PieceId | undefined, lead: (t: DcThrower | null) => string): DcThrowEntry | null => {
+  const entry = (label: string, vehicleId: PieceId | undefined, lead: (th: DcThrower | null) => string): DcThrowEntry | null => {
     const throwers = throwersFor(vehicleId);
     if (!throwers.length) return null;
-    const live = throwers.filter((t) => !t.why);
+    const live = throwers.filter((th) => !th.why);
     let hint: string;
     if (!live.length) {
-      const reasons = [...new Set(throwers.map((t) => t.why!))];
-      hint = reasons.length === 1 ? reasons[0]! : throwers.map((t) => `${name(t.unit)}: ${t.why}`).join(' · ');
-    } else if (live.length === 1) hint = `${lead(live[0]!)}${throwWords(env, live[0]!, mode, name(live[0]!.unit))}`;
-    else
-      hint = `${lead(null)}Choose the thrower on the map: ${live.map((t) => `${name(t.unit)} X# ${t.x}${t.position ? `, Position DR ${positionWords(t.position)}` : ''}`).join('; ')}. Then the thrower's own Location is attacked too, +3${live.some((t) => dcThrownAfph(env, mode, t.unit, t.dc)) ? ' +1' : ''}, every unit there, unless it is two or more levels above (ASLRB A23.6)`;
+      const reasons = [...new Set(throwers.map((th) => th.why!))];
+      hint = reasons.length === 1 ? reasons[0]! : throwers.map((th) => t('game.demolition.unitWhy', { unit: name(th.unit), why: th.why! })).join(' · ');
+    } else if (live.length === 1) hint = `${lead(live[0]!)} ${throwWords(env, live[0]!, mode, name(live[0]!.unit))}`;
+    else {
+      const list = live
+        .map((th) => (th.position ? t('game.demolition.throwerXPosition', { unit: name(th.unit), x: th.x, position: positionWords(th.position) }) : t('game.demolition.throwerX', { unit: name(th.unit), x: th.x })))
+        .join('; ');
+      const afph = live.some((th) => dcThrownAfph(env, mode, th.unit, th.dc));
+      hint = `${lead(null)} ${t('game.demolition.chooseThrower', { throwers: list })} ${t(afph ? 'game.demolition.thenOwnAfph' : 'game.demolition.thenOwn')}`;
+    }
     return { label, target, ...(vehicleId ? { vsVehicle: vehicleId } : {}), throwers, live, disabled: live.length === 0, hint };
   };
   const out: DcThrowEntry[] = [];
-  const plain = entry('Throw DC', undefined, (t) => {
-    const afph = t ? dcThrownAfph(env, mode, t.unit, t.dc) : false;
-    return `The 30 FP column at ${locWords(env, target)}, +2${afph ? ' +1 (AFPh, ASLRB A23.62)' : ''} and its TEM, every enemy unit there${mode === 'first' ? ' that is moving (A8.1)' : ''}; an AFV there is not harmed unless predesignated (Q&A to A23.6). `;
+  const plain = entry(t('game.demolition.throw'), undefined, (th) => {
+    const afph = th ? dcThrownAfph(env, mode, th.unit, th.dc) : false;
+    const location = locWords(env, target);
+    if (mode === 'first') return t(afph ? 'game.demolition.plainLeadAfphMoving' : 'game.demolition.plainLeadMoving', { location });
+    return t(afph ? 'game.demolition.plainLeadAfph' : 'game.demolition.plainLead', { location });
   });
   if (!plain) return [];
   out.push(plain);
   for (const v of dcAfvTargets(env, target, side)) {
-    const e = entry(`Throw DC at ${name(v.id)}`, v.id, (t) => {
+    const e = entry(t('game.demolition.throwAt', { vehicle: name(v.id) }), v.id, (th) =>
       // Each thrower's Position DRM is his own (his hexside decides hull front or rear): one thrower's in the hint, several on their handles.
-      const pos = t?.position ? ` ${positionWords(t.position)}` : ' (each thrower\'s own, on his handle)';
-      return `Predesignate the AFV: a Position DR${pos}: ≤ 5 its Aerial AF, 6–8 its AF, then a To Kill DR on TK ${DC_TK} (+1 rear); 9–11 a new DR vs its Vulnerable crew; ≥ 12 Area Fire vs the other unarmored units there (ASLRB A23.5, C7.346). `;
-    });
+      th?.position ? t('game.demolition.afvLead', { position: positionWords(th.position), tk: DC_TK }) : t('game.demolition.afvLeadEach', { tk: DC_TK }),
+    );
     if (e) out.push(e);
   }
   return out;
@@ -207,15 +212,19 @@ function fan<T extends { hex: HexId }>(xs: T[]): number[] {
 /** The handles of a Throw entry's throwers, each with its X#, or greyed with the engine's reason. */
 export function dcThrowHandles(env: QueryEnv, entry: DcThrowEntry, mode: FireMode, name: (id: PieceId) => string): (DcHandle & { decl: FireDeclaration })[] {
   const angles = fan(entry.throwers);
-  return entry.throwers.map((t, i) => ({
-    id: `dct-${t.unit}-${t.dc}`,
-    unit: t.unit,
-    hex: t.hex,
+  return entry.throwers.map((th, i) => ({
+    id: `dct-${th.unit}-${th.dc}`,
+    unit: th.unit,
+    hex: th.hex,
     angle: angles[i]!,
-    tag: t.why ? `${name(t.unit)} · NO THROW` : `${name(t.unit)} · X# ${t.x}${t.position ? ` · Position ${sign(t.position.drm)}` : ''}`,
-    disabled: !!t.why,
-    hint: t.why ?? `${t.position ? `Position DR ${positionWords(t.position)} (ASLRB A23.5, C7.346). ` : ''}${throwWords(env, t, mode, name(t.unit))}`,
-    decl: t.decl,
+    tag: th.why
+      ? t('game.demolition.tagNoThrow', { unit: name(th.unit) })
+      : th.position
+        ? t('game.demolition.tagXPosition', { unit: name(th.unit), x: th.x, drm: sign(th.position.drm) })
+        : t('game.demolition.tagX', { unit: name(th.unit), x: th.x }),
+    disabled: !!th.why,
+    hint: th.why ?? (th.position ? `${t('game.demolition.positionDr', { position: positionWords(th.position) })} ${throwWords(env, th, mode, name(th.unit))}` : throwWords(env, th, mode, name(th.unit))),
+    decl: th.decl,
   }));
 }
 
@@ -240,8 +249,8 @@ export interface SetDcEntry {
   hint: string;
 }
 
-const SET_WORDS =
-  'It spends all of its MF in this Location, as Hazardous Movement (-2 to attacks on it, no FFMO/FFNAM), never Assault Movement; after the Defensive First Fire on it, a dr ≤ its US# (squad 3, HS or crew 2, SMC 1) Sets it, unless it is broken or pinned by then. It may be detonated from a subsequent Player Turn, by this unit alone, 2–6 hexes away in LOS (ASLRB A23.7, A4.62, A1.6)';
+/** What Setting a DC costs and gives, said once in each enabled hint (A23.7), after the sentence it follows. */
+const setWords = (first: string) => `${first} ${t('game.demolition.setWords1')} ${t('game.demolition.setWords2')}`;
 
 /** The Set DC entry for `side`'s units in `loc` (A23.7), or null when none of them holds a DC. `env` is the side's view. */
 export function setDcEntry(env: QueryEnv, loc: LocId, side: SideId, name: (id: PieceId) => string): SetDcEntry | null {
@@ -254,10 +263,13 @@ export function setDcEntry(env: QueryEnv, loc: LocId, side: SideId, name: (id: P
   let hint: string;
   if (!live.length) {
     const reasons = [...new Set(setters.map((s) => s.why!))];
-    hint = reasons.length === 1 ? reasons[0]! : setters.map((s) => `${name(s.unit)}: ${s.why}`).join(' · ');
-  } else if (live.length === 1 && !leaders.some((l) => !l.why)) hint = `${name(live[0]!.unit)} Sets the DC (dr ≤ ${live[0]!.need}). ${SET_WORDS}`;
-  else hint = `Choose on the map: ${live.length > 1 ? `the setter (${live.map((s) => `${name(s.unit)} dr ≤ ${s.need}`).join(', ')})` : `${name(live[0]!.unit)} (dr ≤ ${live[0]!.need})`}${leaders.some((l) => !l.why) ? ', then whether a leader assists (he spends all his MF with it; his modifier helps the dr)' : ''}. ${SET_WORDS}`;
-  return { label: 'Set DC (all MF, Hazardous Movement)', loc, setters, live, leaders, disabled: !live.length, hint };
+    hint = reasons.length === 1 ? reasons[0]! : setters.map((s) => t('game.demolition.unitWhy', { unit: name(s.unit), why: s.why! })).join(' · ');
+  } else if (live.length === 1 && !leaders.some((l) => !l.why)) hint = setWords(t('game.demolition.setsDc', { unit: name(live[0]!.unit), need: live[0]!.need }));
+  else if (live.length > 1) {
+    const setters = live.map((s) => t('game.demolition.setterNeed', { unit: name(s.unit), need: s.need })).join(', ');
+    hint = setWords(t(leaders.some((l) => !l.why) ? 'game.demolition.chooseSettersLeader' : 'game.demolition.chooseSetters', { setters }));
+  } else hint = setWords(t('game.demolition.chooseSetterLeader', { unit: name(live[0]!.unit), need: live[0]!.need }));
+  return { label: t('game.demolition.set'), loc, setters, live, leaders, disabled: !live.length, hint };
 }
 
 /** The setter handles of a Set DC entry, each with its dr need, greyed with the engine's reason. */
@@ -268,9 +280,9 @@ export function setDcSetterHandles(entry: SetDcEntry, name: (id: PieceId) => str
     unit: s.unit,
     hex: s.hex,
     angle: angles[i]!,
-    tag: s.why ? `${name(s.unit)} · NO` : `${name(s.unit)} · dr ≤ ${s.need}`,
+    tag: s.why ? t('game.demolition.tagNo', { unit: name(s.unit) }) : t('game.demolition.tagNeed', { unit: name(s.unit), need: s.need }),
     disabled: !!s.why,
-    hint: s.why ?? `${name(s.unit)} Sets the DC: dr ≤ ${s.need} (its US#). ${SET_WORDS}`,
+    hint: s.why ?? setWords(t('game.demolition.setterHint', { unit: name(s.unit), need: s.need })),
   }));
 }
 
@@ -287,14 +299,14 @@ export function setDcLeaderHandles(env: QueryEnv, entry: SetDcEntry, setter: Set
       unit: l.unit,
       hex: setter.hex,
       angle: 0,
-      tag: why ? `${name(l.unit)} · NO` : `${name(l.unit)} assists (${sign(n.drm)}): dr ≤ ${n.need}`,
+      tag: why ? t('game.demolition.tagNo', { unit: name(l.unit) }) : t('game.demolition.tagAssists', { unit: name(l.unit), drm: sign(n.drm), need: n.need }),
       disabled: !!why,
-      hint: why ?? `${name(l.unit)} assists: his ${sign(n.drm)} modifies the dr, so ${name(setter.unit)} Sets it on a dr ≤ ${n.need}; he spends all his MF there too, as Hazardous Movement, and is no detonator (ASLRB A23.7, A10.7; Q&A to A23.7)`,
+      hint: why ?? t('game.demolition.assistHint', { leader: name(l.unit), drm: sign(n.drm), setter: name(setter.unit), need: n.need }),
     };
   });
   const angles = fan([...hs, { hex: setter.hex }]);
   const out = hs.map((h, i) => ({ ...h, angle: angles[i]! }));
-  out.push({ id: 'dcl-none', unit: setter.unit, hex: setter.hex, angle: angles[hs.length]!, tag: `no leader: dr ≤ ${setter.need}`, disabled: false, hint: `${name(setter.unit)} Sets it alone: dr ≤ ${setter.need} (its US#)` });
+  out.push({ id: 'dcl-none', unit: setter.unit, hex: setter.hex, angle: angles[hs.length]!, tag: t('game.demolition.tagNoLeader', { need: setter.need }), disabled: false, hint: t('game.demolition.setsAlone', { unit: name(setter.unit), need: setter.need }) });
   return out;
 }
 
@@ -313,15 +325,21 @@ export function detonateEntries(env: QueryEnv, side: SideId, hex: HexId, name: (
   const here = setDcDetonations(env, side).filter((d) => hexOfLoc(d.loc) === hex);
   return here.map((d) => {
     const where = here.length > 1 || levelOfLoc(d.loc) || d.loc.endsWith(':pb') ? ` (${locWords(env, d.loc)})` : '';
-    const who = d.detonator ? ` · ▸ ${name(d.detonator)}${d.need !== null ? `: NTC ${d.need}` : ''}` : '';
-    return { dc: d.dc, label: `Detonate Set DC${where}${who}`, disabled: !!d.why, hint: d.why ? humanize(env, d.why) : detonateHint(env, d, name) };
+    const who = d.detonator ? ` · ▸ ${d.need !== null ? t('game.demolition.detonatorNtc', { unit: name(d.detonator), need: d.need }) : name(d.detonator)}` : '';
+    return { dc: d.dc, label: `${t('game.demolition.detonate')}${where}${who}`, disabled: !!d.why, hint: d.why ? humanize(env, d.why) : detonateHint(env, d, name) };
   });
 }
 
 function detonateHint(env: QueryEnv, d: SetDcDetonation, name: (id: PieceId) => string): string {
   const x = setDcRecordOf(env, d.dc)?.x ?? 12;
-  const ntc = d.morale !== null ? `a NTC, DR ≤ ${d.need} (Morale ${d.morale}${d.drm ? `, ${sign(d.drm)} leadership` : ''})` : 'a NTC';
-  return `${d.detonator ? name(d.detonator) : 'Its detonator'} takes ${ntc}; pass or fail it is his SW use and his one FT/DC of the Player Turn. Passed, the Set DC attacks the enemy units in ${locWords(env, d.loc)} on the 36+ column (16 vs concealed) at -3, no TEM; DR + 1 per enemy unit there ≥ ${x} malfunctions; a Final KIA rubbles a building Location; it leaves 12 Residual FP in Defensive First Fire (ASLRB A23.7, A23.71; Q&A to A23.7)`;
+  const ntc =
+    d.morale === null
+      ? t('game.demolition.ntc')
+      : d.drm
+        ? t('game.demolition.ntcMoraleLeader', { need: String(d.need), morale: d.morale, drm: sign(d.drm) })
+        : t('game.demolition.ntcMorale', { need: String(d.need), morale: d.morale });
+  const who = d.detonator ? name(d.detonator) : t('game.demolition.itsDetonator');
+  return `${t('game.demolition.detonatorTakes', { who, ntc })} ${t('game.demolition.detonatePassed', { location: locWords(env, d.loc), x })}`;
 }
 
 // ---------------------------------------------------------------- the stack card
@@ -333,15 +351,18 @@ function detonateHint(env: QueryEnv, d: SetDcDetonation, name: (id: PieceId) => 
 export function setDcCardLine(env: QueryEnv, p: Piece): string | null {
   if (!isSetDc(p)) return null;
   const r = setDcRecordOf(env, p.id);
-  const base = '36 FP on the IFT at -3, no TEM (16 column vs concealed); never Recovered; removed by Set DC Clearance (ASLRB A23.71, A23.72, B24.75)';
-  if (!r || (r.x === undefined && r.detonator === undefined && !r.choose)) return `Set DC of the enemy: detonated by a unit of theirs 2–6 hexes away in LOS on a NTC; ${base}`;
-  const hidden = r.hidden && !r.revealed ? '; hidden from the enemy until Searched or detonated (ASLRB A23.72, A12.152)' : '';
-  if (r.choose) return `Set DC: record which HS keeps its detonation (right-click its hex) (Q&A to ASLRB A23.7); ${base}${hidden}`;
+  // The line is made of clauses joined by "; ": what the Set DC is, then what it does, then (if so) that it is hidden.
+  const base = t('game.demolition.cardBase');
+  if (!r || (r.x === undefined && r.detonator === undefined && !r.choose)) return [t('game.demolition.cardEnemy'), base].join('; ');
+  const hidden = r.hidden && !r.revealed ? [t('game.demolition.cardHidden')] : [];
+  if (r.choose) return [t('game.demolition.cardChoose'), base, ...hidden].join('; ');
   const det = r.detonator ? env.state.pieces[r.detonator] : undefined;
-  if (!r.detonator || !det || det.loc.kind !== 'hex') return `Set DC: no unit may detonate it, its detonator is gone and the ability is never transferred (Q&A to ASLRB A23.7); ${base}${hidden}`;
+  if (!r.detonator || !det || det.loc.kind !== 'hex') return [t('game.demolition.cardGone'), base, ...hidden].join('; ');
   const d = setDcDetonations(env, r.side).find((x) => x.dc === p.id);
   const range = statics(env).map.distance(det.loc.hex, hexOfLoc(r.loc));
-  const sub = r.setIn ? ` · Set on Turn ${r.setIn.turn}` : ' · Set before play';
-  return `Set DC (ASLRB A23.7): detonator ${fullLabel(env, det).replace(/^\S+ /, '')} in ${hexName(env, det.loc.hex)}, ${range} hex${range === 1 ? '' : 'es'} away${d?.need !== null && d?.need !== undefined ? `, NTC ≤ ${d.need}` : ''}; malfunctions on DR + 1 per enemy unit here ≥ ${r.x ?? 12}${sub}; ${base}${hidden}`;
+  const where = { unit: fullLabel(env, det).replace(/^\S+ /, ''), hex: hexName(env, det.loc.hex), count: range };
+  const detonator = d?.need !== null && d?.need !== undefined ? t('game.demolition.cardDetonatorNtc', { ...where, need: d.need }) : t('game.demolition.cardDetonator', where);
+  const malfunctions = r.setIn ? t('game.demolition.cardMalfunctionsTurn', { x: r.x ?? 12, turn: r.setIn.turn }) : t('game.demolition.cardMalfunctionsBefore', { x: r.x ?? 12 });
+  return [detonator, malfunctions, base, ...hidden].join('; ');
 }
 

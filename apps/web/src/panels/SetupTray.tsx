@@ -5,6 +5,7 @@ import { defOf, humanize } from '@asl/rules';
 import { counterImage } from '../game/assets';
 import { pieceLabel } from '../game/describe';
 import { DRAG_TYPE } from '../board/BoardView';
+import { t } from '../i18n';
 
 /** One card-style group of counters: the force's heading, its setup instruction and its pieces. */
 export interface TrayGroup {
@@ -55,11 +56,21 @@ export function SetupTray({ env, title, hint, todo, groups, pending, picked, onP
     // A weapon that begins the scenario malfunctioned (an SSR) shows its flipped side, as on the map.
     const img = counterImage(p.defId, p.tags['malf'] === true);
     const extra = pending[p.id] ? (note?.(p.id) ?? null) : null;
+    const name = p.tags['malf'] === true ? t('panels.setupTray.malfunctioned', { name: pieceLabel(env, p) }) : pieceLabel(env, p);
+    const hex = pending[p.id] ? humanize(env, pending[p.id]!) : null;
+    const tip =
+      hex === null
+        ? readOnly
+          ? t('panels.setupTray.notPlaced', { name })
+          : name
+        : extra
+          ? t(readOnly ? 'panels.setupTray.inHexNote' : 'panels.setupTray.inHexNoteMove', { name, hex, note: extra })
+          : t(readOnly ? 'panels.setupTray.inHex' : 'panels.setupTray.inHexMove', { name, hex });
     return (
       <button
         key={p.id}
         className={`tray-counter ${picked === p.id ? 'picked' : ''} ${pending[p.id] ? 'placed' : ''}`}
-        title={`${pieceLabel(env, p)}${p.tags['malf'] === true ? ' (malfunctioned)' : ''}${pending[p.id] ? ` — in ${humanize(env, pending[p.id]!)}${extra ? ` ${extra}` : ''}${readOnly ? '' : '; drag to move, or click the hex label to take back'}` : readOnly ? ' — not placed yet' : ''}`}
+        title={tip}
         draggable={!readOnly}
         onDragStart={(e) => {
           if (readOnly) return;
@@ -75,7 +86,7 @@ export function SetupTray({ env, title, hint, todo, groups, pending, picked, onP
           <span
             className="tray-hex"
             role="button"
-            title="Take back"
+            title={t('panels.setupTray.takeBack')}
             onClick={(e) => {
               e.stopPropagation();
               onUnplace(p.id);
@@ -105,7 +116,7 @@ export function SetupTray({ env, title, hint, todo, groups, pending, picked, onP
       }
     >
       <h4>
-        {title} <span className="muted">({placed.length}/{todo.length} placed)</span>
+        {title} <span className="muted">{t('panels.setupTray.placedCount', { placed: placed.length, total: todo.length })}</span>
       </h4>
       <p className="muted small">{hint}</p>
       {groups && groups.length > 0 ? (
@@ -128,18 +139,18 @@ export function SetupTray({ env, title, hint, todo, groups, pending, picked, onP
         })
       ) : (
         <>
-          {left.length === 0 && <div className="tray-empty small muted">{readOnly ? 'All placed' : 'All placed — drag a counter here to take it back'}</div>}
+          {left.length === 0 && <div className="tray-empty small muted">{t(readOnly ? 'panels.setupTray.allPlaced' : 'panels.setupTray.allPlacedDrag')}</div>}
           {left.length > 0 && <div className="tray-grid">{left.map(counter)}</div>}
           {placed.length > 0 && (
             <>
-              <div className="small muted">Placed</div>
+              <div className="small muted">{t('panels.setupTray.placed')}</div>
               <div className="tray-grid">{placed.map(counter)}</div>
             </>
           )}
         </>
       )}
       {groups && groups.length > 0 && left.length === 0 && (
-        <div className="tray-empty small muted">{readOnly ? 'All placed' : 'All placed — drag a counter here to take it back'}</div>
+        <div className="tray-empty small muted">{t(readOnly ? 'panels.setupTray.allPlaced' : 'panels.setupTray.allPlacedDrag')}</div>
       )}
     </div>
   );

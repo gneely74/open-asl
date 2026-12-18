@@ -1,8 +1,18 @@
+import type { TargetType } from '@asl/rules';
 import { killChance, type LosView, type OrdnanceView, type ShotView } from './checks';
+import { t, tx, type MessageKey } from '../i18n';
 
 const pct = (p: number) => (p <= 0 ? '0%' : p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`);
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 const hexName = (h: string) => h.replace(/^[a-z]+/, '');
+
+/** The Target Types of an ordnance shot (SK2). */
+const TARGET_TYPE = { ITT: 'superSpectator.ssCheckCard.infantryTarget', ATT: 'superSpectator.ssCheckCard.areaTarget', VTT: 'superSpectator.ssCheckCard.vehicleTarget' } as const satisfies Partial<Record<TargetType, MessageKey>>;
+/** A Target Type's name, or its abbreviation where it has none (IFE). */
+const targetTypeName = (tt: TargetType): string => {
+  const key = (TARGET_TYPE as Partial<Record<TargetType, (typeof TARGET_TYPE)[keyof typeof TARGET_TYPE]>>)[tt];
+  return key ? t(key) : tt;
+};
 
 /** The card of a LOS check, over the board where the stream shows it. */
 export function SsLosCard({ from, to, view }: { from: string; to: string; view: LosView }) {
@@ -10,12 +20,12 @@ export function SsLosCard({ from, to, view }: { from: string; to: string; view: 
   return (
     <div className="ss-card" role="status">
       <div className="ss-card-head">
-        <span className="ss-card-kicker">Line of sight</span>
+        <span className="ss-card-kicker">{t('superSpectator.ssCheckCard.lineOfSight')}</span>
         <b>
           {hexName(from)} → {hexName(to)}
         </b>
       </div>
-      <div className={`ss-verdict ${trace.clear ? 'ok' : 'bad'}`}>{trace.clear ? (trace.hindrance ? `Clear · +${trace.hindrance} hindrance` : 'Clear') : 'Blocked'}</div>
+      <div className={`ss-verdict ${trace.clear ? 'ok' : 'bad'}`}>{trace.clear ? (trace.hindrance ? t('superSpectator.ssCheckCard.clearHindrance', { hindrance: trace.hindrance }) : t('superSpectator.ssCheckCard.clear')) : t('superSpectator.ssCheckCard.blocked')}</div>
       {!trace.clear && trace.blockedBy && <p className="ss-card-line">{trace.blockedBy}</p>}
       {trace.clear &&
         trace.parts.map((p, i) => (
@@ -37,7 +47,7 @@ export function SsShotCard({ target, view, sideName }: { target: string; view: S
         <span className="ss-card-kicker">
           {sideName(view.side)} · {view.modeLabel}
         </span>
-        <b>At {hexName(target)}</b>
+        <b>{t('superSpectator.ssCheckCard.at', { hex: hexName(target) })}</b>
       </div>
       {view.error ? (
         <p className="ss-card-line bad">{view.error}</p>
@@ -45,19 +55,19 @@ export function SsShotCard({ target, view, sideName }: { target: string; view: S
         <>
           <div className="ss-stats">
             <div>
-              <span>FP</span>
+              <span>{t('superSpectator.ssCheckCard.fp')}</span>
               <b>{view.fp}</b>
             </div>
             <div>
-              <span>Column</span>
+              <span>{t('superSpectator.ssCheckCard.column')}</span>
               <b>{view.column ?? '—'}</b>
             </div>
             <div>
-              <span>DRM</span>
+              <span>{t('superSpectator.ssCheckCard.drm')}</span>
               <b>{signed(view.drm)}</b>
             </div>
             <div className="big">
-              <span>PTC or better</span>
+              <span>{t('superSpectator.ssCheckCard.ptcOrBetter')}</span>
               <b>{pct(odds.effect)}</b>
             </div>
           </div>
@@ -78,10 +88,10 @@ export function SsShotCard({ target, view, sideName }: { target: string; view: S
               <thead>
                 <tr>
                   <th />
-                  <th>Break</th>
-                  <th>Pin</th>
-                  <th>Reduce</th>
-                  <th>Elim</th>
+                  <th>{t('superSpectator.ssCheckCard.break')}</th>
+                  <th>{t('superSpectator.ssCheckCard.pin')}</th>
+                  <th>{t('superSpectator.ssCheckCard.reduce')}</th>
+                  <th>{t('superSpectator.ssCheckCard.elim')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -108,7 +118,7 @@ export function SsShotCard({ target, view, sideName }: { target: string; view: S
               {l}
             </p>
           ))}
-          {view.illegal && <p className="ss-card-line muted">In play now: {view.illegal}</p>}
+          {view.illegal && <p className="ss-card-line muted">{t('superSpectator.ssCheckCard.inPlayNow', { reason: view.illegal })}</p>}
         </>
       )}
     </div>
@@ -117,16 +127,13 @@ export function SsShotCard({ target, view, sideName }: { target: string; view: S
 
 /** The card of an ordnance shot: the To Hit number and DRM, the chance to hit, and at a vehicle the chance to kill it. */
 export function SsOrdnanceCard({ target, view, sideName }: { target: string; view: OrdnanceView; sideName(side: string): string }) {
-  const TT: Record<string, string> = { ITT: 'Infantry Target', ATT: 'Area Target', VTT: 'Vehicle Target' };
   return (
     <div className="ss-card wide" role="status">
       <div className="ss-card-head">
         <span className="ss-card-kicker">
-          {sideName(view.side)} · {view.modeLabel} · {TT[view.targetType] ?? view.targetType}
+          {sideName(view.side)} · {view.modeLabel} · {targetTypeName(view.targetType)}
         </span>
-        <b>
-          {view.weapon} at {hexName(target)}
-        </b>
+        <b>{t('superSpectator.ssCheckCard.weaponAt', { weapon: view.weapon, hex: hexName(target) })}</b>
       </div>
       {view.error ? (
         <p className="ss-card-line bad">{view.error}</p>
@@ -134,39 +141,39 @@ export function SsOrdnanceCard({ target, view, sideName }: { target: string; vie
         <>
           <div className="ss-stats">
             <div>
-              <span>To Hit</span>
+              <span>{t('superSpectator.ssCheckCard.toHit')}</span>
               <b>{view.th}</b>
             </div>
             <div>
-              <span>DRM</span>
+              <span>{t('superSpectator.ssCheckCard.drm')}</span>
               <b>{signed(view.drm)}</b>
             </div>
             <div className="big">
-              <span>Hit</span>
+              <span>{t('superSpectator.ssCheckCard.hit')}</span>
               <b>{pct(view.hit)}</b>
             </div>
             <div>
-              <span>Critical</span>
+              <span>{t('superSpectator.ssCheckCard.critical')}</span>
               <b>{pct(view.ch)}</b>
             </div>
           </div>
           {view.parts.length > 0 && <p className="ss-card-line">{view.parts.join(' · ')}</p>}
-          {!view.los.clear && <p className="ss-card-line bad">No LOS: {view.los.blockedBy}</p>}
+          {!view.los.clear && <p className="ss-card-line bad">{t('superSpectator.ssCheckCard.noLos', { reason: view.los.blockedBy ?? '' })}</p>}
           {view.tk && view.tk.tk !== null && (
             <table className="ss-odds">
               <thead>
                 <tr>
                   <th />
-                  <th>Front</th>
-                  <th>Side</th>
-                  <th>Rear</th>
+                  <th>{t('superSpectator.ssCheckCard.front')}</th>
+                  <th>{t('superSpectator.ssCheckCard.side')}</th>
+                  <th>{t('superSpectator.ssCheckCard.rear')}</th>
                 </tr>
               </thead>
               <tbody>
                 {(['hull', 'turret'] as const).map((loc) => (
                   <tr key={loc}>
                     <td>
-                      Kill if hit, {loc} <small>TK {view.tk!.tk}</small>
+                      {tx(loc === 'hull' ? 'superSpectator.ssCheckCard.killHull' : 'superSpectator.ssCheckCard.killTurret', { tk: <small>{t('superSpectator.ssCheckCard.tk', { tk: view.tk!.tk! })}</small> })}
                     </td>
                     {(['front', 'side', 'rear'] as const).map((f) => (
                       <td key={f}>{view.tk![loc][f] === undefined ? '—' : pct(killChance(view.tk!.tk!, view.tk![loc][f]!, f))}</td>
@@ -176,7 +183,7 @@ export function SsOrdnanceCard({ target, view, sideName }: { target: string; vie
               </tbody>
             </table>
           )}
-          {view.illegal && <p className="ss-card-line muted">In play now: {view.illegal}</p>}
+          {view.illegal && <p className="ss-card-line muted">{t('superSpectator.ssCheckCard.inPlayNow', { reason: view.illegal })}</p>}
         </>
       )}
     </div>

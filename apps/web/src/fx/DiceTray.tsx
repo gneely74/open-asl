@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { type DiceToast, type ToastUnit } from './useGameFx';
 import type { SniperCard } from './sniperBeats';
 import { StunCase } from '../game/StunCase';
+import { t } from '../i18n';
 
 const PIPS: Record<number, number[]> = {
   1: [4],
@@ -23,7 +24,7 @@ export const displayDice = (dice: number[]): { value: number; colored: boolean }
 export function Die({ value, colored, mini, ring, ringTone }: { value: number; colored?: boolean; mini?: boolean; ring?: string; ringTone?: 'rof' }) {
   const on = new Set(PIPS[value] ?? []);
   return (
-    <div className={`die ${colored ? 'colored' : ''} ${mini ? 'mini' : ''} ${ring ? `ringed${ringTone ? ` ${ringTone}` : ''}` : ''}`} aria-label={ring ? `${value}: ${ring}` : String(value)} {...(ring ? { title: ring } : {})}>
+    <div className={`die ${colored ? 'colored' : ''} ${mini ? 'mini' : ''} ${ring ? `ringed${ringTone ? ` ${ringTone}` : ''}` : ''}`} aria-label={ring ? t('fx.diceTray.ringedDie', { value, reason: ring }) : String(value)} {...(ring ? { title: ring } : {})}>
       {Array.from({ length: 9 }, (_, i) => (
         <span key={i} className={`pip ${on.has(i) ? '' : 'off'}`} />
       ))}
@@ -72,11 +73,11 @@ export function DiceLog({ toasts, limit, onClose }: { toasts: DiceToast[]; limit
     return () => window.removeEventListener('keydown', key);
   }, [onClose]);
   return (
-    <div className="dice-log" role="dialog" aria-label="Dice log">
+    <div className="dice-log" role="dialog" aria-label={t('fx.diceTray.diceLog')}>
       <div className="dl-head">
-        <span className="kicker">Dice log</span>
-        <span className="dl-sub">{count === 0 ? 'no rolls yet' : count < limit ? `${count} roll${count === 1 ? '' : 's'}` : `last ${limit} rolls`}</span>
-        <button className="ghost" onClick={onClose} aria-label="Close dice log" title="Close (L or Esc)">
+        <span className="kicker">{t('fx.diceTray.diceLog')}</span>
+        <span className="dl-sub">{count === 0 ? t('fx.diceTray.noRolls') : count < limit ? t('fx.diceTray.rolls', { count }) : t('fx.diceTray.lastRolls', { limit })}</span>
+        <button className="ghost" onClick={onClose} aria-label={t('fx.diceTray.closeLog')} title={t('fx.diceTray.closeLogTitle')}>
           ✕
         </button>
       </div>
@@ -89,7 +90,7 @@ export function DiceLog({ toasts, limit, onClose }: { toasts: DiceToast[]; limit
         }}
       >
         {count === 0 ? (
-          <div className="dl-empty">Rolls made from here on are kept, the newest at the bottom.</div>
+          <div className="dl-empty">{t('fx.diceTray.empty')}</div>
         ) : (
           toasts.map((t) => <ToastCard key={t.id} toast={t} still />)
         )}
@@ -99,43 +100,43 @@ export function DiceLog({ toasts, limit, onClose }: { toasts: DiceToast[]; limit
 }
 
 /** One roll: the dice, what was rolled for, who was involved and how it came out. `still`: no entrance or fade. */
-function ToastCard({ toast: t, still }: { toast: DiceToast; still?: boolean }) {
-  const total = t.dice.reduce((a, b) => a + b, 0);
-  const sn = t.sniper;
-  const style = { ...(still ? {} : { ['--hold' as string]: `${t.hold}ms` }), ...(sn ? { ['--sniper' as string]: sn.color } : {}) };
+function ToastCard({ toast, still }: { toast: DiceToast; still?: boolean }) {
+  const total = toast.dice.reduce((a, b) => a + b, 0);
+  const sn = toast.sniper;
+  const style = { ...(still ? {} : { ['--hold' as string]: `${toast.hold}ms` }), ...(sn ? { ['--sniper' as string]: sn.color } : {}) };
   return (
-    <div className={`dice-toast ${t.tone} ${still ? 'still' : ''} ${sn ? 'san' : ''} ${t.held && !still ? 'held' : ''}`} style={style}>
+    <div className={`dice-toast ${toast.tone} ${still ? 'still' : ''} ${sn ? 'san' : ''} ${toast.held && !still ? 'held' : ''}`} style={style}>
       {sn && (
-        <div className="san-strip" title="The roll equalled the enemy Sniper Activation Number: a Sniper attack is called for (ASLRB A14.1)">
-          ◎ SAN {sn.san} · {sn.title}
+        <div className="san-strip" title={t('fx.diceTray.sanTitle')}>
+          ◎ {t('fx.diceTray.sanStrip', { san: sn.san, title: sn.title })}
         </div>
       )}
       <div className={`dice ${sn ? 'san-dice' : ''}`}>
         {/* Full ASL: a MOL's coloured dr 1 or 6 is ringed (ASLRB A22.6111); a coloured dr within the ROF, in green (A9.2). */}
-        {displayDice(t.dice).map((d, i) => (
-          <Die key={i} value={d.value} colored={d.colored} {...(d.colored && t.ringColored ? { ring: t.ringColored, ...(t.ringTone ? { ringTone: t.ringTone } : {}) } : {})} />
+        {displayDice(toast.dice).map((d, i) => (
+          <Die key={i} value={d.value} colored={d.colored} {...(d.colored && toast.ringColored ? { ring: toast.ringColored, ...(toast.ringTone ? { ringTone: toast.ringTone } : {}) } : {})} />
         ))}
         {/* ASLRB A14.1: the crosshair on the dice that called the Sniper, pulsing twice as they land and as the Sniper acts. */}
         {sn && <span key={sn.live ? 'live' : 'idle'} className="reticle" aria-hidden="true" />}
       </div>
       <div>
-        <div className="dt-label">{t.label}</div>
+        <div className="dt-label">{toast.label}</div>
         <div className="dt-total">
-          {t.dice.length || !sn ? total : `SAN ${sn.san}`}
-          {t.detail && <small>{t.detail}</small>}
+          {toast.dice.length || !sn ? total : t('fx.diceTray.san', { san: sn.san })}
+          {toast.detail && <small>{toast.detail}</small>}
         </div>
-        {(t.firers.length > 0 || t.units.length > 0) && (
+        {(toast.firers.length > 0 || toast.units.length > 0) && (
           <div className="dt-units">
-            {t.firers.map((u) => (
+            {toast.firers.map((u) => (
               <Chip key={u.id} unit={u} />
             ))}
-            {t.firers.length > 0 && <span className="dt-arrow">→{t.units.length === 0 && t.target ? ` ${t.target}` : ''}</span>}
-            {t.units.map((u) => (
+            {toast.firers.length > 0 && <span className="dt-arrow">→{toast.units.length === 0 && toast.target ? ` ${toast.target}` : ''}</span>}
+            {toast.units.map((u) => (
               <Chip key={u.id} unit={u} />
             ))}
           </div>
         )}
-        {t.results.map((r, i) => (
+        {toast.results.map((r, i) => (
           <div key={i} className="dt-result">
             <StunCase text={r} />
           </div>
@@ -152,10 +153,10 @@ function ToastCard({ toast: t, still }: { toast: DiceToast; still?: boolean }) {
  */
 export function SniperCardView({ card }: { card: SniperCard }) {
   return (
-    <div className={`sniper-card ${card.done ? 'done' : ''}`} role="group" aria-label={`${card.title}, SAN ${card.san}`}>
+    <div className={`sniper-card ${card.done ? 'done' : ''}`} role="group" aria-label={t('fx.diceTray.cardLabel', { title: card.title, san: card.san })}>
       <div className="sc-head">
         <span>◎ {card.title}</span>
-        <span>SAN {card.san}</span>
+        <span>{t('fx.diceTray.san', { san: card.san })}</span>
       </div>
       {card.lines.map((l, i) => (
         <div key={i} className={`sc-line ${l.tone}`}>

@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { t } from '../i18n';
 
 interface Props {
   title: string;
@@ -33,7 +34,7 @@ export function Modal({ title, kicker, onClose, children, wide }: Props) {
             <h2 className="modal-title">{title}</h2>
           </div>
           {onClose && (
-            <button className="ghost" onClick={onClose} aria-label="Close">
+            <button className="ghost" onClick={onClose} aria-label={t('ui.modal.close')}>
               ✕
             </button>
           )}

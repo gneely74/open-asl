@@ -1,5 +1,6 @@
 import type { Decision, QueryEnv, SideId } from '@asl/engine';
 import { INTEGRITY_REGAIN_DECISION, checkCases, elrGroups, groupElr, integrityOf, sideSetup, statics, type IntegrityCase, type RegainQuestion } from '@asl/rules';
+import { t } from '../i18n';
 
 /*
  * Full ASL Battlefield Integrity in the app (ASLRB A16): the HUD's BI cell and the current ELR, and the regain question's
@@ -37,12 +38,23 @@ export function integrityCell(env: QueryEnv, side: SideId): IntegrityCell | null
   const next = checkCases(env, side, s.losses + 1);
   const lost = elrGroups(env, side).filter((g) => (s.elrLost[g] ?? 0) > 0);
   const tip = [
-    `${name} Battlefield Integrity (ASLRB A16): Casualty Tally ${s.tally} BPV of an Integrity Base of ${s.base}; ${s.losses} Previous Integrity Base Loss${s.losses === 1 ? '' : 'es'}.`,
-    `When the tally reaches the base the ${name} side checks at once; a Final DR ≥ 12 lowers its ELR by one (A16.2, A16.21).`,
-    `The next check: ${next.map((c) => c.label).join(', ')} (net ${signed(next.reduce((n, c) => n + c.drm, 0))}).`,
-    ...(lost.length ? [`ELR lost to Integrity Checks: ${lost.map((g) => `${g === 'side' ? name : g === 'underlined' ? 'underlined Morale' : g} ${s.elrLost[g]} (now ${groupElr(env, side, g)})`).join(', ')}; one level back on a regain Final DR ≤ 2 (A16.3).`] : []),
+    t('game.integrity.tipTally', { side: name, tally: s.tally, base: s.base, count: s.losses }),
+    t('game.integrity.tipCheck', { side: name }),
+    t('game.integrity.tipNext', { cases: next.map((c) => c.label).join(', '), net: signed(next.reduce((n, c) => n + c.drm, 0)) }),
+    ...(lost.length
+      ? [
+          t('game.integrity.tipLost', {
+            groups: lost
+              .map((g) => {
+                const params = { lost: s.elrLost[g] ?? 0, elr: groupElr(env, side, g) };
+                return g === 'underlined' ? t('game.integrity.lostUnderlined', params) : t('game.integrity.lostGroup', { group: g === 'side' ? name : g, ...params });
+              })
+              .join(', '),
+          }),
+        ]
+      : []),
   ].join('\n');
-  return { tally: s.tally, base: s.base, losses: s.losses, text: `${s.tally}/${s.base}${s.losses ? ` · ${s.losses} loss${s.losses === 1 ? '' : 'es'}` : ''}`, tip };
+  return { tally: s.tally, base: s.base, losses: s.losses, text: s.losses ? t('game.integrity.cellLosses', { tally: s.tally, base: s.base, count: s.losses }) : `${s.tally}/${s.base}`, tip };
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
@@ -64,14 +76,16 @@ export function regainAsk(env: QueryEnv, d: Decision | null | undefined, owner: 
   const lostAny = Object.values(s.elrLost).some((n) => n > 0);
   const why =
     q.trigger === 'reinforcements'
-      ? `Your reinforcements have arrived${q.added ? `, raising the Integrity Base by ${q.added} to ${q.base} (A16.12)` : ''}: you may attempt once this Player Turn to regain ELR (A16.3).`
-      : 'A leader of yours has just Battle Hardened: you may attempt at once to regain ELR (A16.3).';
+      ? q.added
+        ? t('game.integrity.reinforcementsRaise', { added: q.added, base: q.base! })
+        : t('game.integrity.reinforcements')
+      : t('game.integrity.hardened');
   const success = lostAny
-    ? `A Final DR ≤ 2 (a DR of ${2 - drm} or less) regains one level, ELR ${elr.current} → ${elr.current + 1}, and clears the +${s.losses} Integrity Base Loss DRM.`
-    : `No ELR lost: a success (Final DR ≤ 2, a DR of ${2 - drm} or less) only clears the +${s.losses} Integrity Base Loss DRM (A16.3).`;
+    ? t('game.integrity.success', { dr: 2 - drm, elr: elr.current, next: elr.current + 1, losses: s.losses })
+    : t('game.integrity.successNoLoss', { dr: 2 - drm, losses: s.losses });
   return {
-    title: 'Attempt to regain ELR?',
-    lines: [why, success, cases.length ? `DRM (only the negative ones apply): ${cases.map((c) => c.label).join(', ')}.` : 'DRM: none (only negative DRM apply).', 'The chance cannot be kept for later (A16.3).'],
+    title: t('game.integrity.regainTitle'),
+    lines: [why, success, cases.length ? t('game.integrity.drm', { cases: cases.map((c) => c.label).join(', ') }) : t('game.integrity.drmNone'), t('game.integrity.once')],
     cases,
   };
 }

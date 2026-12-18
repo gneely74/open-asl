@@ -12,6 +12,7 @@ import { toDate } from '../ui/time';
 import { DiceChart, FireChart, LuckChart, RaceChart, StrengthChart } from './charts';
 import { SITE_HOST } from '../siteConfig';
 import { loginPath, replayPath } from './links';
+import { t, tx, type MessageKey } from '../i18n';
 
 /*
  * The after action report of a finished match, at /aar/:matchId. Public: anyone with the link
@@ -35,7 +36,7 @@ export function AarPage() {
       () => setReport(null),
     );
   }, [matchId]);
-  if (report === undefined) return <Shell><p className="aar-loading">Reading the after action report…</p></Shell>;
+  if (report === undefined) return <Shell><p className="aar-loading">{t('aar.aarPage.reading')}</p></Shell>;
   if (!report) return <Shell><MissingReport matchId={matchId} signedIn={auth.status === 'member'} /></Shell>;
   return <Shell><Report report={report} /></Shell>;
 }
@@ -47,8 +48,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="public-profile-shell aar-shell">
       <header>
-        <Link to="/" className="command-brand" aria-label="Open ASL"><Emblem /><span><b>OPEN ASL</b><small>After action report</small></span></Link>
-        <nav>{member ? <Link to="/app">Enter Lobby</Link> : <Link to={loginPath(location.pathname)}>Sign in</Link>}</nav>
+        <Link to="/" className="command-brand" aria-label="Open ASL"><Emblem /><span><b>OPEN ASL</b><small>{t('aar.aarPage.title')}</small></span></Link>
+        <nav>{member ? <Link to="/app">{t('aar.aarPage.enterLobby')}</Link> : <Link to={loginPath(location.pathname)}>{t('aar.aarPage.signIn')}</Link>}</nav>
       </header>
       <div className="aar-page">{children}</div>
     </div>
@@ -81,15 +82,15 @@ function MissingReport({ matchId, signedIn }: { matchId: string; signedIn: boole
     const id = setTimeout(() => setPending(false), 180_000);
     return () => clearTimeout(id);
   }, [pending]);
-  if (job === 'failed') return <p className="aar-loading">Your game result is saved. The report could not be prepared after several attempts; support can retry it. Your recording is preserved.</p>;
-  if (job === 'retrying') return <p className="aar-loading">Your game result is saved. Report generation hit a problem and will retry automatically.</p>;
-  if (job === 'running' || job === 'pending') return <p className="aar-loading">Preparing your after action report… your game result is saved.</p>;
-  if (pending === null || pending) return <p className="aar-loading">{pending ? 'Preparing the report… a long game takes a minute or two.' : 'Reading the after action report…'}</p>;
+  if (job === 'failed') return <p className="aar-loading">{t('aar.aarPage.jobFailed')}</p>;
+  if (job === 'retrying') return <p className="aar-loading">{t('aar.aarPage.jobRetrying')}</p>;
+  if (job === 'running' || job === 'pending') return <p className="aar-loading">{t('aar.aarPage.jobRunning')}</p>;
+  if (pending === null || pending) return <p className="aar-loading">{pending ? t('aar.aarPage.preparing') : t('aar.aarPage.reading')}</p>;
   return (
     <section className="aar-card aar-hero aar-missing">
-      <span className="eyebrow">After action report</span>
-      <h1>No report for this game</h1>
-      <p>Private games do not get an after action report. Public games, games against {COMPUTER_NAME} and hotseat games get a shareable report with casualties, dice luck and highlights.</p>
+      <span className="eyebrow">{t('aar.aarPage.title')}</span>
+      <h1>{t('aar.aarPage.missingTitle')}</h1>
+      <p>{t('aar.aarPage.missingBody', { computer: COMPUTER_NAME })}</p>
       <Link to="/" className="btn">Open ASL</Link>
     </section>
   );
@@ -106,7 +107,7 @@ function Report({ report }: { report: AarDoc }) {
   const played = toDate(report.playedAt);
   const hrs = report.durationMin === null ? null : Math.floor(report.durationMin / 60);
   const mins = report.durationMin === null ? null : report.durationMin % 60;
-  const kind = report.competition === 'ranked' ? 'Ranked' : report.mode === 'hotseat' ? 'Hotseat' : report.mode === 'computer' ? `vs ${COMPUTER_NAME}` : 'Friendly';
+  const kind = report.competition === 'ranked' ? t('aar.aarPage.kindRanked') : report.mode === 'hotseat' ? t('aar.aarPage.kindHotseat') : report.mode === 'computer' ? t('aar.aarPage.kindComputer', { computer: COMPUTER_NAME }) : t('aar.aarPage.friendly');
   const highlights = [...report.highlights]
     .sort((a, b) => b.weight - a.weight)
     .slice(0, SHOWN_HIGHLIGHTS)
@@ -117,30 +118,30 @@ function Report({ report }: { report: AarDoc }) {
       <section className="aar-card aar-hero">
         <div className="aar-head">
           <div className="scenario">
-            <span className="eyebrow">After action report · {kind}{played ? ` · ${played.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</span>
+            <span className="eyebrow">{played ? t('aar.aarPage.eyebrowDate', { kind, date: played.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) }) : t('aar.aarPage.eyebrow', { kind })}</span>
             <h1>{report.scenario.number} {report.scenario.title}</h1>
             <div className="meta">
               <span>{[report.scenario.place, report.scenario.date].filter(Boolean).join(', ')}</span>
-              <span>{report.scenario.turns} turns</span>
-              {hrs !== null && <span>Played in {hrs ? `${hrs} h ` : ''}{mins} min</span>}
+              <span>{t('aar.aarPage.turns', { turns: report.scenario.turns })}</span>
+              {hrs !== null && <span>{hrs ? t('aar.aarPage.playedHours', { hours: hrs, minutes: mins! }) : t('aar.aarPage.playedMinutes', { minutes: mins! })}</span>}
             </div>
           </div>
           <div className="actions">
-            <Link className="btn primary" to={replay}>{signedOut ? 'Sign in to replay' : '▶ Replay the match'}</Link>
+            <Link className="btn primary" to={replay}>{signedOut ? t('aar.aarPage.signInToReplay') : t('aar.aarPage.replay')}</Link>
             <ShareButton matchId={report.matchId} title={`${report.scenario.number} ${report.scenario.title} · Open ASL`} />
-            <span className="hint">Replaying needs a free Open ASL account.</span>
+            <span className="hint">{t('aar.aarPage.needsAccount')}</span>
           </div>
         </div>
         <div className={`result-band ${winner ? `side-${winner.side}` : ''}`}>
           <div>
-            <div className="kicker">{winner ? 'Victory' : 'Draw'}</div>
-            <div className="big">{winner ? winner.name : 'Stalemate'}</div>
+            <div className="kicker">{winner ? t('aar.aarPage.victory') : t('aar.aarPage.draw')}</div>
+            <div className="big">{winner ? winner.name : t('aar.aarPage.stalemate')}</div>
             <div className="how">{report.result.how}</div>
-            <div className="reason">{report.result.reason} · Turn {report.result.endedTurn}, {PHASE_NAME[report.result.endedPhase] ?? report.result.endedPhase}</div>
+            <div className="reason">{t('aar.aarPage.ended', { reason: report.result.reason, turn: report.result.endedTurn, phase: PHASE_NAME[report.result.endedPhase] ?? report.result.endedPhase })}</div>
           </div>
           <div className="vs">
             {winner ? <Who side={winner} competition={report.competition} /> : report.sides[0] && <Who side={report.sides[0]} competition={report.competition} />}
-            <span className="vsmark">VS</span>
+            <span className="vsmark">{t('aar.aarPage.vs')}</span>
             {loser && <Who side={loser} competition={report.competition} />}
           </div>
         </div>
@@ -148,7 +149,7 @@ function Report({ report }: { report: AarDoc }) {
 
       <div className="two">
         <section className="aar-card">
-          <div className="card-head"><h2>How it was won</h2><span className="muted">{report.scenario.victoryText ? 'Victory conditions as printed' : 'Victory conditions'}</span></div>
+          <div className="card-head"><h2>{t('aar.aarPage.howWon')}</h2><span className="muted">{report.scenario.victoryText ? t('aar.aarPage.vcPrinted') : t('aar.aarPage.vc')}</span></div>
           <div className="vc">
             {report.scenario.victoryText && <blockquote>{report.scenario.victoryText}</blockquote>}
             {report.victory.map((v, i) => (
@@ -158,34 +159,34 @@ function Report({ report }: { report: AarDoc }) {
                   {v.items.length > 0 && (
                     <div className="chips">
                       {v.items.map((it, k) => (
-                        <span key={k} className={`chip ${it.holder ? `side-${it.holder}` : 'none'}`}><i />{it.label}{it.holder ? ` · ${sideName(it.holder)}${it.since ? ` since ${it.since}` : ''}` : ''}</span>
+                        <span key={k} className={`chip ${it.holder ? `side-${it.holder}` : 'none'}`}><i />{it.holder ? (it.since ? t('aar.aarPage.heldSince', { label: it.label, side: sideName(it.holder), since: it.since }) : t('aar.aarPage.held', { label: it.label, side: sideName(it.holder) })) : it.label}</span>
                       ))}
                     </div>
                   )}
                 </div>
-                <span className={`ok ${v.met ? '' : 'not'}`}>{v.met ? 'Met' : 'Not met'} · {v.have}/{v.need}</span>
+                <span className={`ok ${v.met ? '' : 'not'}`}>{t(v.met ? 'aar.aarPage.met' : 'aar.aarPage.notMet', { have: v.have, need: v.need })}</span>
               </div>
             ))}
           </div>
         </section>
         {report.control ? (
           <section className="aar-card">
-            <div className="card-head"><h2>{report.control.kind === 'buildings' ? 'Building control' : 'Hex control'}</h2><span className="muted">Who held each objective at the end of every turn</span></div>
+            <div className="card-head"><h2>{report.control.kind === 'buildings' ? t('aar.aarPage.buildingControl') : t('aar.aarPage.hexControl')}</h2><span className="muted">{t('aar.aarPage.controlHelp')}</span></div>
             <div className="control-grid" style={{ gridTemplateColumns: `54px repeat(${report.control.byTurn.length}, 1fr)` }}>
               <span />
-              {report.control.byTurn.map((_, t) => <span key={t} className="turn">T{t + 1}</span>)}
+              {report.control.byTurn.map((_, i) => <span key={i} className="turn">{t('aar.aarPage.turnShort', { turn: i + 1 })}</span>)}
               {report.control.labels.map((label, i) => (
                 <ControlRow key={label} label={label} index={i} control={report.control!} sideName={sideName} />
               ))}
             </div>
             <div className="legend">
               {report.sides.map((s) => <span key={s.side} className={`side-${s.side}`}><i className="dot" />{s.name}</span>)}
-              <span>▣ changed hands that turn</span>
+              <span>{t('aar.aarPage.changedHands')}</span>
             </div>
           </section>
         ) : report.race ? (
           <section className="aar-card">
-            <div className="card-head"><h2>{report.race.label}</h2><span className="muted">Per player turn</span></div>
+            <div className="card-head"><h2>{report.race.label}</h2><span className="muted">{t('aar.aarPage.perPlayerTurn')}</span></div>
             <RaceChart data={report.race} sideName={sideName} />
             <Legend sides={report.sides} />
           </section>
@@ -193,47 +194,46 @@ function Report({ report }: { report: AarDoc }) {
       </div>
 
       <section className="aar-card">
-        <div className="card-head"><h2>The course of the battle</h2><span className="muted">Squad-equivalents on the board at the end of each player turn · half-squads count ½ · leaders not counted</span></div>
+        <div className="card-head"><h2>{t('aar.aarPage.courseTitle')}</h2><span className="muted">{t('aar.aarPage.courseHelp')}</span></div>
         <StrengthChart data={report.strength} sideName={sideName} />
-        <Legend sides={report.sides} extra={<span><i className="dot neutral" />a loss in that player turn</span>} />
+        <Legend sides={report.sides} extra={<span><i className="dot neutral" />{t('aar.aarPage.lossLegend')}</span>} />
       </section>
 
       <div className="two">
         <section className="aar-card">
-          <div className="card-head"><h2>Dice distribution</h2><span className="muted">Share of each side's DRs by result, against the 2d6 curve</span></div>
+          <div className="card-head"><h2>{t('aar.aarPage.diceTitle')}</h2><span className="muted">{t('aar.aarPage.diceHelp')}</span></div>
           <DiceChart hist={report.dice} sideName={sideName} />
-          <Legend sides={report.sides} extra={<span><i className="gray" />Expected 2d6</span>} />
+          <Legend sides={report.sides} extra={<span><i className="gray" />{t('aar.aarPage.expected2d6')}</span>} />
         </section>
         <section className="aar-card">
-          <div className="card-head"><h2>Luck swing</h2><span className="muted">Running total of (7 − DR) across the match · above zero is lucky</span></div>
+          <div className="card-head"><h2>{t('aar.aarPage.luckTitle')}</h2><span className="muted">{t('aar.aarPage.luckHelp')}</span></div>
           <LuckChart data={report.luck} sideName={sideName} />
-          <Legend sides={report.sides} extra={<><span><i className="dot good" />original 2</span><span><i className="dot bad" />original 12</span></>} />
+          <Legend sides={report.sides} extra={<><span><i className="dot good" />{t('aar.aarPage.original2')}</span><span><i className="dot bad" />{t('aar.aarPage.original12')}</span></>} />
         </section>
       </div>
 
       {report.fire && (
         <section className="aar-card">
           <div className="card-head">
-            <h2>Fire effectiveness</h2>
+            <h2>{t('aar.aarPage.fireTitle')}</h2>
             <span className="muted">
-              Attacks per player turn · an effect is an enemy unit pinned, broken, reduced or eliminated, or a vehicle hurt ·{' '}
-              {report.sides.map((s) => fireShare(report.fire!, s.side, sideName(s.side))).join(' · ')}
+              {t('aar.aarPage.fireHelp', { shares: report.sides.map((s) => fireShare(report.fire!, s.side, sideName(s.side))).join(' · ') })}
             </span>
           </div>
           <FireChart data={report.fire} sideName={sideName} />
-          <Legend sides={report.sides} extra={<><span><i className="sq solid" />with effect</span><span><i className="sq faded" />no effect</span></>} />
+          <Legend sides={report.sides} extra={<><span><i className="sq solid" />{t('aar.aarPage.withEffect')}</span><span><i className="sq faded" />{t('aar.aarPage.noEffect')}</span></>} />
         </section>
       )}
 
       <section className="aar-card">
-        <div className="card-head"><h2>Dice luck</h2><span className="muted">What the dice did for each side</span></div>
+        <div className="card-head"><h2>{t('aar.aarPage.diceLuckTitle')}</h2><span className="muted">{t('aar.aarPage.diceLuckHelp')}</span></div>
         <div className="dice-cols">
           {report.sides.map((s) => <DiceTiles key={s.side} side={s} dice={report.dice[s.side]} />)}
         </div>
       </section>
 
       <section className="aar-card">
-        <div className="card-head"><h2>Casualties</h2><span className="muted">Every loss, in the order it happened · CVP as the Casualty Victory Point table counts them</span></div>
+        <div className="card-head"><h2>{t('aar.aarPage.casualtiesTitle')}</h2><span className="muted">{t('aar.aarPage.casualtiesHelp')}</span></div>
         <div className="two">
           {report.sides.map((s) => <CasualtyTable key={s.side} side={s} rows={report.casualties.filter((c) => c.side === s.side)} />)}
         </div>
@@ -250,7 +250,7 @@ function Report({ report }: { report: AarDoc }) {
 
       {highlights.length > 0 && (
         <section className="aar-card">
-          <div className="card-head"><h2>Highlights</h2><span className="muted">Moments worth telling the story around</span></div>
+          <div className="card-head"><h2>{t('aar.aarPage.highlightsTitle')}</h2><span className="muted">{t('aar.aarPage.highlightsHelp')}</span></div>
           <ul className="hl-list">
             {highlights.map((h, i) => <Highlight key={i} h={h} sideName={sideName} />)}
           </ul>
@@ -259,11 +259,11 @@ function Report({ report }: { report: AarDoc }) {
 
       <footer className="aar-foot">
         <div className="actions">
-          <Link className="btn primary" to={replay}>{signedOut ? 'Sign in to replay' : '▶ Replay the match'}</Link>
+          <Link className="btn primary" to={replay}>{signedOut ? t('aar.aarPage.signInToReplay') : t('aar.aarPage.replay')}</Link>
           <ShareButton matchId={report.matchId} title={`${report.scenario.number} ${report.scenario.title} · Open ASL`} />
         </div>
-        <span>Replaying needs an Open ASL account · the report itself is public</span>
-        <span className="eyebrow">Generated by Open ASL{SITE_HOST ? ` · ${SITE_HOST}` : ''}</span>
+        <span>{t('aar.aarPage.footAccount')}</span>
+        <span className="eyebrow">{SITE_HOST ? t('aar.aarPage.generatedAt', { host: SITE_HOST }) : t('aar.aarPage.generated')}</span>
       </footer>
     </>
   );
@@ -282,7 +282,7 @@ function Who({ side, competition }: { side: AarSide; competition: string }) {
   const p = side.player;
   const delta = p.eloDelta !== undefined
     ? <span className={`delta ${p.eloDelta > 0 ? 'up' : p.eloDelta < 0 ? 'down' : ''}`}>{p.eloDelta > 0 ? '+' : p.eloDelta < 0 ? '−' : '±'}{Math.abs(p.eloDelta)} Elo</span>
-    : competition === 'ranked' ? null : <span className="delta">{p.computer ? COMPUTER_NAME : 'Friendly'}</span>;
+    : competition === 'ranked' ? null : <span className="delta">{p.computer ? COMPUTER_NAME : t('aar.aarPage.friendly')}</span>;
   const name = p.computer || !p.uid ? <span className="nick">{p.nickname}</span> : <Link className="nick" to={`/profile/${p.nickname.toLowerCase()}`}>{p.nickname}</Link>;
   return (
     <div className={`who side-${side.side}`}>
@@ -297,10 +297,10 @@ function ControlRow({ label, index, control, sideName }: { label: string; index:
   return (
     <>
       <span className="rowlabel">{label}</span>
-      {control.byTurn.map((row, t) => {
+      {control.byTurn.map((row, i) => {
         const holder = row.holders[index] ?? null;
-        const flip = t > 0 && (control.byTurn[t - 1]?.holders[index] ?? null) !== holder;
-        return <span key={t} className={`cell ${holder ? `side-${holder}` : 'none'} ${flip ? 'flip' : ''}`} title={`${label} · end of Turn ${t + 1} · ${holder ? sideName(holder) : 'nobody'}`} />;
+        const flip = i > 0 && (control.byTurn[i - 1]?.holders[index] ?? null) !== holder;
+        return <span key={i} className={`cell ${holder ? `side-${holder}` : 'none'} ${flip ? 'flip' : ''}`} title={holder ? t('aar.aarPage.controlCell', { label, turn: i + 1, holder: sideName(holder) }) : t('aar.aarPage.controlCellNobody', { label, turn: i + 1 })} />;
       })}
     </>
   );
@@ -323,37 +323,37 @@ function DiceTiles({ side, dice }: { side: AarSide; dice: AarDoc['dice'][string]
     <div className={`dice-side side-${side.side}`}>
       <SideMark side={side} />
       <div className="tiles">
-        <div className={`tile ${luck}`}><span className="k">Average DR</span><span className="v">{dice.drs ? dice.avg.toFixed(2) : '—'}</span><span className="s">{dice.drs ? `${dice.avg < 7 ? `${(7 - dice.avg).toFixed(2)} under` : dice.avg > 7 ? `${(dice.avg - 7).toFixed(2)} over` : 'exactly'} 7.00 · ${dice.drs} DRs` : 'no DRs'}</span></div>
-        <div className="tile"><span className="k">Original 2s</span><span className="v">{dice.twos}</span><span className="s">expected {expected}</span></div>
-        <div className="tile"><span className="k">Original 12s</span><span className="v">{dice.twelves}</span><span className="s">expected {expected}</span></div>
-        <div className="tile"><span className="k">Morale checks</span><span className="v">{dice.mc.passed}<small>/ {dice.mc.passed + dice.mc.failed}</small></span><span className="s">passed</span></div>
-        <div className="tile"><span className="k">Rallies</span><span className="v">{dice.rally.made}<small>/ {dice.rally.made + dice.rally.failed}</small></span><span className="s">made</span></div>
-        <div className="tile"><span className="k">ELR failures</span><span className="v">{dice.elr}</span><span className="s">units replaced</span></div>
-        <div className="tile"><span className="k">Heat of Battle</span><span className="v">{dice.hob}</span><span className="s">leaders created</span></div>
-        <div className="tile"><span className="k">Best streak</span><span className="v">{dice.streak}</span><span className="s">checks passed in a row</span></div>
+        <div className={`tile ${luck}`}><span className="k">{t('aar.aarPage.averageDr')}</span><span className="v">{dice.drs ? dice.avg.toFixed(2) : '—'}</span><span className="s">{dice.drs ? (dice.avg < 7 ? t('aar.aarPage.avgUnder', { diff: (7 - dice.avg).toFixed(2), drs: dice.drs }) : dice.avg > 7 ? t('aar.aarPage.avgOver', { diff: (dice.avg - 7).toFixed(2), drs: dice.drs }) : t('aar.aarPage.avgExact', { drs: dice.drs })) : t('aar.aarPage.noDrs')}</span></div>
+        <div className="tile"><span className="k">{t('aar.aarPage.original2s')}</span><span className="v">{dice.twos}</span><span className="s">{t('aar.aarPage.expected', { n: expected })}</span></div>
+        <div className="tile"><span className="k">{t('aar.aarPage.original12s')}</span><span className="v">{dice.twelves}</span><span className="s">{t('aar.aarPage.expected', { n: expected })}</span></div>
+        <div className="tile"><span className="k">{t('aar.aarPage.moraleChecks')}</span><span className="v">{dice.mc.passed}<small>/ {dice.mc.passed + dice.mc.failed}</small></span><span className="s">{t('aar.aarPage.passed')}</span></div>
+        <div className="tile"><span className="k">{t('aar.aarPage.rallies')}</span><span className="v">{dice.rally.made}<small>/ {dice.rally.made + dice.rally.failed}</small></span><span className="s">{t('aar.aarPage.made')}</span></div>
+        <div className="tile"><span className="k">{t('aar.aarPage.elrFailures')}</span><span className="v">{dice.elr}</span><span className="s">{t('aar.aarPage.unitsReplaced')}</span></div>
+        <div className="tile"><span className="k">{t('aar.aarPage.heatOfBattle')}</span><span className="v">{dice.hob}</span><span className="s">{t('aar.aarPage.leadersCreated')}</span></div>
+        <div className="tile"><span className="k">{t('aar.aarPage.bestStreak')}</span><span className="v">{dice.streak}</span><span className="s">{t('aar.aarPage.streakHelp')}</span></div>
         {dice.rof && (
-          <div className="tile"><span className="k">Rate of Fire</span><span className="v">{dice.rof.kept}<small>/ {dice.rof.fired}</small></span><span className="s">{dice.rof.fired ? `kept on ${Math.round((dice.rof.kept / dice.rof.fired) * 100)}% of shots` : 'no ROF weapon fired'}</span></div>
+          <div className="tile"><span className="k">{t('aar.aarPage.rateOfFire')}</span><span className="v">{dice.rof.kept}<small>/ {dice.rof.fired}</small></span><span className="s">{dice.rof.fired ? t('aar.aarPage.rofKept', { percent: Math.round((dice.rof.kept / dice.rof.fired) * 100) }) : t('aar.aarPage.noRof')}</span></div>
         )}
         {dice.dr && (
           <div className={`tile ${dice.dr.n ? (dice.dr.sum / dice.dr.n < 3.5 ? 'lucky' : dice.dr.sum / dice.dr.n > 3.5 ? 'unlucky' : '') : ''}`}>
             {/* "dr" is a single die in ASL notation: kept in lower case under the label's capitals. */}
-            <span className="k">Average <span className="lc">dr</span></span>
+            <span className="k">{tx('aar.aarPage.averageSmallDr', { dr: <span className="lc">{t('aar.aarPage.drNotation')}</span> })}</span>
             <span className="v">{dice.dr.n ? (dice.dr.sum / dice.dr.n).toFixed(2) : '—'}</span>
-            <span className="s">{dice.dr.n ? `vs 3.50 · ${dice.dr.n} single-die rolls` : 'no drs'}</span>
+            <span className="s">{dice.dr.n ? t('aar.aarPage.drVs', { n: dice.dr.n }) : t('aar.aarPage.noSmallDrs')}</span>
           </div>
         )}
       </div>
       {dice.byType && Object.keys(dice.byType).length > 0 && (
         <table className="roll-types">
-          <thead><tr><th>Rolled for</th><th>DRs</th><th>Average</th></tr></thead>
+          <thead><tr><th>{t('aar.aarPage.rolledFor')}</th><th>{t('aar.aarPage.drs')}</th><th>{t('aar.aarPage.average')}</th></tr></thead>
           <tbody>
             {ROLL_KINDS.filter(([k]) => dice.byType![k]?.n).map(([k, label]) => {
-              const t = dice.byType![k]!;
-              const avg = t.sum / t.n;
+              const rolls = dice.byType![k]!;
+              const avg = rolls.sum / rolls.n;
               return (
                 <tr key={k}>
-                  <td>{label}</td>
-                  <td>{t.n}</td>
+                  <td>{t(label)}</td>
+                  <td>{rolls.n}</td>
                   <td className={avg < 7 ? 'lucky' : avg > 7 ? 'unlucky' : ''}>{avg.toFixed(2)}</td>
                 </tr>
               );
@@ -366,22 +366,22 @@ function DiceTiles({ side, dice }: { side: AarSide; dice: AarDoc['dice'][string]
 }
 
 /** What each roll kind is called in the table, in its order. */
-const ROLL_KINDS: [AarRollKind, string][] = [
-  ['IFT', 'IFT attacks'],
-  ['TH', 'To Hit'],
-  ['TK', 'To Kill'],
-  ['MC', 'Morale Checks'],
-  ['TC', 'Task Checks (PTC, PAATC…)'],
-  ['rally', 'Rallies'],
-  ['CC', 'Close Combat'],
-  ['other', 'Other'],
-];
+const ROLL_KINDS = [
+  ['IFT', 'aar.aarPage.rollIft'],
+  ['TH', 'aar.aarPage.rollTh'],
+  ['TK', 'aar.aarPage.rollTk'],
+  ['MC', 'aar.aarPage.rollMc'],
+  ['TC', 'aar.aarPage.rollTc'],
+  ['rally', 'aar.aarPage.rollRally'],
+  ['CC', 'aar.aarPage.rollCc'],
+  ['other', 'aar.aarPage.rollOther'],
+] as const satisfies readonly (readonly [AarRollKind, MessageKey])[];
 
 /** "German 18/62 told (29%)": a side's attacks with an effect. */
 function fireShare(fire: AarFire, side: string, name: string): string {
   const eff = fire.sides[side]?.effect.reduce((a, b) => a + b, 0) ?? 0;
   const all = eff + (fire.sides[side]?.none.reduce((a, b) => a + b, 0) ?? 0);
-  return all ? `${name} ${eff} of ${all} (${Math.round((eff / all) * 100)}%)` : `${name} none`;
+  return all ? t('aar.aarPage.fireShare', { side: name, effect: eff, total: all, percent: Math.round((eff / all) * 100) }) : t('aar.aarPage.fireShareNone', { side: name });
 }
 
 function CounterImage({ c }: { c: AarCasualty }) {
@@ -444,12 +444,12 @@ function CasualtyTable({ side, rows }: { side: AarSide; rows: AarCasualty[] }) {
       <div className="cas-head"><SideMark side={side} /><span className="muted">{casualtyCounts(rows)}</span></div>
       <div className="table-wrap">
         <table className="cas-table">
-          <thead><tr><th>When</th><th>Unit</th><th>Where</th><th>How</th><th className="cvp">CVP</th></tr></thead>
+          <thead><tr><th>{t('aar.aarPage.colWhen')}</th><th>{t('aar.aarPage.colUnit')}</th><th>{t('aar.aarPage.colWhere')}</th><th>{t('aar.aarPage.colHow')}</th><th className="cvp">{t('aar.aarPage.colCvp')}</th></tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={5} className="muted">No losses.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={5} className="muted">{t('aar.aarPage.noLosses')}</td></tr>}
             {rows.map((c, i) => (
               <tr key={i} className={`${c.kind} ${c.leader ? 'leader' : ''} ${c.vehicle ? 'vehicle' : ''} ${c.gun ? 'gun' : ''} ${c.double ? 'double' : ''}`}>
-                <td className="when">T{c.turn} {(PHASE_NAME[c.phase] ?? c.phase).replace(/ Phase$/, '')}</td>
+                <td className="when">{t('aar.aarPage.when', { turn: c.turn, phase: (PHASE_NAME[c.phase] ?? c.phase).replace(/ Phase$/, '') })}</td>
                 <td className="unit"><CounterImage c={c} /><b>{c.label}</b>{c.sw ? <span className="muted"> + {c.sw}</span> : null}{casualtyTag(c) ? <span className="muted"> · {casualtyTag(c)}</span> : null}</td>
                 <td className="mono">{c.hex ?? '—'}</td>
                 <td>{c.cause}</td>
@@ -457,7 +457,7 @@ function CasualtyTable({ side, rows }: { side: AarSide; rows: AarCasualty[] }) {
               </tr>
             ))}
           </tbody>
-          <tfoot><tr><td colSpan={4}>{side.name} losses</td><td className="cvp">{total}</td></tr></tfoot>
+          <tfoot><tr><td colSpan={4}>{t('aar.aarPage.sideLosses', { side: side.name })}</td><td className="cvp">{total}</td></tr></tfoot>
         </table>
       </div>
     </div>
@@ -467,7 +467,7 @@ function CasualtyTable({ side, rows }: { side: AarSide; rows: AarCasualty[] }) {
 function Highlight({ h, sideName }: { h: AarHighlight; sideName(s: string): string }) {
   return (
     <li className={`hl ${h.side ? `side-${h.side}` : ''}`}>
-      <span className="when"><b>T{h.turn}</b>{(PHASE_NAME[h.phase] ?? h.phase).replace(/ Phase$/, '')}</span>
+      <span className="when"><b>{t('aar.aarPage.turnShort', { turn: h.turn })}</b>{(PHASE_NAME[h.phase] ?? h.phase).replace(/ Phase$/, '')}</span>
       <span>
         <span className="title">{h.title}{h.side ? <span className="muted"> · {sideName(h.side)}</span> : null}</span>
         <div className="text">{h.text}</div>
@@ -487,5 +487,5 @@ function ShareButton({ matchId, title }: { matchId: string; title: string }) {
       // The share sheet was dismissed, or the clipboard refused: nothing to report.
     }
   };
-  return <button className="btn" onClick={share}>{copied ? 'Link copied' : 'Share'}</button>;
+  return <button className="btn" onClick={share}>{copied ? t('aar.aarPage.linkCopied') : t('aar.aarPage.share')}</button>;
 }

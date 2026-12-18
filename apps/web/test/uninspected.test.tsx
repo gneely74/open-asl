@@ -10,6 +10,7 @@ import { StackPeek } from '../src/board/StackPeek';
 import { personnelStack } from '../src/board/stacking';
 import { uninspectedChip, uninspectedTops } from '../src/board/uninspected';
 import { UNINSPECTED_TEXT, emptyBook, lastSeenOf, noteView, rebuildBook } from '../src/game/lastSeen';
+import { t } from '../src/i18n';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -67,7 +68,7 @@ describe('an uninspected enemy stack in the app (A12.16)', () => {
     const entry = lastSeenOf(book, ge, ge.pieces['?u:ru:zK5']!);
     expect(entry?.how).toBe('inspected');
     const card = render(createElement(StackPeek, { env: engine.env(ge), hex: 'zK5', at: { x: 10, y: 10 }, bounds: { w: 800, h: 600 }, lastSeen: book }));
-    expect(card).toContain(UNINSPECTED_TEXT);
+    expect(card).toContain(t(UNINSPECTED_TEXT));
     expect(card).toContain('2 counters beneath the top one');
     expect(card).toContain(`Last seen inspected, Turn ${state.turn}, German ${state.phase}:`);
     expect(card).toContain('4-4-7 with LMG');

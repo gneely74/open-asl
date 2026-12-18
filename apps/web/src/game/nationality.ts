@@ -1,5 +1,6 @@
 import type { Piece, PieceId, QueryEnv, SideId } from '@asl/engine';
 import { currentElr, defOf, eliteFormationOf, ewdAfvsWaiting, hexName, mmc, printedElr, smc, isAssaultEngineer, isSsUnit, isVolksgrenadier, lateWarSs, opposesRussians, pieceLabel, ssAssaultFire, statics } from '@asl/rules';
+import { t } from '../i18n';
 
 /*
  * German and Russian Nationality Distinctions on the wheel and the hover card (ASLRB A25.01, A25.11, A25.111, A25.13,
@@ -23,9 +24,13 @@ export function ewdMoveHint(env: QueryEnv, side: SideId, units: PieceId[]): stri
   const afvs = ewdAfvsWaiting(env, side);
   if (!afvs.length) return null;
   const first = afvs[0]!;
-  const where = first.loc.kind === 'hex' ? ` in ${hexName(env, first.loc.hex)}` : '';
-  const which = `the ${short(env, first)}${where}${afvs.length > 1 ? ` and ${afvs.length - 1} other AFV` : ''}`;
-  return `Early War Doctrine: once Infantry moves, ${which} may not move this MPh; move AFV first (ASLRB A25.212)`;
+  const afv = short(env, first);
+  const others = afvs.length - 1;
+  if (first.loc.kind === 'hex') {
+    const hex = hexName(env, first.loc.hex);
+    return others > 0 ? t('game.nationality.ewdInOthers', { afv, hex, others }) : t('game.nationality.ewdIn', { afv, hex });
+  }
+  return others > 0 ? t('game.nationality.ewdOthers', { afv, others }) : t('game.nationality.ewd', { afv });
 }
 
 /** Hover-card lines for the German and Russian distinctions of `p` (full ASL only). */
@@ -33,14 +38,14 @@ export function nationalityCardLines(env: QueryEnv, p: Piece): { label: string }
   if (statics(env).scenario.ruleset !== 'full-asl') return [];
   const out: { label: string }[] = [];
   if (isSsUnit(env, p)) {
-    if (opposesRussians(env, p)) out.push({ label: 'SS facing Russians: only broken, never Disrupted; never surrenders (ASLRB A25.11)' });
-    if (ssAssaultFire(env, p)) out.push({ label: 'Assault Fire: SS in 1944-45 (ASLRB A25.11)' });
-    if (lateWarSs(env)) out.push({ label: 'Late War SS: not underscored, Replaced on an ELR failure (ASLRB A25.111)' });
+    if (opposesRussians(env, p)) out.push({ label: t('game.nationality.ssVsRussians') });
+    if (ssAssaultFire(env, p)) out.push({ label: t('game.nationality.ssAssaultFire') });
+    if (lateWarSs(env)) out.push({ label: t('game.nationality.lateWarSs') });
   }
-  if (isAssaultEngineer(p)) out.push({ label: 'Assault Engineer: elite; its SMOKE exponent may not be increased (ASLRB A25.01)' });
-  if (isVolksgrenadier(p)) out.push({ label: 'Volksgrenadier: Fanatic on Battle Hardening (ASLRB A25.13)' });
+  if (isAssaultEngineer(p)) out.push({ label: t('game.nationality.assaultEngineer') });
+  if (isVolksgrenadier(p)) out.push({ label: t('game.nationality.volksgrenadier') });
   const formation = eliteFormationOf(env, p);
-  if (formation) out.push({ label: `${formation.formation ?? 'Elite formation'}: Depletion Numbers +1 (ASLRB A25.11, A25.2)` });
+  if (formation) out.push({ label: formation.formation ? t('game.nationality.formation', { formation: formation.formation }) : t('game.nationality.eliteFormation') });
   return out;
 }
 
@@ -59,5 +64,5 @@ export function elrCardLines(env: QueryEnv, p: Piece): { label: string }[] {
     .explain('unit.elr', { unit: p.id }, side)
     .trace.filter((t) => !t.suppressedBy && t.before !== t.after && t.ref)
     .map((t) => t.ref!.replace(/^ASLRB /, ''));
-  return [{ label: `ELR ${own}, its own: the side's is ${sideNow}${refs.length ? ` (ASLRB ${[...new Set(refs)].join(', ')})` : ''}` }];
+  return [{ label: refs.length ? t('game.nationality.elrOwnRefs', { own, side: sideNow, refs: [...new Set(refs)].join(', ') }) : t('game.nationality.elrOwn', { own, side: sideNow }) }];
 }

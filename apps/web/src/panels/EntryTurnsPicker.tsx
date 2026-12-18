@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Action, Decision, QueryEnv, SideId } from '@asl/engine';
 import { SECRET_ENTRY_TURNS_DECISION, secretEntryTurnsIllegal, secretEntryTurnsParams, statics } from '@asl/rules';
 import { counterImage } from '../game/assets';
+import { t } from '../i18n';
 
 /*
  * The secret entry turns on screen (S26 SSR 1): before setup, which group enters on which turn. Nobody
@@ -59,9 +60,9 @@ export function useEntryTurnsPicker({ env, decision, owner, run, plain }: Args):
                 })}
               </span>
               <span className="entry-when">
-                {p.turns.map((t) => (
-                  <button key={t} className={`ghost small ${turns[fid] === t ? 'on' : ''}`} onClick={() => give(fid, t)}>
-                    Turn {t}
+                {p.turns.map((turn) => (
+                  <button key={turn} className={`ghost small ${turns[fid] === turn ? 'on' : ''}`} onClick={() => give(fid, turn)}>
+                    {t('panels.entryTurnsPicker.turn', { turn })}
                   </button>
                 ))}
               </span>
@@ -72,5 +73,5 @@ export function useEntryTurnsPicker({ env, decision, owner, run, plain }: Args):
       {blocked && <div className="muted small">{blocked}</div>}
     </div>
   );
-  return { panel, confirm: { label: 'Record entry turns', icon: '✔', blocked, onClick: () => run({ type: 'entryTurns.choose', turns }), hint: 'Lock in which group enters on which turn (secret)' } };
+  return { panel, confirm: { label: t('panels.entryTurnsPicker.record'), icon: '✔', blocked, onClick: () => run({ type: 'entryTurns.choose', turns }), hint: t('panels.entryTurnsPicker.recordHint') } };
 }

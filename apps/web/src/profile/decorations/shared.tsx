@@ -4,6 +4,7 @@ import { scenarioRuleset } from '@asl/rules';
 import { COMPUTER_OPPONENTS, NATIONS, SEASON_RIBBONS, emptyServiceRecord, measureAll, type AwardContext, type AwardedMedal, type Medal, type MeasurePart, type ServiceScenario, type UserDoc } from '@asl/platform';
 import ribbonSources from '../../../art/ribbons/sources.json';
 import { toDate } from '../../ui/time';
+import { t } from '../../i18n';
 
 // A deployment's season ribbons are listed with its seasons, not in sources.json.
 const RIBBON_FILES = new Map([...(ribbonSources as { id: string; file: string }[]).map((r) => [r.id, r.file] as const), ...Object.entries(SEASON_RIBBONS)]);
@@ -25,7 +26,7 @@ export function useOwnMeasures(user: Pick<UserDoc, 'service' | 'betaScenarios'> 
 export const heldById = (medals: readonly AwardedMedal[], known: readonly Medal[]) =>
   new Map(medals.filter((m) => known.some((k) => k.id === m.id)).map((m) => [m.id, m]));
 
-export const awardedOn = (at: unknown) => toDate(at)?.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) ?? 'recently';
+export const awardedOn = (at: unknown) => toDate(at)?.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) ?? t('profile.shared.recently');
 
 export const nationName = (m: Medal) => NATIONS[m.nation];
 
@@ -73,8 +74,8 @@ export function DecorationThumb({ medal, level = 1, size = 'card' }: { medal: Me
 /** "2nd Class", "3 awards" and the like for a level. */
 export function levelLabel(m: Medal, level: number): string {
   if (m.classes) return m.classes[Math.min(level, m.classes.length) - 1] ?? '';
-  if (m.id === 'us-eame-campaign' || m.id === 'us-asiatic-pacific-campaign') return `${level - 1} battle star${level === 2 ? '' : 's'}`;
-  return `${level} awards`;
+  if (m.id === 'us-eame-campaign' || m.id === 'us-asiatic-pacific-campaign') return t('profile.shared.battleStars', { count: level - 1 });
+  return t('profile.shared.awards', { level });
 }
 
 export function PartBars({ parts }: { parts: MeasurePart[] }) {

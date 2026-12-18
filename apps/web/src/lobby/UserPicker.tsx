@@ -7,6 +7,7 @@ import { useLobbyUsers } from '../lobby-v2/LobbyUsers';
 import { Avatar } from '../profile/Avatar';
 import { Modal } from '../ui/Modal';
 import { NOT_AVAILABLE } from '../lobby-v2/Availability';
+import { t } from '../i18n';
 
 interface Props {
   title: string;
@@ -58,27 +59,27 @@ export function UserPicker({ title, onPick, onClose, busy }: Props) {
   const shown = here.length + away.length;
   const row = ({ uid, data }: Row) => (
     <li key={uid}>
-      <button className="user-row" disabled={busy || !!data.notAvailable} onClick={() => onPick(uid, data)} title={data.notAvailable ? NOT_AVAILABLE : undefined}>
+      <button className="user-row" disabled={busy || !!data.notAvailable} onClick={() => onPick(uid, data)} title={data.notAvailable ? t(NOT_AVAILABLE) : undefined}>
         <Avatar profile={{ ...data, displayName: data.nickname, gravatarHash: '' }} size={32} xp={data.xp} />
         <span className="user-name">
           <b>{data.nickname}</b>
-          <small>{rankFor(data.xp).title} · {data.elo} Elo · {data.wins}–{data.losses}–{data.draws}{data.notAvailable ? <span className="not-available-tag"> · not available</span> : null}</small>
+          <small>{t('lobby.userPicker.record', { rank: rankFor(data.xp).title, elo: data.elo, wins: data.wins, losses: data.losses, draws: data.draws })}{data.notAvailable ? <span className="not-available-tag"> · {t('lobby.userPicker.notAvailable')}</span> : null}</small>
         </span>
-        {online.has(uid) && <span className={`presence-dot ${data.notAvailable ? 'not-available' : ''}`} aria-label={data.notAvailable ? 'In the Lobby, not available' : 'In the Lobby'} />}
+        {online.has(uid) && <span className={`presence-dot ${data.notAvailable ? 'not-available' : ''}`} aria-label={data.notAvailable ? t('lobby.userPicker.inLobbyNotAvailable') : t('lobby.userPicker.inLobby')} />}
       </button>
     </li>
   );
   return (
     <Modal title={title} onClose={onClose}>
-      <input autoFocus placeholder="Type a player's name" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Find a player" />
+      <input autoFocus placeholder={t('lobby.userPicker.placeholder')} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={t('lobby.userPicker.find')} />
       <ul className="user-list">
-        {here.length > 0 && <li className="user-group">In the Lobby now</li>}
+        {here.length > 0 && <li className="user-group">{t('lobby.userPicker.here')}</li>}
         {here.map(row)}
-        {away.length > 0 && <li className="user-group">{here.length ? 'Everyone else' : 'All players'}</li>}
+        {away.length > 0 && <li className="user-group">{here.length ? t('lobby.userPicker.everyoneElse') : t('lobby.userPicker.allPlayers')}</li>}
         {away.map(row)}
-        {!needle && fetched.length >= BROWSE_LIMIT && <li className="muted small">Type the start of a name to find anyone else.</li>}
-        {needle && fetched.length >= SEARCH_LIMIT && <li className="muted small">Type more of the name to narrow the list.</li>}
-        {!shown && <li className="muted small">No one by that name.</li>}
+        {!needle && fetched.length >= BROWSE_LIMIT && <li className="muted small">{t('lobby.userPicker.typeStart')}</li>}
+        {needle && fetched.length >= SEARCH_LIMIT && <li className="muted small">{t('lobby.userPicker.typeMore')}</li>}
+        {!shown && <li className="muted small">{t('lobby.userPicker.noOne')}</li>}
       </ul>
     </Modal>
   );

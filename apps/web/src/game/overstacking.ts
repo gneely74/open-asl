@@ -1,5 +1,6 @@
 import type { PieceId, QueryEnv, SideId } from '@asl/engine';
 import { advanceTerms, defOf, hexOfLoc, isKnownTo, levelOfLoc, locOf, otherSide, overstackBy, overstackEntryMf, pieceLabel, type MoveState } from '@asl/rules';
+import { t } from '../i18n';
 
 /*
  * What a player sees of full ASL overstacking (ASLRB A5.1, A5.11, A5.12, A5.131, A5.132, A4.72, A10.62). No step asks for a
@@ -9,7 +10,8 @@ import { advanceTerms, defOf, hexOfLoc, isKnownTo, levelOfLoc, locOf, otherSide,
  */
 
 const hexName = (h: string) => hexOfLoc(h).replace(/^[a-z]/, '');
-const levelNote = (loc: string) => (levelOfLoc(loc) > 0 ? ` level ${levelOfLoc(loc)}` : '');
+/** The Location's name: its hex, and its level when above the ground. */
+const locName = (loc: string) => (levelOfLoc(loc) > 0 ? t('game.overstacking.hexLevel', { hex: hexName(loc), level: levelOfLoc(loc) }) : hexName(loc));
 
 /** A board badge on an overstacked Location. */
 export interface OverstackBadge {
@@ -36,13 +38,20 @@ export function overstackBadges(env: QueryEnv, viewer: SideId | null): Overstack
     seen.add(`${loc}|${p.side}`);
     const o = overstackBy(env, loc, p.side, viewer ?? undefined);
     if (o.personnel + o.vehicles === 0) continue;
-    const parts = [...(o.personnel ? [`${o.personnel} squad-equivalent${o.personnel > 1 ? 's' : ''}`] : []), ...(o.vehicles ? [`${o.vehicles} vehicle${o.vehicles > 1 ? 's' : ''}`] : [])];
+    const n = o.personnel + o.vehicles;
+    const params = {
+      where: locName(loc),
+      n,
+      drm: o.personnel,
+      personnel: t('game.overstacking.squadEquivalents', { count: o.personnel }),
+      vehicles: t('game.overstacking.vehicles', { count: o.vehicles }),
+    };
     out.push({
       hex: hexOfLoc(loc),
       loc,
       side: p.side,
-      text: `OVERSTACKED +${o.personnel + o.vehicles}${levelNote(loc)}`,
-      hint: `${hexName(loc)}${levelNote(loc)} is overstacked by ${parts.join(' and ')}: +${o.personnel + o.vehicles} to every attack from it (A5.12)${o.personnel ? `, -${o.personnel} to attacks on its Personnel (A5.131; in the MPh only on the moving units, A5.13)` : ''}${o.vehicles ? '; a Vehicle Target Type shot that just misses may hit another vehicle there (A5.132)' : ''}`,
+      text: levelOfLoc(loc) > 0 ? t('game.overstacking.badgeLevel', { n, level: levelOfLoc(loc) }) : t('game.overstacking.badge', { n }),
+      hint: o.personnel && o.vehicles ? t('game.overstacking.hintBoth', params) : o.personnel ? t('game.overstacking.hintPersonnel', params) : t('game.overstacking.hintVehicles', params),
     });
   }
   return out;
@@ -54,13 +63,12 @@ export function overstackStepNote(env: QueryEnv, ms: MoveState, to: string): { b
   const mf = overstackEntryMf(env, to, ms.vehicle ? [] : ms.units, side);
   if (mf <= 0) return null;
   const cost = env.query('move.stepCost', { ms, to }, 1);
-  const unit = ms.vehicle ? 'MP' : 'MF';
   const after = ms.vehicle ? null : overstackAfter(env, to, ms.units, side);
   return {
-    badge: `${cost} ${unit} (+${mf} overstacked, A5.11)`,
+    badge: t(ms.vehicle ? 'game.overstacking.stepMp' : 'game.overstacking.stepMf', { cost, mf }),
     warning: after
-      ? `Overstacks ${hexName(to)} by ${after}: +${after} to its attacks, -${after} to attacks on it (A5.12, A5.131)`
-      : `${hexName(to)} is overstacked by Personnel: +${mf} ${unit} to enter (A5.11)`,
+      ? t('game.overstacking.overstacks', { hex: hexName(to), n: after })
+      : t(ms.vehicle ? 'game.overstacking.enterMp' : 'game.overstacking.enterMf', { hex: hexName(to), mf }),
   };
 }
 
@@ -74,14 +82,15 @@ function overstackAfter(env: QueryEnv, loc: string, movers: PieceId[], side: Sid
  * ("4 MF: the 4-4-7 becomes CX (A4.72)"); null when neither applies.
  */
 export function advanceNote(env: QueryEnv, units: PieceId[], to: string): string | null {
-  const terms = advanceTerms(env, units, to).filter((t) => Number.isFinite(t.cost));
+  const terms = advanceTerms(env, units, to).filter((a) => Number.isFinite(a.cost));
   if (!terms.length) return null;
   const extra = overstackEntryMf(env, to, units, env.state.attacker);
-  const cx = terms.filter((t) => t.cx && !env.state.pieces[t.unit]?.tags['cx']);
+  const cx = terms.filter((a) => a.cx && !env.state.pieces[a.unit]?.tags['cx']);
   if (!extra && !cx.length) return null;
-  const cost = Math.max(...terms.map((t) => t.cost));
-  const who = cx.map((t) => shortName(env, t.unit)).join(', ');
-  return `${cost} MF${extra ? ` (+${extra} overstacked, A5.11)` : ''}${cx.length ? `: the ${who} ${cx.length > 1 ? 'become' : 'becomes'} CX (A4.72)` : ''}`;
+  const cost = Math.max(...terms.map((a) => a.cost));
+  const who = cx.map((a) => shortName(env, a.unit)).join(', ');
+  if (!cx.length) return t('game.overstacking.advance', { cost, extra });
+  return extra ? t('game.overstacking.advanceCxExtra', { cost, extra, who, count: cx.length }) : t('game.overstacking.advanceCx', { cost, who, count: cx.length });
 }
 
 /** A counter's short name: "4-6-7", "PzKpfw IVF2". */
@@ -104,6 +113,6 @@ export function vehicleTargets(env: QueryEnv, loc: string, side: SideId): { id: 
 
 /** The log line of an A5.132 dr after a Vehicle Target Type miss. */
 export function strayHitText(p: { target: string; by: number; vehicles: number; dr: number; hit: string | null }, name: (id: string) => string): string {
-  const missed = `Missed the ${name(p.target).replace(/^\S+ /, '')} by ${p.by} (< ${p.vehicles} vehicles in the hex)`;
-  return p.hit ? `  ↯ ${missed}: overstack dr ${p.dr} < ${p.vehicles} hits the ${name(p.hit).replace(/^\S+ /, '')} (A5.132)` : `  ↯ ${missed}: overstack dr ${p.dr}, no other vehicle hit (A5.132)`;
+  const params = { target: name(p.target).replace(/^\S+ /, ''), by: p.by, vehicles: p.vehicles, dr: p.dr };
+  return p.hit ? `  ↯ ${t('game.overstacking.strayHit', { ...params, hit: name(p.hit).replace(/^\S+ /, '') })}` : `  ↯ ${t('game.overstacking.strayMiss', params)}`;
 }

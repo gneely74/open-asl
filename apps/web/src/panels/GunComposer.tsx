@@ -1,5 +1,6 @@
 import type { IfePreview, ThPreview } from '../game/ordnance';
 import { drmHeadline } from '../game/targetDrm';
+import { t, tx } from '../i18n';
 
 interface Props {
   /** The Gun's name and the manning unit's. */
@@ -38,8 +39,8 @@ export function GunComposer({ gunLabel, mannedBy, targetType, ammo, depletion, i
   return (
     <div className="composer gun-composer">
       <div className="row">
-        <span>Firing</span>
-        <b>{gunLabel}{mannedBy ? <span className="muted"> · {light ? 'possessed' : 'manned'} by {mannedBy}</span> : null}</b>
+        <span>{t('panels.gunComposer.firing')}</span>
+        <b>{gunLabel}{mannedBy ? <span className="muted"> · {t(light ? 'panels.gunComposer.possessedBy' : 'panels.gunComposer.mannedBy', { unit: mannedBy })}</span> : null}</b>
       </div>
       {secondSmc !== undefined && (
         <div className="row">
@@ -48,43 +49,46 @@ export function GunComposer({ gunLabel, mannedBy, targetType, ammo, depletion, i
         </div>
       )}
       <div className="row">
-        <span>Target type</span>
-        <b>{targetType}{intensive ? ' · Intensive Fire' : ''}</b>
+        <span>{t('panels.gunComposer.targetType')}</span>
+        <b>{targetType}{intensive ? ` · ${t('panels.gunComposer.intensive')}` : ''}</b>
       </div>
       {ammo && (
         <div className="row">
-          <span>Ammunition</span>
+          <span>{t('panels.gunComposer.ammunition')}</span>
           <b>
             {ammo}
-            {depletion !== undefined && <span className="muted"> · depletion {depletion}: the Gun has it on an original TH DR below {depletion}, this shot only on {depletion}, never above</span>}
+            {depletion !== undefined && <span className="muted"> · {t('panels.gunComposer.depletion', { n: depletion })}</span>}
           </b>
         </div>
       )}
       {onDirector && <DirectorPicker leaders={leaders ?? []} {...(director ? { director } : {})} onDirector={onDirector} />}
       {target && (
         <div className="row">
-          <span>Target</span>
+          <span>{t('panels.gunComposer.target')}</span>
           <b>{target}</b>
         </div>
       )}
       {preview && targetType !== 'IFE' && (
         <div className="preview">
           <div className="big">
-            TH <b>{preview.th ?? '—'}</b>{preview.red ? <span className="muted"> (red)</span> : null} · DRM {preview.drm >= 0 ? '+' : ''}
-            {preview.drm}
+            {tx('panels.gunComposer.th', { th: <b>{preview.th ?? '—'}</b> })}{preview.red ? <span className="muted"> {t('panels.gunComposer.red')}</span> : null} · {t('panels.gunComposer.drm', { drm: `${preview.drm >= 0 ? '+' : ''}${preview.drm}` })}
             {preview.hitOn !== null && (
               <span className="muted">
                 {' '}
-                · hits on a DR ≤ {preview.hitOn}
+                ·{' '}
                 {/* On the Area Target Type a Critical Hit is an original 2 that hits (SK4 6.1). */}
-                {targetType === 'ATT' || chOnOriginal2 ? (preview.hitOn >= 2 ? ', Critical Hit on an original 2' : '') : preview.ch !== null ? `, Critical Hit ≤ ${preview.ch - preview.drm}` : ''}
+                {targetType === 'ATT' || chOnOriginal2
+                  ? t(preview.hitOn >= 2 ? 'panels.gunComposer.hitsOnCh2' : 'panels.gunComposer.hitsOn', { n: preview.hitOn })
+                  : preview.ch !== null
+                    ? t('panels.gunComposer.hitsOnCh', { n: preview.hitOn, ch: preview.ch - preview.drm })
+                    : t('panels.gunComposer.hitsOn', { n: preview.hitOn })}
               </span>
             )}
           </div>
           {preview.ift && (
             <div className="ift-fp">
-              A hit attacks on the IFT with <b>{preview.ift.fp} FP</b>
-              {preview.ift.ch !== null && preview.ift.ch !== preview.ift.fp ? <span className="muted"> · a Critical Hit with {preview.ift.ch} FP</span> : null}
+              {tx('panels.gunComposer.iftFp', { fp: <b>{t('panels.gunComposer.fp', { n: preview.ift.fp })}</b> })}
+              {preview.ift.ch !== null && preview.ift.ch !== preview.ift.fp ? <span className="muted"> · {t('panels.gunComposer.chFp', { n: preview.ift.ch })}</span> : null}
             </div>
           )}
           {preview.also?.map((line) => (
@@ -92,28 +96,30 @@ export function GunComposer({ gunLabel, mannedBy, targetType, ammo, depletion, i
               {line}
             </div>
           ))}
-          {preview.caChange > 0 && <div className="muted">The Gun turns {preview.caChange} hexspine{preview.caChange === 1 ? '' : 's'} to bear first</div>}
-          {preview.caseKHitOn !== undefined && <div className="muted">The units beneath the "?" are hit only on a DR ≤ {preview.caseKHitOn}: Case K +2 (ASLRB A12.13, C6.2)</div>}
-          {preview.concealedTarget && <div className="muted">A concealed target: what is beneath the "?" shows only when a hit is resolved (ASLRB C3.31, A12.2)</div>}
-          {targetType === 'VTT' && preview.tk === null && !preview.concealedTarget && !preview.illegal && <div className="error">No enemy vehicle there to aim at</div>}
+          {preview.caChange > 0 && <div className="muted">{t('panels.gunComposer.turns', { count: preview.caChange })}</div>}
+          {preview.caseKHitOn !== undefined && <div className="muted">{t('panels.gunComposer.caseK', { n: preview.caseKHitOn })}</div>}
+          {preview.concealedTarget && <div className="muted">{t('panels.gunComposer.concealed')}</div>}
+          {targetType === 'VTT' && preview.tk === null && !preview.concealedTarget && !preview.illegal && <div className="error">{t('panels.gunComposer.noVehicle')}</div>}
           {preview.tk && (
             <div className="tk">
               <div>
-                <b>{preview.tk.target}</b> · To Kill {preview.tk.tk ?? '—'}{preview.tk.tk !== null ? ' (rear +1, Critical Hit ×2) less the Armor Factor hit' : ''}
+                <b>{preview.tk.target}</b> · {preview.tk.tk !== null ? t('panels.gunComposer.toKill', { tk: preview.tk.tk }) : t('panels.gunComposer.toKillNone')}
               </div>
               <div className="muted">
-                Hull AF front {preview.tk.hull.front} · side {preview.tk.hull.side} · rear {preview.tk.hull.rear}
-                {preview.tk.turretType !== 'NT' ? ` · Turret AF front ${preview.tk.turret.front} · side ${preview.tk.turret.side} · rear ${preview.tk.turret.rear}` : ''}
+                {preview.tk.turretType !== 'NT'
+                  ? t('panels.gunComposer.hullTurretAf', { front: preview.tk.hull.front, side: preview.tk.hull.side, rear: preview.tk.hull.rear, turretFront: preview.tk.turret.front, turretSide: preview.tk.turret.side, turretRear: preview.tk.turret.rear })
+                  : t('panels.gunComposer.hullAf', { front: preview.tk.hull.front, side: preview.tk.hull.side, rear: preview.tk.hull.rear })}
               </div>
               {preview.tk.tk !== null && (
                 <div className="muted">
-                  Final TK vs hull front {preview.tk.tk - preview.tk.hull.front} / side {preview.tk.tk - preview.tk.hull.side}
-                  {preview.tk.turretType !== 'NT' ? ` · turret front ${preview.tk.tk - preview.tk.turret.front} / side ${preview.tk.tk - preview.tk.turret.side}` : ''}: a TK DR below kills, equal Immobilizes (hull) or Shocks (turret)
+                  {preview.tk.turretType !== 'NT'
+                    ? t('panels.gunComposer.finalTkTurret', { front: preview.tk.tk - preview.tk.hull.front, side: preview.tk.tk - preview.tk.hull.side, turretFront: preview.tk.tk - preview.tk.turret.front, turretSide: preview.tk.tk - preview.tk.turret.side })
+                    : t('panels.gunComposer.finalTk', { front: preview.tk.tk - preview.tk.hull.front, side: preview.tk.tk - preview.tk.hull.side })}
                 </div>
               )}
             </div>
           )}
-          <div className="muted">{[...preview.parts, 'LOS and hindrances are checked when you fire'].join(' · ')}</div>
+          <div className="muted">{[...preview.parts, t('panels.gunComposer.losChecked')].join(' · ')}</div>
           {preview.illegal && <div className="error">{preview.illegal}</div>}
         </div>
       )}
@@ -128,17 +134,16 @@ export function GunComposer({ gunLabel, mannedBy, targetType, ammo, depletion, i
       {targetType === 'IFE' && (ife?.illegal ?? preview?.illegal) && <div className="error">{ife?.illegal ?? preview?.illegal}</div>}
       {onFire && target && preview && !preview.illegal && (
         <button className="primary" onClick={onFire}>
-          Fire at {target}
+          {t('panels.gunComposer.fireAt', { target })}
         </button>
       )}
       <p className="hint wheel-hint">
-        {targetType === 'ATT'
-          ? 'Click the target hex (any hex: the Area Target Type needs no enemy there), then Fire, or right-click it: '
-          : targetType === 'VTT'
-            ? 'Click the hex of the enemy vehicle to fire (or right-click it: '
-            : 'Click the enemy hex to fire (or right-click it: '}
-        <b>Fire at this hex</b>).{chOnOriginal2 && targetType !== 'VTT' ? ' Only Infantry in a building, or a Gun, may be targeted. ' : chOnOriginal2 ? ' ' : light ? ' ' : targetType === 'IFE' ? ' A target outside the Covered Arc turns the Gun first, at a DRM on the IFT. ' : ' A target outside the Covered Arc turns the Gun first, at a To Hit cost. '}
-        <a onClick={onCancel}>Cancel</a>
+        {tx(targetType === 'ATT' ? 'panels.gunComposer.hintAtt' : targetType === 'VTT' ? 'panels.gunComposer.hintVtt' : 'panels.gunComposer.hint', {
+          action: <b>{t('panels.gunComposer.fireAtHex')}</b>,
+        })}
+        {' '}
+        {chOnOriginal2 && targetType !== 'VTT' ? `${t('panels.gunComposer.infantryOnly')} ` : chOnOriginal2 ? '' : light ? '' : `${t(targetType === 'IFE' ? 'panels.gunComposer.coveredArcIfe' : 'panels.gunComposer.coveredArc')} `}
+        <a onClick={onCancel}>{t('panels.gunComposer.cancel')}</a>
       </p>
     </div>
   );
@@ -154,10 +159,10 @@ export function DirectorPicker({ leaders, director, onDirector }: { leaders: { i
   if (!shown.length) return null;
   return (
     <div className="row">
-      <span>Directed by</span>
+      <span>{t('panels.gunComposer.directedBy')}</span>
       <b className="mp-ctl">
         <button className={`ghost small ${!director ? 'active' : ''}`} onClick={() => onDirector(null)}>
-          no leader
+          {t('panels.gunComposer.noLeader')}
         </button>
         {shown.map((l) => (
           <button
@@ -165,7 +170,7 @@ export function DirectorPicker({ leaders, director, onDirector }: { leaders: { i
             className={`ghost small ${director === l.id ? 'active' : ''}`}
             disabled={!!l.why}
             onClick={() => onDirector(l.id)}
-            title={l.why ?? 'His leadership DRM modifies the To Hit DR; he directs no other fire this phase'}
+            title={l.why ?? t('panels.gunComposer.directorTitle')}
           >
             {l.label}
           </button>

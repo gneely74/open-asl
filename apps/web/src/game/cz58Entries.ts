@@ -1,6 +1,7 @@
 import type { HexId, Piece, QueryEnv } from '@asl/engine';
 import { CZ5_DEF_ID, CZ_CA, CZ_CLAIM, UNKNOWN_DEF_ID, cz58Illegal, czAt, type Cz58Dummy, type CzClaim } from '@asl/rules';
 import { spineLabel } from './ordnance';
+import { t, type MessageKey } from '../i18n';
 
 /**
  * Full ASL setup: the 5/8" "?" entries of a hex's wheel (ASLRB A12.2, A12.11). A 5/8" Dummy stack claims a vehicle or an
@@ -41,11 +42,11 @@ export interface Cz58Here {
   defaultCa: number;
 }
 
-const CLAIM_NAME: Record<CzClaim, string> = { vehicle: 'a vehicle', gun: 'an Emplaced Gun' };
-const CLAIM_HINT: Record<CzClaim, string> = {
-  vehicle: 'it reads to the enemy as a concealed vehicle would: a 5/8" "?" with a Covered Arc (ASLRB A12.11, A12.2)',
-  gun: 'it reads to the enemy as a concealed Emplaced Gun would, without Emplacement TEM: a 5/8" "?" with a Covered Arc (ASLRB A12.11, A12.2)',
-};
+const ADD_LABEL = { vehicle: 'game.cz58Entries.addVehicle', gun: 'game.cz58Entries.addGun' } as const satisfies Record<CzClaim, MessageKey>;
+const ADD_HINT = { vehicle: 'game.cz58Entries.addVehicleHint', gun: 'game.cz58Entries.addGunHint' } as const satisfies Record<CzClaim, MessageKey>;
+/** The entry that switches the claim, by the claim it switches to. */
+const CLAIM_LABEL = { vehicle: 'game.cz58Entries.claimVehicle', gun: 'game.cz58Entries.claimGun' } as const satisfies Record<CzClaim, MessageKey>;
+const CLAIM_HINT = { vehicle: 'game.cz58Entries.claimVehicleHint', gun: 'game.cz58Entries.claimGunHint' } as const satisfies Record<CzClaim, MessageKey>;
 
 export function cz58SetupEntries(env: QueryEnv, owner: string, hex: HexId, here: Cz58Here, draft: CzDraft): Cz58Entry[] {
   const out: Cz58Entry[] = [];
@@ -59,12 +60,12 @@ export function cz58SetupEntries(env: QueryEnv, owner: string, hex: HexId, here:
       const d: Cz58Dummy = { n: 2, claim, ca: here.defaultCa };
       const why =
         cz58Illegal(env, owner, hex, d) ??
-        ((draft.dummies[hex] ?? 0) > 0 || here.concealedHere > 0 ? 'A ⅝" Dummy stack takes no other "?" and no unit beneath it in its Location: this hex has a "?" stack already (ASLRB A12.11)' : null) ??
-        (here.left < 2 ? `Not enough "?" left: the OB gives ${here.total}, and a Dummy stack needs two (A12.1 footnote 18)` : null);
+        ((draft.dummies[hex] ?? 0) > 0 || here.concealedHere > 0 ? t('game.cz58Entries.stackHere') : null) ??
+        (here.left < 2 ? t('game.cz58Entries.notEnough', { total: here.total }) : null);
       out.push({
         key: `cz58.add.${claim}`,
-        label: `Add a ⅝" Dummy stack (2 "?") as ${claim === 'vehicle' ? 'a vehicle' : 'an Emplaced Gun'} (${Math.max(0, here.left)} of ${here.total} "?" left)`,
-        hint: why ?? `Two 5/8" "?" with nothing beneath, claiming to be ${CLAIM_NAME[claim]}: ${CLAIM_HINT[claim]}; the claim is never shown`,
+        label: t(ADD_LABEL[claim], { left: Math.max(0, here.left), total: here.total }),
+        hint: why ?? t(ADD_HINT[claim]),
         icon: '?',
         disabled: !!why,
         next: set(d),
@@ -72,17 +73,17 @@ export function cz58SetupEntries(env: QueryEnv, owner: string, hex: HexId, here:
     }
   } else {
     const other: CzClaim = mine.claim === 'vehicle' ? 'gun' : 'vehicle';
-    out.push({ key: 'cz58.face', label: '⅝" Dummy stack: face toward…', hint: `Covered Arc: ${spineLabel(env, hex, mine.ca)} · pick a hexspine on the map (Q&A to ASLRB A2.9, A12.3 & C3.2)`, icon: '◠', disabled: false, next: 'face' });
-    out.push({ key: 'cz58.claim', label: `⅝" Dummy stack: claim to be ${CLAIM_NAME[other]} instead`, hint: `It claims to be ${CLAIM_NAME[mine.claim]} now; ${CLAIM_HINT[other]}. Only you know the claim`, icon: '⇄', disabled: false, next: set({ ...mine, claim: other }) });
+    out.push({ key: 'cz58.face', label: t('game.cz58Entries.face'), hint: t('game.cz58Entries.faceHint', { arc: spineLabel(env, hex, mine.ca) }), icon: '◠', disabled: false, next: 'face' });
+    out.push({ key: 'cz58.claim', label: t(CLAIM_LABEL[other]), hint: t(CLAIM_HINT[other]), icon: '⇄', disabled: false, next: set({ ...mine, claim: other }) });
     out.push({
       key: 'cz58.more',
-      label: `Add a ⅝" "?" to the Dummy stack (${Math.max(0, here.left)} of ${here.total} "?" left)`,
-      hint: here.left < 1 ? `No "?" left: the OB gives ${here.total}` : 'A taller stack: the enemy sees its height, never what is beneath (ASLRB A12.11)',
+      label: t('game.cz58Entries.more', { left: Math.max(0, here.left), total: here.total }),
+      hint: here.left < 1 ? t('game.cz58Entries.noneLeft', { total: here.total }) : t('game.cz58Entries.moreHint'),
       icon: '?',
       disabled: here.left < 1,
       next: set({ ...mine, n: mine.n + 1 }),
     });
-    out.push({ key: 'cz58.less', label: 'Take a ⅝" "?" back', hint: mine.n <= 2 ? 'A lone "?" may not stand alone: both go back (A12.1 footnote 18)' : 'One "?" back to the tray', icon: '−', disabled: false, next: set(mine.n <= 2 ? null : { ...mine, n: mine.n - 1 }) });
+    out.push({ key: 'cz58.less', label: t('game.cz58Entries.less'), hint: mine.n <= 2 ? t('game.cz58Entries.lessBoth') : t('game.cz58Entries.lessOne'), icon: '−', disabled: false, next: set(mine.n <= 2 ? null : { ...mine, n: mine.n - 1 }) });
   }
   if (here.concealedHere > 0) {
     const on = here.holdsGun || draft.big.includes(hex);
@@ -90,12 +91,12 @@ export function cz58SetupEntries(env: QueryEnv, owner: string, hex: HexId, here:
     const withoutCa = Object.fromEntries(Object.entries(bigCa).filter(([h]) => h !== hex));
     out.push({
       key: 'cz58.big',
-      label: on && !here.holdsGun ? 'Make this "?" ½"' : 'Make this "?" ⅝"',
+      label: on && !here.holdsGun ? t('game.cz58Entries.makeSmall') : t('game.cz58Entries.makeBig'),
       hint: here.holdsGun
-        ? 'This "?" is ⅝" by itself: the stack holds a Gun or a vehicle, whose Covered Arc it shows (ASLRB A12.2)'
+        ? t('game.cz58Entries.bigByItself')
         : on
-          ? 'Back to a ½" "?"'
-          : 'An OB "?" may be a ⅝" counter instead (ASLRB A12.2): the enemy sees a ⅝" "?" with a Covered Arc, as over a Gun or a vehicle; face it on the map',
+          ? t('game.cz58Entries.backToSmall')
+          : t('game.cz58Entries.makeBigHint'),
       icon: '⅝',
       active: on,
       disabled: here.holdsGun,
@@ -105,13 +106,18 @@ export function cz58SetupEntries(env: QueryEnv, owner: string, hex: HexId, here:
     // Dummy stack is, so the enemy cannot tell it from one (A12.2, A12.1 footnote 18; Q&A to A2.9, A12.3 & C3.2).
     if (on && !here.holdsGun) {
       const ca = bigCa[hex] ?? here.defaultCa;
-      out.push({ key: 'cz58.bigFace', label: '⅝" "?": face toward…', hint: `Covered Arc: ${spineLabel(env, hex, ca)} · pick a hexspine on the map; a ⅝" "?" shows one whatever is beneath (ASLRB A12.2; Q&A to A2.9, A12.3 & C3.2)`, icon: '◠', disabled: false, next: 'face' });
+      out.push({ key: 'cz58.bigFace', label: t('game.cz58Entries.bigFace'), hint: t('game.cz58Entries.bigFaceHint', { arc: spineLabel(env, hex, ca) }), icon: '◠', disabled: false, next: 'face' });
     }
   }
   return out;
 }
 
-const SPINE = ['NE', 'E', 'SE', 'SW', 'W', 'NW'];
+const SPINE = ['game.cz58Entries.ne', 'game.cz58Entries.e', 'game.cz58Entries.se', 'game.cz58Entries.sw', 'game.cz58Entries.w', 'game.cz58Entries.nw'] as const satisfies readonly MessageKey[];
+/** A hexspine's compass name, or "?" for none. */
+const spine = (n: number) => {
+  const key = SPINE[n];
+  return key ? t(key) : '?';
+};
 
 /** The marker art of a "?" piece or stand-in: VASL's 5/8" `qmark58` for an own 5/8" "?" or a full ASL 5/8" stand-in (ASLRB A12.2). */
 export const qmarkArt = (p: Piece, fullAsl: boolean): 'qmark58' | 'qmark' => (p.defId === CZ5_DEF_ID || (fullAsl && p.defId === UNKNOWN_DEF_ID && p.tags['big'] === true) ? 'qmark58' : 'qmark');
@@ -120,22 +126,22 @@ export const qmarkArt = (p: Piece, fullAsl: boolean): 'qmark58' | 'qmark' => (p.
 export function standInNote(p: Piece): string {
   if (p.tags['big'] !== true) return '';
   const ca = p.tags[CZ_CA];
-  return ` · ⅝"${typeof ca === 'number' ? `, Covered Arc ${SPINE[ca] ?? '?'}` : ''}`;
+  return typeof ca === 'number' ? ` · ${t('game.cz58Entries.bigArc', { arc: spine(ca) })}` : ' · ⅝"';
 }
 
 /** The owner's note on his own "?" stack: a 5/8" Dummy stack's claim and CA, which only he sees (ASLRB A12.11). */
 export function ownCzNote(env: QueryEnv, loc: string, side: string): string {
   const cz = czAt(env, loc, side);
   const claimed = cz.find((q) => typeof q.tags[CZ_CLAIM] === 'string');
-  if (claimed) return ` · ⅝" Dummy stack claiming to be ${CLAIM_NAME[claimed.tags[CZ_CLAIM] as CzClaim] ?? 'a vehicle'}, Covered Arc ${SPINE[Number(claimed.tags['vca'] ?? claimed.tags[CZ_CA])] ?? '?'} (only you know the claim)`;
+  if (claimed) return ` · ${t(claimed.tags[CZ_CLAIM] === 'gun' ? 'game.cz58Entries.ownGun' : 'game.cz58Entries.ownVehicle', { arc: spine(Number(claimed.tags['vca'] ?? claimed.tags[CZ_CA])) })}`;
   const faced = cz.find((q) => typeof q.tags[CZ_CA] === 'number');
-  if (faced) return ` · ⅝", Covered Arc ${SPINE[faced.tags[CZ_CA] as number] ?? '?'}`;
+  if (faced) return ` · ${t('game.cz58Entries.bigArc', { arc: spine(faced.tags[CZ_CA] as number) })}`;
   return cz.some((q) => q.defId === CZ5_DEF_ID) ? ' · ⅝"' : '';
 }
 
 /** The setup wheel's "Conceal" entry: how many of the OB's "?" are left, or none. */
 export function concealEntryLabel(left: number, total: number): string {
-  return left <= 0 ? 'Conceal (none left)' : `Conceal (${left} of ${total} "?" left)`;
+  return left <= 0 ? t('game.cz58Entries.concealNone') : t('game.cz58Entries.conceal', { left, total });
 }
 
 /**
@@ -145,11 +151,11 @@ export function concealEntryLabel(left: number, total: number): string {
  */
 export function concealEntryHint(fullAsl: boolean, o: { terrainOk: boolean; left: number; all: boolean; total: number; vehicle: boolean }): string {
   // None to place comes first: the terrain does not matter then.
-  if (o.total <= 0 && !o.all) return fullAsl ? 'No "?" to place: this side\'s OB gives none (ASLRB A12.12)' : 'No "?" counters: this side\'s OB gives none';
-  if (fullAsl && o.left <= 0 && !o.all) return `No "?" left: the OB gives ${o.total} (ASLRB A12.12)`;
-  if (!fullAsl && o.left <= 0 && !o.all) return `No "?" counters left: the OB gives ${o.total}`;
-  if (!fullAsl) return !o.terrainOk ? 'Not Concealment Terrain (SK4 8.3): an OB "?" counter may only be placed in jungle, palm trees, kunai, bamboo, huts or buildings' : o.left <= 0 && !o.all ? `No "?" counters left: the OB gives ${o.total}` : 'One concealment counter covers this whole stack; units no enemy can see are concealed anyway once both sides have set up';
-  if (!o.terrainOk) return 'Not terrain listed in red on the Terrain Chart: no OB "?" may be placed there (ASLRB A12.12); for a vehicle a woods-road or orchard-road hex counts (A12.2)';
-  if (o.left <= 0 && !o.all) return `No "?" left: the OB gives ${o.total} (ASLRB A12.12)`;
-  return o.vehicle ? 'One OB "?" covers this whole stack: a ⅝" "?" with the vehicle\'s VCA, its BU/CE status and TCA its own secret (ASLRB A12.12, A12.2)' : 'One OB "?" covers this whole stack (ASLRB A12.12)';
+  if (o.total <= 0 && !o.all) return fullAsl ? t('game.cz58Entries.noneToPlace') : t('game.cz58Entries.skNoneToPlace');
+  if (fullAsl && o.left <= 0 && !o.all) return t('game.cz58Entries.noneLeftRule', { total: o.total });
+  if (!fullAsl && o.left <= 0 && !o.all) return t('game.cz58Entries.skNoneLeft', { total: o.total });
+  if (!fullAsl) return !o.terrainOk ? t('game.cz58Entries.skNotTerrain') : o.left <= 0 && !o.all ? t('game.cz58Entries.skNoneLeft', { total: o.total }) : t('game.cz58Entries.skCovers');
+  if (!o.terrainOk) return t('game.cz58Entries.notTerrain');
+  if (o.left <= 0 && !o.all) return t('game.cz58Entries.noneLeftRule', { total: o.total });
+  return o.vehicle ? t('game.cz58Entries.coversVehicle') : t('game.cz58Entries.covers');
 }

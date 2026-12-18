@@ -1,5 +1,6 @@
 import type { Action, Decision, HexId, Piece, QueryEnv, SideId } from '@asl/engine';
 import { GURKHA_HTH, HTH_MARKER, ccStateOf, gurkhaHthIllegal, isAnzac, isGreen, isGurkha, isItalianNonElite, minorVsItalians, mmc, statics } from '@asl/rules';
+import { t } from '../i18n';
 
 /*
  * British, Italian and Allied Minor Nationality Distinctions on the CC Location and the hover card (ASLRB A25.43, A25.44,
@@ -11,8 +12,6 @@ import { GURKHA_HTH, HTH_MARKER, ccStateOf, gurkhaHthIllegal, isAnzac, isGreen, 
  *   surrender), an ANZAC (Stealthy unless Green), a Lax Italian, a Greek or Yugoslav broken side +1 vs an all-Italian OB.
  */
 
-export const GURKHA_HTH_LABEL = 'Hand-to-Hand (Gurkha)';
-const HTH_HINT = 'Make this Close Combat Hand-to-Hand for as long as its Melee lasts: the red Kill Numbers for both sides, -1 to each attack by an armed, unpinned Gurkha vs Infantry; never by or vs a vehicle or pillbox occupant (ASLRB A25.43, J2.31)';
 
 export interface HthEntry {
   label: string;
@@ -34,7 +33,7 @@ export function gurkhaHthEntry(env: QueryEnv, decision: Decision | undefined, he
   if (!here) return null;
   const action = legal.find((a) => a.type === 'cc.handToHand' && a['hex'] === hex) ?? null;
   const why = action ? null : gurkhaHthIllegal(env, side, hex);
-  return { label: GURKHA_HTH_LABEL, hint: why ?? HTH_HINT, action, disabled: why };
+  return { label: t('game.gurkha.hth'), hint: why ?? t('game.gurkha.hthHint'), action, disabled: why };
 }
 
 /** Whether a Gurkha Hand-to-Hand CC is in force in a Location's markers: the H-t-H counters stand for CC and Melee. */
@@ -49,12 +48,12 @@ export function alliedCardLines(env: QueryEnv, p: Piece): { label: string }[] {
   if (statics(env).scenario.ruleset !== 'full-asl') return [];
   const out: { label: string }[] = [];
   if (isGurkha(p))
-    out.push({ label: `Gurkha: ${isGreen(env, p) ? '' : 'Commando (ELR 5), '}Stealthy unless Lax; Hand-to-Hand CC at his option; never Disrupted or surrenders in the RtPh (ASLRB A25.43)` });
-  if (isAnzac(p)) out.push({ label: isGreen(env, p) ? 'ANZAC: Green, so not Stealthy (ASLRB A25.44)' : 'ANZAC: Stealthy while in Good Order (ASLRB A25.44)' });
-  if (isItalianNonElite(env, p)) out.push({ label: 'Non-elite Italian: always Lax; capturing it has no +1, and as a prisoner it never escapes (ASLRB A25.63, A25.64)' });
+    out.push({ label: isGreen(env, p) ? t('game.gurkha.cardGreen') : t('game.gurkha.card') });
+  if (isAnzac(p)) out.push({ label: isGreen(env, p) ? t('game.gurkha.anzacGreen') : t('game.gurkha.anzac') });
+  if (isItalianNonElite(env, p)) out.push({ label: t('game.gurkha.italian') });
   if (minorVsItalians(env, p)) {
     const printed = mmc(env, p)?.brokenMorale;
-    out.push({ label: printed === undefined ? 'Facing an all-Italian OB: broken Morale +1 (ASLRB A25.9)' : `Facing an all-Italian OB: broken Morale ${printed + 1}, one above the printed ${printed} (ASLRB A25.9)` });
+    out.push({ label: printed === undefined ? t('game.gurkha.vsItalians') : t('game.gurkha.vsItaliansMorale', { morale: printed + 1, printed }) });
   }
   return out;
 }

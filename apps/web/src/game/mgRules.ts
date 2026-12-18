@@ -26,6 +26,7 @@ import {
   type LaneGrain,
   type Statics,
 } from '@asl/rules';
+import { t, type MessageKey } from '../i18n';
 import type { LaneDrawing } from '../board/fireLaneArt';
 
 /*
@@ -42,8 +43,6 @@ export interface LaneChoice {
   hint: string;
 }
 
-const LANE_HINT = 'Declared with this attack; after the dice, place it along a Hex Grain (or Alternate Hex Grain) through the target, in or beyond it (ASLRB A9.22)';
-
 /**
  * The Fire Lane box of each SW MG in a Defensive First Fire declaration: enabled when that MG may lay one with this attack,
  * greyed with the engine's reason otherwise (marked First Fire, beyond Normal Range, another level, a lone SMC, pinned ...).
@@ -52,16 +51,16 @@ export function laneChoices(env: QueryEnv, decl: FireDeclaration, mode: FireMode
   return decl.sw
     .filter((mg) => isSwMg(env, mg))
     .map((mg) => {
-      const why = env.query('fire.laneIllegal', { decl: { ...decl, fireLane: [mg] }, mode, side }, 'No Fire Lanes in the Starter Kit (ASLRB A9.22)');
-      return { mg, label: `Fire Lane (${name(mg)})`, disabled: !!why, hint: why ?? LANE_HINT };
+      const why = env.query('fire.laneIllegal', { decl: { ...decl, fireLane: [mg] }, mode, side }, t('game.mgRules.noLanesSk'));
+      return { mg, label: t('game.mgRules.laneBox', { mg: name(mg) }), disabled: !!why, hint: why ?? t('game.mgRules.laneHint') };
     });
 }
 
 /** The Fire button's words: "Fire (HMG lays a Fire Lane)" when the declaration lays any. */
-export function fireButtonLabel(decl: FireDeclaration, name: (id: PieceId) => string, base = 'Fire'): string {
+export function fireButtonLabel(decl: FireDeclaration, name: (id: PieceId) => string, base = t('game.mgRules.fire')): string {
   const lanes = decl.fireLane ?? [];
   if (!lanes.length) return base;
-  return `${base} (${lanes.map(name).join(', ')} ${lanes.length === 1 ? 'lays a Fire Lane' : 'each lay a Fire Lane'})`;
+  return t('game.mgRules.fireLays', { base, mgs: lanes.map(name).join(', '), count: lanes.length });
 }
 
 export interface HelperChoice {
@@ -85,13 +84,13 @@ export function helperChoices(env: QueryEnv, decl: FireDeclaration, mode: FireMo
     const at = JSON.stringify(holder.loc);
     for (const p of Object.values(env.state.pieces)) {
       if (p.id === holder.id || p.side !== side || !smc(env, p) || JSON.stringify(p.loc) !== at) continue;
-      const why = mgHelperIllegal(env, mg, p.id, mode, side) ?? (decl.directors?.includes(p.id) ? `${name(p.id)} is directing this attack` : null);
+      const why = mgHelperIllegal(env, mg, p.id, mode, side) ?? (decl.directors?.includes(p.id) ? t('game.mgRules.directing', { leader: name(p.id) }) : null);
       out.push({
         mg,
         helper: p.id,
-        label: `${name(p.id)} helps fire the ${name(mg)}: full FP; he loses his leadership this phase (A9.12)`,
+        label: t('game.mgRules.helps', { helper: name(p.id), mg: name(mg) }),
         disabled: !!why,
-        hint: why ?? 'Two SMC stacked together fire one MG at full FP; alone a SMC fires it as Area Fire (ASLRB A9.12; SK1 4.1)',
+        hint: why ?? t('game.mgRules.helpsHint'),
       });
     }
   }
@@ -122,7 +121,7 @@ export function mgWheelEntries(env: QueryEnv, decl: FireDeclaration, mode: FireM
       const help = helpers.find((h) => h.mg === c.mg && !h.disabled);
       const d: FireDeclaration = { ...decl, fireLane: [c.mg], ...(help ? { mgHelpers: { ...decl.mgHelpers, [c.mg]: help.helper } } : {}) };
       const why = refuse(d);
-      out.push({ kind: 'lane', label: `Fire + Fire Lane (${name(c.mg)})${help ? ` with ${name(help.helper)}` : ''}`, decl: d, disabled: !!why, hint: why ?? c.hint });
+      out.push({ kind: 'lane', label: help ? t('game.mgRules.fireLaneWith', { mg: name(c.mg), helper: name(help.helper) }) : t('game.mgRules.fireLane', { mg: name(c.mg) }), decl: d, disabled: !!why, hint: why ?? c.hint });
     }
   }
   for (const h of helpers) {
@@ -130,7 +129,8 @@ export function mgWheelEntries(env: QueryEnv, decl: FireDeclaration, mode: FireM
     const why = h.disabled ? h.hint : refuse(d);
     const holder = env.state.pieces[env.state.pieces[h.mg]?.loc.kind === 'held' ? (env.state.pieces[h.mg]!.loc as { by: PieceId }).by : ''];
     const smcName = (id: PieceId) => name(id).replace(/ leader$/, '');
-    out.push({ kind: 'helper', label: `Fire the ${name(h.mg)} with ${holder ? `${smcName(holder.id)} and ` : ''}${smcName(h.helper)} (full FP)`, decl: d, disabled: !!why, hint: why ?? `${h.label}. ${h.hint}` });
+    const label = holder ? t('game.mgRules.fireWithBoth', { mg: name(h.mg), holder: smcName(holder.id), helper: smcName(h.helper) }) : t('game.mgRules.fireWith', { mg: name(h.mg), helper: smcName(h.helper) });
+    out.push({ kind: 'helper', label, decl: d, disabled: !!why, hint: why ?? `${h.label}. ${h.hint}` });
   }
   return out;
 }
@@ -148,7 +148,7 @@ export interface LanePreview {
   gaps: HexId[];
 }
 
-const GRAIN_NAME: Record<LaneGrain, string> = { hex: 'Hex Grain', 'alt-left': 'Alternate Hex Grain, left', 'alt-right': 'Alternate Hex Grain, right' };
+const GRAIN_NAME = { hex: 'game.mgRules.hexGrain', 'alt-left': 'game.mgRules.altLeft', 'alt-right': 'game.mgRules.altRight' } as const satisfies Record<LaneGrain, MessageKey>;
 
 /** The placements of the pending Fire Lane, each with what it would exert (A9.22, A9.221): the `fireLane` decision's options. */
 export function lanePreviews(env: QueryEnv, label: (hex: HexId) => string): LanePreview[] {
@@ -167,7 +167,7 @@ export function lanePreviews(env: QueryEnv, label: (hex: HexId) => string): Lane
       const lane = computeLane(env, p, g.grain, to);
       if (!lane) continue;
       const lit = new Set(lane.locs.map((l) => hexOfLoc(l.loc)));
-      out.push({ grain: g.grain, to, label: `${GRAIN_NAME[g.grain]} to ${label(to)}`, from: hexOfLoc(holder.loc.hex), path: lane.path, fp: lane.fp, chips: lane.locs.map((l) => ({ hex: hexOfLoc(l.loc), fp: l.fp })), gaps: lane.path.filter((h) => !lit.has(h)) });
+      out.push({ grain: g.grain, to, label: t('game.mgRules.placement', { grain: t(GRAIN_NAME[g.grain]), hex: label(to) }), from: hexOfLoc(holder.loc.hex), path: lane.path, fp: lane.fp, chips: lane.locs.map((l) => ({ hex: hexOfLoc(l.loc), fp: l.fp })), gaps: lane.path.filter((h) => !lit.has(h)) });
     }
   }
   return out;
@@ -277,7 +277,7 @@ export function lanesOnBoard(env: QueryEnv): LaneOnBoard[] {
       mg: l.mg,
       from: hexOfLoc(l.from),
       end: l.end,
-      chips: l.locs.map((x) => ({ hex: hexOfLoc(x.loc), text: `FL ${l.id} ${x.fp}` })),
+      chips: l.locs.map((x) => ({ hex: hexOfLoc(x.loc), text: t('game.mgRules.chip', { id: l.id, fp: x.fp }) })),
       gaps: l.path.filter((h) => !lit.has(h)),
     };
   });
@@ -301,7 +301,7 @@ export function lanePills(env: QueryEnv, hex: HexId): string[] {
       .filter((x) => hexOfLoc(x.loc) === hex)
       .map((x) => {
         const drm = laneHindrances(env, l, x.loc).map((h) => `+${h.drm} ${h.terrain.replace(/[-_]/g, ' ')}`);
-        return `Fire Lane ${l.id}: ${x.fp} FP${drm.length ? `, ${drm.join(', ')}` : ''}`;
+        return drm.length ? t('game.mgRules.pillDrm', { id: l.id, fp: x.fp, drm: drm.join(', ') }) : t('game.mgRules.pill', { id: l.id, fp: x.fp });
       }),
   );
 }
@@ -310,17 +310,17 @@ export function lanePills(env: QueryEnv, hex: HexId): string[] {
 export function lanePeekLines(env: QueryEnv, hex: HexId, name: (id: PieceId) => string, label: (hex: HexId) => string): { id: string; text: string }[] {
   return fireLanes(env).flatMap((l) => {
     const fp = l.locs.filter((x) => hexOfLoc(x.loc) === hex);
-    const counter = l.end === hex ? '; its counter lies here' : '';
-    const from = `from the ${name(l.mg)} in ${label(hexOfLoc(l.from))}`;
-    if (fp.length) return fp.map((x) => ({ id: l.id, text: `Fire Lane ${l.id}: ${x.fp} FP ${from}; attacks after the hex's Residual FP${counter} (A9.222)` }));
-    if (l.path.includes(hex)) return [{ id: l.id, text: `Fire Lane ${l.id}: no FP here (out of the ${name(l.mg)}'s LOS or Normal Range)${counter} (A9.22)` }];
+    const counter = l.end === hex;
+    const params = { id: l.id, mg: name(l.mg) };
+    if (fp.length) return fp.map((x) => ({ id: l.id, text: t(counter ? 'game.mgRules.peekFpCounter' : 'game.mgRules.peekFp', { ...params, fp: x.fp, hex: label(hexOfLoc(l.from)) }) }));
+    if (l.path.includes(hex)) return [{ id: l.id, text: t(counter ? 'game.mgRules.peekNoneCounter' : 'game.mgRules.peekNone', params) }];
     return [];
   });
 }
 
 /** What a Location holds of lanes, in the order they attack (A9.222), for StackPeek and the move preview pill. */
 export function lanesAt(env: QueryEnv, loc: string): string[] {
-  return fireLanes(env).flatMap((l) => l.locs.filter((x) => x.loc === loc).map((x) => `Fire Lane ${l.id}: ${x.fp} FP (A9.22)`));
+  return fireLanes(env).flatMap((l) => l.locs.filter((x) => x.loc === loc).map((x) => t('game.mgRules.laneAt', { id: l.id, fp: x.fp })));
 }
 
 /** The DEFENDER's choices for a crossing of an Alternate Hex Grain lane's line of fire (A9.221). */
@@ -330,8 +330,8 @@ export function laneSnapChoices(env: QueryEnv, label: (loc: string) => string): 
     const fp = lanes.find((l) => l.id === o.lane)?.locs.find((x) => x.loc === o.loc)?.fp ?? 0;
     const inHexFp = o.inHex ? (lanes.find((l) => l.id === o.lane)?.locs.find((x) => x.loc === o.inHex)?.fp ?? 0) : 0;
     return [
-      { type: 'fireLane.snap' as const, lane: o.lane, label: `Fire Lane ${o.lane}: Snap Shot at ${label(o.hexside[0])}-${label(o.hexside[1])} (${fp} FP, not halved)`, hint: 'At the hexside crossed along its line of fire: no TEM, FFNAM or FFMO of the hex entered; its FP not halved (ASLRB A9.221)' },
-      ...(o.inHex ? [{ type: 'fireLane.inHex' as const, lane: o.lane, label: `Fire Lane ${o.lane}: in ${label(o.inHex)} (${inHexFp} FP)`, hint: 'The lane\'s attack in the Location entered, with its TEM, FFNAM and FFMO; taken if you pass (ASLRB A9.221, A9.222)' }] : []),
+      { type: 'fireLane.snap' as const, lane: o.lane, label: t('game.mgRules.snap', { id: o.lane, from: label(o.hexside[0]), to: label(o.hexside[1]), fp }), hint: t('game.mgRules.snapHint') },
+      ...(o.inHex ? [{ type: 'fireLane.inHex' as const, lane: o.lane, label: t('game.mgRules.inHex', { id: o.lane, location: label(o.inHex), fp: inHexFp }), hint: t('game.mgRules.inHexHint') }] : []),
     ];
   });
 }
@@ -388,7 +388,7 @@ export function sprayLaneEntries(env: QueryEnv, decl: FireDeclaration, side: Sid
 export function arcNote(env: QueryEnv, weapon: PieceId): string | null {
   const ca = mgCaOf(env.state.pieces[weapon]);
   if (ca === undefined) return null;
-  return ca === 'up' || ca === 'down' ? `Field of Fire: ${ca} the stairwell only (A9.21)` : `Field of Fire: Covered Arc fixed this phase (A9.21)`;
+  return ca === 'up' ? t('game.mgRules.arcUp') : ca === 'down' ? t('game.mgRules.arcDown') : t('game.mgRules.arcFixed');
 }
 
 export interface WeaponEntry {
@@ -410,10 +410,10 @@ export function weaponEntries(env: QueryEnv, id: PieceId, name: string, check: (
     const dm = p.tags['dismantled'] === true;
     const type = dm ? 'dm.assemble' : 'dm.dismantle';
     const why = check({ type, sw: id });
-    out.push({ type, label: `${dm ? 'Assemble' : 'Dismantle'} ${name} (A9.8)`, disabled: !!why, hint: why ?? (dm ? 'Put it back together: a use of the SW with all its ROF this phase (ASLRB A9.8)' : 'Half its PP (a 76-82mm mortar a five PP SW); it cannot fire until reassembled, but a German MMG/HMG fires as a LMG; a use of the SW this phase (ASLRB A9.8)') });
+    out.push({ type, label: t(dm ? 'game.mgRules.assemble' : 'game.mgRules.dismantle', { name }), disabled: !!why, hint: why ?? t(dm ? 'game.mgRules.assembleHint' : 'game.mgRules.dismantleHint') });
   }
   const why = check({ type: 'sw.malfunction', sw: id });
-  out.push({ type: 'sw.malfunction', label: `Malfunction ${name} (A9.73)`, disabled: !!why, hint: why ?? 'Instead of firing it: flipped to its malfunctioned side, repaired as any other (ASLRB A9.73)' });
+  out.push({ type: 'sw.malfunction', label: t('game.mgRules.malfunction', { name }), disabled: !!why, hint: why ?? t('game.mgRules.malfunctionHint') });
   return out;
 }
 

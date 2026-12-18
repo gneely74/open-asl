@@ -4,17 +4,18 @@ import type { MatchDoc } from '@asl/platform';
 import { activeRuntimeId } from '../firebase';
 import { loadGameUpdate } from '../diagnostics/gameRecovery';
 import manifest from '../../../../runtime-archive/manifest.json';
+import { t } from '../i18n';
 
 export const runtimeManifest = manifest;
 export const runtimes = recordingLoader(manifest, async (id) => {
   const response = await fetch(`/runtimes/${id}.mjs`, { cache: 'force-cache' });
-  if (!response.ok) throw new Error(`Could not load this game's rules (${response.status})`);
+  if (!response.ok) throw new Error(t('match.recordingRuntime.loadFailed', { status: response.status }));
   const bytes = await response.arrayBuffer();
   // WebCrypto `crypto.subtle` is unavailable over plain LAN HTTP; fall back to pure-JS SHA-256.
   const digest = globalThis.crypto?.subtle
     ? Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16).padStart(2, '0')).join('')
     : sha256Hex(new TextDecoder().decode(bytes));
-  if (digest !== id) throw new Error(`Runtime integrity check failed: ${id}`);
+  if (digest !== id) throw new Error(t('match.recordingRuntime.integrity', { id }));
   const url = URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
   try { return await import(/* @vite-ignore */ url) as Omit<RecordingRuntime, 'id'>; }
   finally { URL.revokeObjectURL(url); }

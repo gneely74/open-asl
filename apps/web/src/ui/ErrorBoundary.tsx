@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { recordError } from '../diagnostics/errorLog';
+import { t } from '../i18n';
 
 interface Props {
   /** What broke, for the notice: "the game screen", "the top bar". */
@@ -33,13 +34,13 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
     return (
       <div className={`error-boundary ${this.props.inline ? 'inline' : ''}`} role="alert">
-        <b>Something went wrong in {this.props.what}.</b>
+        <b>{t('ui.errorBoundary.failed', { what: this.props.what })}</b>
         <p className="muted small">{error.message}</p>
-        <p className="muted small">If it happens again, please use Report a bug after reloading: the report includes this error.</p>
+        <p className="muted small">{t('ui.errorBoundary.reportHint')}</p>
         <div className="buttons">
-          <button onClick={() => this.setState({ error: null })}>Try again</button>
+          <button onClick={() => this.setState({ error: null })}>{t('ui.errorBoundary.tryAgain')}</button>
           <button className="primary" onClick={() => window.location.reload()}>
-            Reload
+            {t('ui.errorBoundary.reload')}
           </button>
         </div>
       </div>

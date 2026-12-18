@@ -6,6 +6,10 @@ import type { FxLevel } from '../fx/settings';
 import { setTurretArtwork, useTurretArtwork } from './turretArtwork';
 import { setStackCardHold, useStackCardHold } from './stackCardHold';
 import { HEX_ROOM_MAX, HEX_ROOM_STEP, setHexRoom, useHexRoom } from './hexRoom';
+import { t, type MessageKey } from '../i18n';
+
+const TAB_LABEL = { General: 'settings.tab.general', Visuals: 'settings.tab.visuals' } as const satisfies Record<string, MessageKey>;
+const FX_LABEL = { full: 'settings.motion.full', fast: 'settings.motion.fast', off: 'settings.motion.off' } as const satisfies Record<FxLevel, MessageKey>;
 
 interface Props {
   fx: FxLevel;
@@ -57,7 +61,7 @@ export function SettingsPanel({ fx, onFx, weatherFx, onWeatherFx, callStrip, onC
         disabled={audio.muted}
         onChange={(e) => setAudio({ [key]: Number(e.target.value) / 100 })}
         onPointerUp={test}
-        aria-label={`${label} volume`}
+        aria-label={t('settings.sound.volume', { label })}
       />
       <span className="set-val">{Math.round(audio[key] * 100)}</span>
     </label>
@@ -65,15 +69,15 @@ export function SettingsPanel({ fx, onFx, weatherFx, onWeatherFx, callStrip, onC
 
   return createPortal(
     <div className="set-backdrop" onClick={onClose}>
-      <div className="set-panel" role="dialog" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
+      <div className="set-panel" role="dialog" aria-label={t('settings.title')} onClick={(e) => e.stopPropagation()}>
         <div className="set-head">
-          <span className="kicker">Settings</span>
-          <button className="ghost" onClick={onClose} aria-label="Close settings">
+          <span className="kicker">{t('settings.title')}</span>
+          <button className="ghost" onClick={onClose} aria-label={t('settings.close')}>
             ✕
           </button>
         </div>
 
-        <div className="seg" role="tablist" aria-label="Settings categories">
+        <div className="seg" role="tablist" aria-label={t('settings.categories')}>
           {(['General', 'Visuals'] as const).map(name => (
             <button key={name} id={`settings-tab-${name}`} role="tab" aria-selected={tab === name}
               aria-controls={`settings-panel-${name}`} tabIndex={tab === name ? 0 : -1}
@@ -84,84 +88,84 @@ export function SettingsPanel({ fx, onFx, weatherFx, onWeatherFx, callStrip, onC
                 const next = e.key === 'Home' ? 'General' : e.key === 'End' ? 'Visuals' : tab === 'General' ? 'Visuals' : 'General';
                 setTab(next);
                 document.getElementById(`settings-tab-${next}`)?.focus();
-              }}>{name}</button>
+              }}>{t(TAB_LABEL[name])}</button>
           ))}
         </div>
         <div role="tabpanel" id="settings-panel-General" aria-labelledby="settings-tab-General" hidden={tab !== 'General'}>
           <section>
-            <h3>Sound</h3>
+            <h3>{t('settings.sound.title')}</h3>
             <div className="set-row toggle">
-              <span className="set-label">Mute everything</span>
+              <span className="set-label">{t('settings.sound.mute')}</span>
               <label className="switch">
                 <input type="checkbox" checked={audio.muted} onChange={(e) => setAudio({ muted: e.target.checked })} />
                 <span className="knob" />
               </label>
             </div>
-            {slider('Master', 'master', () => playSfx('ui.select'))}
-            {slider('Effects', 'sfx', () => playSfx('fire.rifle', 0, { nation: 'am' }))}
+            {slider(t('settings.sound.master'), 'master', () => playSfx('ui.select'))}
+            {slider(t('settings.sound.effects'), 'sfx', () => playSfx('fire.rifle', 0, { nation: 'am' }))}
             <div className="set-tests">
-              <span className="muted small">Try:</span>
-              <button onClick={() => playSfx('fire.rifle', 0, { nation: 'am' })}>Rifles</button>
-              <button onClick={() => playSfx('fire.lmg', 0, { nation: 'ge' })}>Light MG</button>
-              <button onClick={() => playSfx('fire.hmg', 0, { nation: 'am' })}>Heavy MG</button>
-              <button onClick={() => playSfx('fire.explosion')}>Explosion</button>
-              <button onClick={() => playSfx('dice.roll')}>Dice</button>
-              <button onClick={() => playSfx('phase.turn')}>Phase wheel</button>
+              <span className="muted small">{t('settings.sound.try')}</span>
+              <button onClick={() => playSfx('fire.rifle', 0, { nation: 'am' })}>{t('settings.sound.rifles')}</button>
+              <button onClick={() => playSfx('fire.lmg', 0, { nation: 'ge' })}>{t('settings.sound.lightMg')}</button>
+              <button onClick={() => playSfx('fire.hmg', 0, { nation: 'am' })}>{t('settings.sound.heavyMg')}</button>
+              <button onClick={() => playSfx('fire.explosion')}>{t('settings.sound.explosion')}</button>
+              <button onClick={() => playSfx('dice.roll')}>{t('settings.sound.dice')}</button>
+              <button onClick={() => playSfx('phase.turn')}>{t('settings.sound.phaseWheel')}</button>
             </div>
             <p className="muted small">
-              Recorded sounds: {samples.effects} effects, {samples.loaded}/{samples.total} files loaded{samples.manifest ? ', with your audio/manifest.json' : ''}. The rest are synthesized.
+              {t(samples.manifest ? 'settings.sound.recordedWithManifest' : 'settings.sound.recorded', { effects: samples.effects, loaded: samples.loaded, total: samples.total })}
             </p>
           </section>
 
 
           <section>
-            <h3>Prompts</h3>
+            <h3>{t('settings.prompts.title')}</h3>
             <div className="set-row toggle">
-              <span className="set-label">"Your call" strip</span>
+              <span className="set-label">{t('settings.prompts.callStrip')}</span>
               <label className="switch">
                 <input type="checkbox" checked={callStrip} onChange={(e) => onCallStrip(e.target.checked)} />
                 <span className="knob" />
               </label>
             </div>
-            <p className="muted small">The strip over the board when the game waits on you mid-phase (Defensive First Fire, a ROF choice). Off, the board edge still glows and Pass waits in the top bar, on the action wheel and in the orders panel.</p>
+            <p className="muted small">{t('settings.prompts.callStripHelp')}</p>
             <div className="set-row toggle">
-              <span className="set-label">Follow the action</span>
+              <span className="set-label">{t('settings.prompts.followAction')}</span>
               <label className="switch">
-                <input type="checkbox" checked={followAction} onChange={(e) => onFollowAction(e.target.checked)} aria-label="Follow the action" />
+                <input type="checkbox" checked={followAction} onChange={(e) => onFollowAction(e.target.checked)} aria-label={t('settings.prompts.followAction')} />
                 <span className="knob" />
               </label>
             </div>
-            <p className="muted small">The map pans, gently, to your opponent's moves and shots when they happen out of view. Panning or zooming the map yourself pauses it for a few seconds.</p>
+            <p className="muted small">{t('settings.prompts.followActionHelp')}</p>
           </section>
           {extra}
         </div>
         <div role="tabpanel" id="settings-panel-Visuals" aria-labelledby="settings-tab-Visuals" hidden={tab !== 'Visuals'}>
           <section>
-            <h3>Motion</h3>
+            <h3>{t('settings.motion.title')}</h3>
             <div className="set-row">
-              <span className="set-label">Cinematics</span>
+              <span className="set-label">{t('settings.motion.cinematics')}</span>
               <span className="seg">
                 {(['full', 'fast', 'off'] as FxLevel[]).map((l) => (
                   <button key={l} className={fx === l ? 'on' : ''} onClick={() => onFx(l)}>
-                    {l}
+                    {t(FX_LABEL[l])}
                   </button>
                 ))}
               </span>
             </div>
-            <p className="muted small">Full plays the phase wheel, dice and combat results at a readable pace; Fast shortens them; Off skips them.</p>
+            <p className="muted small">{t('settings.motion.cinematicsHelp')}</p>
             <div className="set-row toggle">
-              <span className="set-label">Weather on the map</span>
+              <span className="set-label">{t('settings.motion.weather')}</span>
               <label className="switch">
                 <input type="checkbox" checked={weatherFx} onChange={(e) => onWeatherFx(e.target.checked)} />
                 <span className="knob" />
               </label>
             </div>
-            <p className="muted small">Falling snow, rain and fog drawn over the map when the scenario has them. Off with cinematics off.</p>
+            <p className="muted small">{t('settings.motion.weatherHelp')}</p>
           </section>
           <section>
-            <h3>Board</h3>
+            <h3>{t('settings.board.title')}</h3>
             <label className="set-row">
-              <span className="set-label">Hex size</span>
+              <span className="set-label">{t('settings.board.hexSize')}</span>
               <input
                 type="range"
                 min={100}
@@ -169,35 +173,35 @@ export function SettingsPanel({ fx, onFx, weatherFx, onWeatherFx, callStrip, onC
                 step={Math.round(HEX_ROOM_STEP * 100)}
                 value={Math.round(hexRoom * 100)}
                 onChange={(e) => setHexRoom(Number(e.target.value) / 100)}
-                aria-label="Hex size"
+                aria-label={t('settings.board.hexSize')}
               />
               <span className="set-val">{Math.round(hexRoom * 100)}%</span>
             </label>
-            <p className="muted small">Larger hexes leave more room around the counters in a crowded hex. The counters keep their size on screen; the map is zoomed in to match.</p>
+            <p className="muted small">{t('settings.board.hexSizeHelp')}</p>
             <div className="set-row toggle">
-              <label className="set-label" htmlFor="rotating-turret-art">Rotating turret artwork</label>
+              <label className="set-label" htmlFor="rotating-turret-art">{t('settings.board.turretArtwork')}</label>
               <label className="switch">
                 <input id="rotating-turret-art" type="checkbox" checked={turretArtwork} onChange={e => setTurretArtwork(e.target.checked)} />
                 <span className="knob" />
               </label>
             </div>
-            <p className="muted small">Show the turret and barrel turning on the counter. Turn off to use the classic turret facing display.</p>
+            <p className="muted small">{t('settings.board.turretArtworkHelp')}</p>
             <div className="set-row toggle">
-              <span className="set-label">Stack card on hover</span>
+              <span className="set-label">{t('settings.board.stackCard')}</span>
               <label className="switch">
-                <input type="checkbox" checked={stackCard} onChange={(e) => onStackCard(e.target.checked)} aria-label="Stack card on hover" />
+                <input type="checkbox" checked={stackCard} onChange={(e) => onStackCard(e.target.checked)} aria-label={t('settings.board.stackCard')} />
                 <span className="knob" />
               </label>
             </div>
-            <p className="muted small">The card that opens beside the pointer when it rests on a hex. Esc or its ✕ closes it until you move to another hex. Off, the orders panel still lists the stack under the pointer.</p>
+            <p className="muted small">{t('settings.board.stackCardHelp')}</p>
             <div className="set-row toggle">
-              <label className="set-label" htmlFor="stack-card-hold">Stack card stays while pointed at</label>
+              <label className="set-label" htmlFor="stack-card-hold">{t('settings.board.stackCardHold')}</label>
               <label className="switch">
                 <input id="stack-card-hold" type="checkbox" checked={stackCardHold} disabled={!stackCard} onChange={(e) => setStackCardHold(e.target.checked)} />
                 <span className="knob" />
               </label>
             </div>
-            <p className="muted small">On, moving onto the card keeps it open so you can tick units and right-click them on it. Off, the card is only a readout: it closes as soon as the pointer leaves the hex, even across the card, and you tick units in the orders panel.</p>
+            <p className="muted small">{t('settings.board.stackCardHoldHelp')}</p>
           </section>
         </div>
       </div>

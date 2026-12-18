@@ -1,15 +1,16 @@
 import { Link } from 'react-router';
 import { useAuth } from '../../auth/AuthProvider';
 import { Emblem } from '../../ui/Emblem';
+import { t, type MessageKey } from '../../i18n';
 
 const FEATURES = [
-  { title: 'The engine is the referee', body: 'Every phase, every die roll and every rule is resolved by the rules engine. Nothing to look up, nothing to argue.' },
-  { title: 'Starter Kit rules, complete', body: 'Infantry, support weapons, Guns and ordnance, vehicles and armoured combat, and the Pacific, played to the ASL Starter Kit rules.' },
-  { title: 'Full ASL under way', body: 'Multi-level Locations, buildings and hills, and the rest of Chapter A, built rule by rule on the same engine.' },
-  { title: 'Hotseat and online', body: 'Play both sides at one screen, or live online with clocks, open seats, challenges, chat and spectating.' },
-  { title: 'After Action Reports', body: 'Every finished game gets a report: the story of the battle, the casualties, the turning points and a replay.' },
-  { title: 'Scenario atlas', body: 'Every scenario on a globe, searchable by nation, year and product.' },
-];
+  { title: 'pages.landing.engineTitle', body: 'pages.landing.engineBody' },
+  { title: 'pages.landing.starterKitTitle', body: 'pages.landing.starterKitBody' },
+  { title: 'pages.landing.fullAslTitle', body: 'pages.landing.fullAslBody' },
+  { title: 'pages.landing.onlineTitle', body: 'pages.landing.onlineBody' },
+  { title: 'pages.landing.aarTitle', body: 'pages.landing.aarBody' },
+  { title: 'pages.landing.atlasTitle', body: 'pages.landing.atlasBody' },
+] as const satisfies readonly { title: MessageKey; body: MessageKey }[];
 
 /** The front page of a self-hosted Open ASL: what it is, and the way in. */
 export function Landing() {
@@ -26,11 +27,11 @@ export function Landing() {
         <nav>
           {auth.status === 'member' ? (
             <Link to="/app" className="btn primary">
-              Enter the lobby
+              {t('pages.landing.enterLobby')}
             </Link>
           ) : (
             <Link to="/login" className="btn">
-              Sign in
+              {t('pages.landing.signIn')}
             </Link>
           )}
         </nav>
@@ -41,24 +42,24 @@ export function Landing() {
         <h1>
           OPEN <span>ASL</span>
         </h1>
-        <p className="tagline">Advanced Squad Leader in the browser.</p>
+        <p className="tagline">{t('pages.landing.tagline')}</p>
         <p className="lede">
-          <strong>Every rule enforced by the engine.</strong> Play hotseat or live online.
+          <strong>{t('pages.landing.ledeStrong')}</strong> {t('pages.landing.ledeRest')}
         </p>
         <div className="hero-cta">
           <Link to={auth.status === 'member' ? '/app' : '/login'} className="btn primary">
-            {auth.status === 'member' ? 'Enter the lobby' : 'Sign in to play'}
+            {auth.status === 'member' ? t('pages.landing.enterLobby') : t('pages.landing.signInToPlay')}
           </Link>
         </div>
       </section>
 
       <section className="landing-section wide">
-        <h2>Why Open ASL</h2>
+        <h2>{t('pages.landing.why')}</h2>
         <div className="why-grid">
           {FEATURES.map((card) => (
             <article key={card.title} className="why-card">
-              <h3>{card.title}</h3>
-              <p>{card.body}</p>
+              <h3>{t(card.title)}</h3>
+              <p>{t(card.body)}</p>
             </article>
           ))}
         </div>
@@ -66,8 +67,7 @@ export function Landing() {
 
       <footer className="landing-foot">
         <p className="muted small">
-          A free, non-commercial project. Open ASL is not affiliated with or endorsed by Multi-Man Publishing or Hasbro.
-          Advanced Squad Leader is a trademark of Hasbro, Inc. used under licence by Multi-Man Publishing.
+          {t('pages.landing.notice')}
         </p>
       </footer>
     </div>

@@ -1,5 +1,6 @@
 import type { QueryEnv } from '@asl/engine';
 import { sprayPartners, type FireDeclaration } from '@asl/rules';
+import { t } from '../i18n';
 import { action, group, type WheelItem } from '../board/ActionWheel';
 
 /*
@@ -16,9 +17,6 @@ export interface SprayEntry {
   hint: string;
 }
 
-const ENABLED_HINT =
-  'One Original DR attacks both Locations: each at half FP (always Area Fire), with its own range, TEM and Hindrance; breakdown, ROF and the fire markers once (ASLRB A9.5, A7.34)';
-
 /**
  * The Spraying Fire entries for the declaration `base` (the declared group at its target): one per Location that may pair
  * with the target (A9.5: sharing a hexside, two levels of one building hex, a pillbox and its hex), disabled with the
@@ -31,9 +29,9 @@ export function sprayEntries(env: QueryEnv, base: FireDeclaration, name: (loc: s
     const who = occupants(spray);
     return {
       spray,
-      label: `Spray ${name(base.target)} and ${name(spray)}${who ? `: ${who}` : ''}`,
+      label: who ? t('game.sprayingFire.labelWho', { target: name(base.target), spray: name(spray), who }) : t('game.sprayingFire.label', { target: name(base.target), spray: name(spray) }),
       disabled: !!why,
-      hint: why ?? ENABLED_HINT,
+      hint: why ?? t('game.sprayingFire.hint'),
     };
   });
 }
@@ -43,7 +41,7 @@ export function sprayEntries(env: QueryEnv, base: FireDeclaration, name: (loc: s
  * Spraying Fire (no underlined Range ...)"), so the wheel shows one disabled entry instead of a list; null otherwise.
  */
 export function sprayRefusal(entries: SprayEntry[]): string | null {
-  if (entries.length === 0) return 'No Location next to the target may be sprayed with it (ASLRB A9.5)';
+  if (entries.length === 0) return t('game.sprayingFire.none');
   if (entries.some((e) => !e.disabled)) return null;
   const reasons = new Set(entries.map((e) => e.hint));
   return reasons.size === 1 ? entries[0]!.hint : null;
@@ -51,7 +49,7 @@ export function sprayRefusal(entries: SprayEntry[]): string | null {
 
 /** The log's words for a Spraying Fire attack: " (Spraying Fire at K5 and K6)", or nothing for any other attack. */
 export const sprayText = (spray: string[] | undefined, label: (loc: string) => string): string =>
-  spray && spray.length === 2 ? ` (Spraying Fire at ${label(spray[0]!)} and ${label(spray[1]!)})` : '';
+  spray && spray.length === 2 ? ` ${t('game.sprayingFire.log', { first: label(spray[0]!), second: label(spray[1]!) })}` : '';
 
 /** A spray's Fire Lane entry ("Spray R6 and R5 + Fire Lane (HMG)"), as `sprayLaneEntries` words it. */
 export interface SprayLaneItem {

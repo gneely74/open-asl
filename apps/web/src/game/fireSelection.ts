@@ -1,6 +1,7 @@
 import type { HexId, Piece, PieceId, QueryEnv, SideId } from '@asl/engine';
 import type { FireMode } from '@asl/rules';
 import { UNKNOWN_DEF_ID, defOf, enemyVehicleAt, fireGroupContiguous, fireMarker, firedMarker, hexOf, hexOfLoc, isCz, isGoodOrder, isRofShot, leaderSwBar, mmc, ordnanceOf, personnelInHex, smc, statics, swHeldBy, unitsInHex, vehicle, vehicleIfe } from '@asl/rules';
+import { t, type MessageKey } from '../i18n';
 
 /**
  * What a click on an own stack picks up in a fire phase, so the stack is ready to shoot as
@@ -51,7 +52,7 @@ export function leaderSwBarred(env: QueryEnv, ids: PieceId[], mode: FireMode): s
     const holder = p?.loc.kind === 'held' ? env.state.pieces[p.loc.by] : undefined;
     if (!holder || !smc(env, holder)) return null;
     // In the DFPh his SW fires under his marker (SK4 3.3.3): directing Final Fire marks him Final Fire, which bars it.
-    const bar = leaderSwBar(env, holder, mode) ?? (mode === 'final' && fireMarker(holder) === 'final' ? 'A leader marked Final Fire cannot use a SW (SK1 4.0)' : null);
+    const bar = leaderSwBar(env, holder, mode) ?? (mode === 'final' && fireMarker(holder) === 'final' ? t('game.fireSelection.leaderFinal') : null);
     if (!bar) return null;
     why ??= bar;
   }
@@ -59,7 +60,7 @@ export function leaderSwBarred(env: QueryEnv, ids: PieceId[], mode: FireMode): s
 }
 
 /** Why units waiting offboard cannot fire (SK4 3.3): their Fire and Add to fire group entries are greyed with it. */
-export const OFFBOARD_NO_FIRE = 'Units offboard may not fire: they may do nothing but move, in the MPh, until they enter the map (SK4 3.3)';
+export const OFFBOARD_NO_FIRE = 'game.fireSelection.offboardNoFire' as const satisfies MessageKey;
 
 /**
  * Why a stack cannot join the declared fire group, or null when it can: every firing hex must be next to another one
@@ -69,14 +70,14 @@ export const OFFBOARD_NO_FIRE = 'Units offboard may not fire: they may do nothin
 export function addToGroupBlocked(env: QueryEnv, selected: Iterable<PieceId>, own: PieceId[]): string | null {
   const sel = [...selected];
   // Units waiting offboard "may not perform any action while offboard except move during the MPh" (SK4 3.3).
-  if ([...sel, ...own].some((id) => env.state.pieces[id]?.loc.kind === 'offboard')) return OFFBOARD_NO_FIRE;
+  if ([...sel, ...own].some((id) => env.state.pieces[id]?.loc.kind === 'offboard')) return t(OFFBOARD_NO_FIRE);
   // As the engine counts firers: the units, and a SW's holder; a leader who only directs is not one (ASLRB A7.5: a
   // leader alone is a link only when he fires a SW).
   const firers = [...sel, ...own].filter((id) => {
     const p = env.state.pieces[id];
     return !!p && (p.loc.kind === 'held' || !smc(env, p));
   });
-  return fireGroupContiguous(env, firers) ? null : 'Not next to the fire group: each firing hex must be adjacent to another with a squad, HS or crew in it (SK1 3.2). Add a stack in between first';
+  return fireGroupContiguous(env, firers) ? null : t('game.fireSelection.notAdjacent');
 }
 
 /**

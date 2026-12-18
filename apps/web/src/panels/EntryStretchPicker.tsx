@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Action, Decision, HexId, QueryEnv, SideId } from '@asl/engine';
 import { ENTRY_STRETCH_DECISION, entryStretchIllegal, entryStretchParams, statics } from '@asl/rules';
 import { hexNamer } from '../game/describe';
+import { t } from '../i18n';
 
 /*
  * The entry stretch on screen (LMA2: "enter by the East edge, either between I and Q inclusive or between Q and Y
@@ -49,12 +50,13 @@ export function useEntryStretchPicker({ env, decision, owner, run, plain }: Args
     return true;
   };
   // A card whose choices are single hexes ("any one west edge hex") reads as a hex, not a stretch.
-  const what = p.options.every((o) => o.hexes.length === 1) ? 'hex' : 'stretch';
-  const blocked = option === null ? `Choose the ${what} of the edge to enter by` : plain(entryStretchIllegal(env, choosing.owner, option));
+  const single = p.options.every((o) => o.hexes.length === 1);
+  const blocked = option === null ? t(single ? 'panels.entryStretchPicker.chooseHex' : 'panels.entryStretchPicker.chooseStretch') : plain(entryStretchIllegal(env, choosing.owner, option));
+  const entries = forces.map((f) => t('panels.entryStretchPicker.force', { group: f.group ?? t('panels.entryStretchPicker.reinforcements'), entry: f.setup.kind === 'enter' ? (f.setup.description ?? '') : '' })).join(' · ');
   const panel = (
     <div className="composer entry-groups">
       <p className="hint">
-        {forces.map((f) => `${f.group ?? 'Reinforcements'}: ${f.setup.kind === 'enter' ? (f.setup.description ?? '') : ''}`).join(' · ')}. Every unit enters through the {what} you pick.
+        {t(single ? 'panels.entryStretchPicker.everyUnitHex' : 'panels.entryStretchPicker.everyUnitStretch', { forces: entries })}
       </p>
       <ul className="entry-groups-list">
         {p.options.map((o, i) => (
@@ -73,6 +75,12 @@ export function useEntryStretchPicker({ env, decision, owner, run, plain }: Args
     highlights,
     onHexClick,
     panel,
-    confirm: { label: `Record entry ${what}`, icon: '✔', blocked, onClick: () => option !== null && run({ type: 'entryStretch.choose', option }), hint: `Lock in the ${what} of the edge your force enters by` },
+    confirm: {
+      label: t(single ? 'panels.entryStretchPicker.recordHex' : 'panels.entryStretchPicker.recordStretch'),
+      icon: '✔',
+      blocked,
+      onClick: () => option !== null && run({ type: 'entryStretch.choose', option }),
+      hint: t(single ? 'panels.entryStretchPicker.recordHexHint' : 'panels.entryStretchPicker.recordStretchHint'),
+    },
   };
 }

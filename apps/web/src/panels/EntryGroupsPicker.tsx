@@ -3,6 +3,7 @@ import type { Action, Decision, HexId, QueryEnv, SideId } from '@asl/engine';
 import { hasLeftMap, ENTRY_GROUPS_DECISION, entryCountsLegal, entryEdgeHexes, entryGroupsIllegal, entryGroupsParams, entryGroupsState, entryHexesFor, statics, type EntryPick } from '@asl/rules';
 import { counterImage } from '../game/assets';
 import { hexNamer } from '../game/describe';
+import { t, tx } from '../i18n';
 
 /*
  * The secret entry choice on screen (S22 SSR 2): which groups come, on which turn, and the edge hex
@@ -44,7 +45,7 @@ export function useEntryGroupsPicker({ env, decision, owner, viewer, run, setErr
 
   const list: EntryPick[] = Object.entries(picks).map(([force, x]) => ({ force, turn: x.turn, hex: x.hex ?? '' }));
   const complete = list.every((x) => x.hex);
-  const blocked = choosing ? (complete ? plain(entryGroupsIllegal(env, choosing.owner, list)) : 'Click an edge hex for every group you bring') : null;
+  const blocked = choosing ? (complete ? plain(entryGroupsIllegal(env, choosing.owner, list)) : t('panels.entryGroupsPicker.everyGroup')) : null;
 
   const toggle = (force: string) => {
     const next = { ...picks };
@@ -61,11 +62,11 @@ export function useEntryGroupsPicker({ env, decision, owner, viewer, run, setErr
   const pickHex = (hex: HexId) => {
     const id = statics(env).map.hex(hex)?.id;
     if (!placingFor) {
-      setError('Tick a group first, then click the edge hex it enters at');
+      setError(t('panels.entryGroupsPicker.tickFirst'));
       return true;
     }
     if (!id || !edge.has(id)) {
-      setError('The entry hex must be a hex along a board edge');
+      setError(t('panels.entryGroupsPicker.edgeOnly'));
       return true;
     }
     const next = { ...picks, [placingFor]: { ...picks[placingFor]!, hex: id } };
@@ -102,11 +103,16 @@ export function useEntryGroupsPicker({ env, decision, owner, viewer, run, setErr
       <div className="composer entry-groups">
         <p className="hint">{statics(env).scenario.ssr.find((r) => r.module === 'entry-groups')?.text}</p>
         <p className="hint">
-          Tick each group you bring, set its turn, and click the edge hex it enters at (it may enter there or beside it). Turn {p.turn} + Turn {p.laterTurn}: {options}. Now{' '}
-          <b className={entryCountsLegal(p, first, later) ? '' : 'warn'}>
-            {first} + {later}
-          </b>
-          . Nobody else sees the choice until a group sets up to enter.
+          {tx('panels.entryGroupsPicker.howTo', {
+            turn: p.turn,
+            laterTurn: p.laterTurn,
+            options,
+            now: (
+              <b className={entryCountsLegal(p, first, later) ? '' : 'warn'}>
+                {first} + {later}
+              </b>
+            ),
+          })}
         </p>
         <ul className="entry-groups-list">
           {p.forces.map((fid) => {
@@ -130,13 +136,13 @@ export function useEntryGroupsPicker({ env, decision, owner, viewer, run, setErr
                 </span>
                 {x && (
                   <span className="entry-when">
-                    {[p.turn, p.laterTurn].map((t) => (
-                      <button key={t} className={`ghost small ${x.turn === t ? 'on' : ''}`} onClick={() => setTurn(fid, t)}>
-                        Turn {t}
+                    {[p.turn, p.laterTurn].map((turn) => (
+                      <button key={turn} className={`ghost small ${x.turn === turn ? 'on' : ''}`} onClick={() => setTurn(fid, turn)}>
+                        {t('panels.entryGroupsPicker.turn', { turn })}
                       </button>
                     ))}{' '}
-                    <button className={`ghost small ${placingFor === fid ? 'on' : ''}`} onClick={() => setPlacingFor(fid)} title="The next click on an edge hex records this group's entry">
-                      {x.hex ? `at ${hexLabel(x.hex)}` : placingFor === fid ? 'click an edge hex…' : 'pick hex'}
+                    <button className={`ghost small ${placingFor === fid ? 'on' : ''}`} onClick={() => setPlacingFor(fid)} title={t('panels.entryGroupsPicker.pickTitle')}>
+                      {x.hex ? t('panels.entryGroupsPicker.at', { hex: hexLabel(x.hex) }) : placingFor === fid ? t('panels.entryGroupsPicker.clickEdge') : t('panels.entryGroupsPicker.pick')}
                     </button>
                   </span>
                 )}
@@ -150,7 +156,7 @@ export function useEntryGroupsPicker({ env, decision, owner, viewer, run, setErr
   }
 
   const confirm = choosing
-    ? { label: 'Record entries', icon: '✔', blocked, onClick: () => run({ type: 'entryGroups.choose', picks: list }), hint: 'Lock in the groups, their turns and hexes (secret)' }
+    ? { label: t('panels.entryGroupsPicker.record'), icon: '✔', blocked, onClick: () => run({ type: 'entryGroups.choose', picks: list }), hint: t('panels.entryGroupsPicker.recordHint') }
     : null;
 
   return { active: !!choosing, highlights, onHexClick: (hex) => (choosing ? pickHex(hex) : false), confirm, panel };

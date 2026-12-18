@@ -1,6 +1,7 @@
 import { gameDecision, plural } from '@asl/aar';
 import type { GameState, QueryEnv } from '@asl/engine';
 import { PHASE_NAME, hasUnitsLeft, type ScenarioDef } from '@asl/rules';
+import { t } from '../i18n';
 
 /** The game-over screen's account of a finished game: why it ended, and the victory conditions that decided it. */
 export interface GameOverText {
@@ -20,17 +21,17 @@ export function gameOverText(env: QueryEnv, scenario: ScenarioDef, state: GameSt
   const gone = state.sides.find((x) => !hasUnitsLeft(env, x));
   switch (result.reason) {
     case 'concession':
-      return { reason: result.winner ? `The ${plural(sideName(state.sides.find((x) => x !== result.winner)!))} concede` : how, decidedBy: [] };
+      return { reason: result.winner ? t('game.gameOver.concede', { side: plural(sideName(state.sides.find((x) => x !== result.winner)!)) }) : how, decidedBy: [] };
     case 'annihilation':
-      return { reason: gone ? `The ${plural(sideName(gone))} have no units left` : how, decidedBy };
+      return { reason: gone ? t('game.gameOver.noUnitsLeft', { side: plural(sideName(gone)) }) : how, decidedBy };
     case 'nothing left to play':
-      return { reason: 'Nothing left on the map can change the result', decidedBy };
+      return { reason: t('game.gameOver.nothingLeft'), decidedBy };
     case 'result decided':
       return { reason: how, decidedBy };
     case 'scenario end':
-      return { reason: decidedBy.length ? `The game ended after Turn ${state.turn}` : how, decidedBy };
+      return { reason: decidedBy.length ? t('game.gameOver.endedAfterTurn', { turn: state.turn }) : how, decidedBy };
     case 'sudden death':
-      return { reason: decidedBy.length ? `Won immediately in Turn ${state.turn} ${PHASE_NAME[state.phase] ?? state.phase}` : how, decidedBy };
+      return { reason: decidedBy.length ? t('game.gameOver.suddenDeath', { turn: state.turn, phase: PHASE_NAME[state.phase] ?? state.phase }) : how, decidedBy };
     default:
       return { reason: how, decidedBy };
   }

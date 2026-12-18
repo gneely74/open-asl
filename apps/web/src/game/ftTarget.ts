@@ -1,6 +1,7 @@
 import type { HexId, PieceId, QueryEnv, SideId } from '@asl/engine';
 import { FT_CONCEALED_VEHICLE, FT_HIDDEN_VEHICLE, FT_TK, defOf, ftVehicleTargets, hexOfLoc, isCe, isPersonnelDef, isVehicleDef, locOf, statics, vehicle, weaponRange, type Facing, type FireDeclaration } from '@asl/rules';
 import { facingsFrom, tkForFacings } from './molotov';
+import { t } from '../i18n';
 
 /** A declaration that fires one Flamethrower and nothing else: the only attack that may predesignate an AFV (SK4 4.2). */
 export function isLoneFt(env: QueryEnv, decl: FireDeclaration | null): boolean {
@@ -38,15 +39,15 @@ export function ftUnseenTargets(env: QueryEnv, decl: FireDeclaration | null, at:
   if (ftVehicleTargets(env, at, side).includes(FT_CONCEALED_VEHICLE))
     out.push({
       vsVehicle: FT_CONCEALED_VEHICLE,
-      label: 'Flamethrower at the 5/8" "?" (an AFV, if one is there)',
-      hint: 'Predesignate the concealed AFV that may be beneath: a To Kill DR with +2 Case K. A vehicle there loses its "?" and takes it; a Dummy stack is removed; anything else is unharmed and the FT spent (Q&A to A22.34; ASLRB C7.344)',
+      label: t('game.ftTarget.concealed'),
+      hint: t('game.ftTarget.concealedHint'),
     });
   const reach = from && statics(env).map.distance(from, hexOfLoc(at)) <= weaponRange(env, ft.id) * 2;
   if (reach && env.query('fire.vsVehicleTarget', { piece: FT_HIDDEN_VEHICLE, target: at, side }, false))
     out.push({
       vsVehicle: FT_HIDDEN_VEHICLE,
-      label: 'Flamethrower at a hidden vehicle (if any)',
-      hint: 'Uses the FT; if no vehicle is hidden there the attack is spent. A To Kill DR with +2 Case K is made either way; a hidden vehicle is revealed only if affected (Q&A to A22.34; ASLRB C7.344)',
+      label: t('game.ftTarget.hidden'),
+      hint: t('game.ftTarget.hiddenHint'),
     });
   return out;
 }
@@ -77,23 +78,23 @@ export function ftAfvTk(env: QueryEnv, ftId: PieceId, v: PieceId): { text: strin
   let tk = FT_TK;
   if (statics(env).map.distance(hexOfLoc(from), hexOfLoc(at)) > weaponRange(env, ftId)) {
     tk = Math.floor(tk / 2);
-    mods.push('½ at Long Range');
+    mods.push(t('game.ftTarget.longRange'));
   }
   if (isCe(p)) {
     tk += 1;
-    mods.push('+1 CE');
+    mods.push(t('game.ftTarget.ce'));
   }
   if (vehicle(env, p)!.openTopped) {
     tk += 2;
-    mods.push('+2 Open-Topped');
+    mods.push(t('game.ftTarget.openTopped'));
   }
   const final = (facing: Facing) => env.explain('ft.vsAfv.tk', { vehicle: v, location: 'hull', facing }, tk).value;
-  return { text: tkForFacings(final, facingsFrom(env, v, hexOfLoc(from)), 'from its own hex a rear hit, ASLRB D3.2'), mods };
+  return { text: tkForFacings(final, facingsFrom(env, v, hexOfLoc(from)), t('game.ftTarget.ownHexRear')), mods };
 }
 
 /** The full ASL hint of "Flamethrower at <AFV>": this target's Final TK# from the FT's hex, then how the attack goes (A22.34). */
 export function ftAfvHint(env: QueryEnv, ftId: PieceId, v: PieceId): string {
   const k = ftAfvTk(env, ftId, v);
-  const tk = k ? `${k.text} (TK ${FT_TK}${k.mods.length ? `, ${k.mods.join(', ')}` : ''}, +1 vs the rear; ASLRB C7.344, C7.21)` : `TK ${FT_TK}`;
-  return `Predesignate the AFV: ${tk}. A To Kill DR on the HE & Flame table, armor ignored; DRM +2 concealed, each Hindrance, +2 moving (ASLRB C7.344, C.8); at or below the Final TK# it is destroyed (C7.5), otherwise a CE crew takes a Collateral Attack (A22.34)`;
+  if (!k) return t('game.ftTarget.afvHint', { tk: FT_TK });
+  return k.mods.length ? t('game.ftTarget.afvHintFinalMods', { final: k.text, tk: FT_TK, mods: k.mods.join(', ') }) : t('game.ftTarget.afvHintFinal', { final: k.text, tk: FT_TK });
 }

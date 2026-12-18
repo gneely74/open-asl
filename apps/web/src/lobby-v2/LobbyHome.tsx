@@ -10,6 +10,7 @@ import { presenceUnavailable, useLobbyUsers } from './LobbyUsers';
 import { rulesetName, useLobbyRuleset } from './ruleset';
 import { SeasonCard } from '../deployment';
 import { SupportDevelopment } from '../ui/SupportDevelopment';
+import { t } from '../i18n';
 
 const SHOWN_GAMES = 6;
 const SHOWN_LIVE = 4;
@@ -39,10 +40,10 @@ export function LobbyHome() {
         <Avatar profile={{ ...profile, wreath: publicRecord?.wreath ?? null }} size={58} xp={profile.xp} />
         <div>
           <p className="eyebrow">{rulesetName(ruleset)}</p>
-          <h1>Welcome back, {nickname}.</h1>
-          <p className="dashboard-record">{rank.title} · {profile.elo} Elo · {profile.wins}–{profile.losses}–{profile.draws} ranked</p>
+          <h1>{t('lobby.lobbyHome.welcome', { name: nickname })}</h1>
+          <p className="dashboard-record">{t('lobby.lobbyHome.record', { rank: rank.title, elo: profile.elo, wins: profile.wins, losses: profile.losses, draws: profile.draws })}</p>
         </div>
-        <div className="hero-actions"><Link className="btn primary" to={`/app/${ruleset}/scenarios`}>Explore scenarios</Link><Link className="btn" to={`/app/${ruleset}/games`}>Find a game</Link></div>
+        <div className="hero-actions"><Link className="btn primary" to={`/app/${ruleset}/scenarios`}>{t('lobby.lobbyHome.explore')}</Link><Link className="btn" to={`/app/${ruleset}/games`}>{t('lobby.lobbyHome.findGame')}</Link></div>
       </section>
 
       {/* A deployment's season, when one runs, comes next; the Lobby's own sections follow. */}
@@ -52,34 +53,34 @@ export function LobbyHome() {
         <div className="dashboard-main">
           <section className="command-card dashboard-games">
             <header>
-              <h2>Your games</h2>
+              <h2>{t('lobby.lobbyHome.yourGames')}</h2>
               <div className="card-tools">
-                {mine.ready && games.length > 0 && <span className={waiting ? 'attention' : ''}>{waiting ? `${waiting} awaiting your move` : `${games.length} in progress`}</span>}
-                <Link to={`/app/${ruleset}/games`}>Games desk</Link>
+                {mine.ready && games.length > 0 && <span className={waiting ? 'attention' : ''}>{waiting ? t('lobby.lobbyHome.awaiting', { n: waiting }) : t('lobby.lobbyHome.inProgress', { n: games.length })}</span>}
+                <Link to={`/app/${ruleset}/games`}>{t('lobby.lobbyHome.gamesDesk')}</Link>
               </div>
             </header>
             {mine.ready && !games.length && !mine.error
-              ? <div className="dashboard-empty"><p>No games in progress.</p><div><Link className="btn primary" to={`/app/${ruleset}/scenarios`}>Pick a scenario</Link><Link className="btn" to={`/app/${ruleset}/games`}>Join an open table</Link></div></div>
-              : <MatchList rows={games.slice(0, SHOWN_GAMES)} error={mine.error} empty="Loading…" />}
-            {games.length > SHOWN_GAMES && <Link className="card-more" to={`/app/${ruleset}/games`}>Show all {games.length} games</Link>}
+              ? <div className="dashboard-empty"><p>{t('lobby.lobbyHome.noGames')}</p><div><Link className="btn primary" to={`/app/${ruleset}/scenarios`}>{t('lobby.lobbyHome.pickScenario')}</Link><Link className="btn" to={`/app/${ruleset}/games`}>{t('lobby.lobbyHome.joinTable')}</Link></div></div>
+              : <MatchList rows={games.slice(0, SHOWN_GAMES)} error={mine.error} empty={t('lobby.lobbyHome.loading')} />}
+            {games.length > SHOWN_GAMES && <Link className="card-more" to={`/app/${ruleset}/games`}>{t('lobby.lobbyHome.showAll', { n: games.length })}</Link>}
           </section>
 
           <section className="command-card dashboard-live">
             <header>
-              <h2>Live tables</h2>
-              <div className="card-tools"><span className="live-dot">● Live</span><Link to={`/app/${ruleset}/games#live-games`}>Browse all</Link></div>
+              <h2>{t('lobby.lobbyHome.liveTables')}</h2>
+              <div className="card-tools"><span className="live-dot">{t('lobby.lobbyHome.live')}</span><Link to={`/app/${ruleset}/games#live-games`}>{t('lobby.lobbyHome.browseAll')}</Link></div>
             </header>
-            <MatchList rows={others.slice(0, SHOWN_LIVE)} error={live.error} empty={live.ready ? 'No public games are under way. Post one from the games desk.' : 'Loading…'} />
+            <MatchList rows={others.slice(0, SHOWN_LIVE)} error={live.error} empty={live.ready ? t('lobby.lobbyHome.noLive') : t('lobby.lobbyHome.loading')} />
           </section>
         </div>
 
         <aside className="dashboard-side">
           <section className="command-card dashboard-online">
-            <header><h2>In the Lobby</h2><span className="online-count">{lobby.players.length} online</span></header>
+            <header><h2>{t('lobby.lobbyUsers.title')}</h2><span className="online-count">{t('lobby.lobbyUsers.online', { n: lobby.players.length })}</span></header>
             {lobby.players.length
-              ? <ul className="lobby-roster">{lobby.players.slice(0, SHOWN_ONLINE).map((p) => <li key={p.uid}><Avatar profile={{ ...p, displayName: p.nickname, gravatarHash: '' }} size={28} xp={p.xp} /><Link to={`/profile/${p.nicknameNormalized}`}>{p.uid === user.uid ? 'You' : p.nickname}</Link></li>)}{lobby.players.length > SHOWN_ONLINE && <li className="roster-more">+{lobby.players.length - SHOWN_ONLINE} more</li>}</ul>
-              : <p className="empty-state">{lobby.unavailable ? presenceUnavailable(lobby.unavailable) : lobby.ready ? 'The Lobby is quiet.' : 'Checking who is here…'}</p>}
-            <Link className="btn" to={`/app/${ruleset}/chat`}>Open lobby chat</Link>
+              ? <ul className="lobby-roster">{lobby.players.slice(0, SHOWN_ONLINE).map((p) => <li key={p.uid}><Avatar profile={{ ...p, displayName: p.nickname, gravatarHash: '' }} size={28} xp={p.xp} /><Link to={`/profile/${p.nicknameNormalized}`}>{p.uid === user.uid ? t('lobby.lobbyUsers.you') : p.nickname}</Link></li>)}{lobby.players.length > SHOWN_ONLINE && <li className="roster-more">{t('lobby.lobbyHome.more', { n: lobby.players.length - SHOWN_ONLINE })}</li>}</ul>
+              : <p className="empty-state">{lobby.unavailable ? presenceUnavailable(lobby.unavailable) : lobby.ready ? t('lobby.lobbyUsers.quiet') : t('lobby.lobbyUsers.checking')}</p>}
+            <Link className="btn" to={`/app/${ruleset}/chat`}>{t('lobby.lobbyHome.openChat')}</Link>
           </section>
           <SupportDevelopment />
         </aside>

@@ -4,6 +4,7 @@ import { counterImage } from '../game/assets';
 import { defLabel, NATION } from '../game/describe';
 import { Modal } from '../ui/Modal';
 import type { ReactNode } from 'react';
+import { t, tx } from '../i18n';
 
 interface Props {
   env: QueryEnv;
@@ -98,14 +99,14 @@ export function sideTally(env: QueryEnv, scenario: ScenarioDef, side: SideId): S
   }
   const fp = scenario.victory.find((v): v is Extract<VictoryCondition, { kind: 'losFirepower' }> => v.kind === 'losFirepower' && v.side === side);
   if (fp) {
-    if (!env.state.result) return { kind: 'fp', points: 0, goal: fp.fp, units: [], label: fp.hexesLabel ?? 'hexes', pending: true };
-    const t = losFirepower(env, fp);
-    return { kind: 'fp', points: t.total, goal: fp.fp, units: t.units, label: fp.hexesLabel ?? 'hexes' };
+    if (!env.state.result) return { kind: 'fp', points: 0, goal: fp.fp, units: [], label: fp.hexesLabel ?? t('panels.casualtyLedger.hexes'), pending: true };
+    const r = losFirepower(env, fp);
+    return { kind: 'fp', points: r.total, goal: fp.fp, units: r.units, label: fp.hexesLabel ?? t('panels.casualtyLedger.hexes') };
   }
   const area = scenario.victory.find((v): v is Extract<VictoryCondition, { kind: 'goodOrderVp' }> => v.kind === 'goodOrderVp' && v.side === side);
   if (area) {
-    const t = areaVp(env, area);
-    return { kind: 'area', points: t.total, goal: area.vp, units: t.units, label: area.hexesLabel ?? 'area' };
+    const r = areaVp(env, area);
+    return { kind: 'area', points: r.total, goal: area.vp, units: r.units, label: area.hexesLabel ?? t('panels.casualtyLedger.area') };
   }
   const sum = scenario.victory.find((v): v is Extract<VictoryCondition, { kind: 'vpTally' }> => v.kind === 'vpTally' && v.side === side);
   if (sum) {
@@ -124,8 +125,8 @@ export function sideTally(env: QueryEnv, scenario: ScenarioDef, side: SideId): S
     return {
       kind: 'areas',
       groups: clear.map((vc) => {
-        const t = clearAreasTally(env, vc);
-        return { label: vc.areasLabel ?? 'areas', clear: t.clear, need: vc.atLeast, areas: t.areas };
+        const r = clearAreasTally(env, vc);
+        return { label: vc.areasLabel ?? t('panels.casualtyLedger.areas'), clear: r.clear, need: vc.atLeast, areas: r.areas };
       }),
       ...(losses ? { lost: { mine: squadEquivalentsLost(env, side), theirs: squadEquivalentsLost(env, enemy) } } : {}),
     };
@@ -144,13 +145,13 @@ export const fmtSe = (n: number): string => (n % 1 ? `${Math.floor(n) || ''}½` 
  * Integrity (ASLRB A16) shows only the BPV sections, so it is titled after them.
  */
 export function ledgerTitle(f: { anyClear: boolean; anyMmc: boolean; anyAfv: boolean; anyFp: boolean; anyVp: boolean; tallies: number; integrity: boolean }): string {
-  if (f.tallies === 0 && f.integrity) return 'Battlefield Integrity';
-  return f.anyClear ? 'Objectives and losses' : f.anyMmc ? 'MMC lost' : f.anyAfv ? 'AFV losses' : f.anyFp ? 'Firepower on the objective' : f.anyVp ? 'Victory points' : 'Casualty victory points';
+  if (f.tallies === 0 && f.integrity) return t('panels.casualtyLedger.titleIntegrity');
+  return t(f.anyClear ? 'panels.casualtyLedger.titleClear' : f.anyMmc ? 'panels.casualtyLedger.titleMmc' : f.anyAfv ? 'panels.casualtyLedger.titleAfv' : f.anyFp ? 'panels.casualtyLedger.titleFp' : f.anyVp ? 'panels.casualtyLedger.titleVp' : 'panels.casualtyLedger.titleCvp');
 }
 
 /** A side's Integrity Base Losses as the ledger says them, with the Case A DRM the next check takes (A16.2: one more). */
 export const integrityLossesText = (losses: number): string =>
-  `${losses ? `${losses} Integrity Base Loss${losses === 1 ? '' : 'es'}` : 'no Integrity Base Loss yet'}: the next check +${losses + 1} (A16.2 Case A)`;
+  losses ? t('panels.casualtyLedger.integrityLosses', { count: losses, next: losses + 1 }) : t('panels.casualtyLedger.integrityNoLoss', { next: losses + 1 });
 
 /** The chits behind each side's CVP total: every enemy unit eliminated or Casualty Reduced, with when and how. */
 export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Props) {
@@ -163,7 +164,7 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
     const d = unseen ? undefined : counters[c.defId];
     const img = unseen ? null : counterImage(c.defId, false);
     const base = unseen ? 'a unit not shown to you' : d ? defLabel(d) : c.defId;
-    const what = c.kind === 'reduced' ? `${base} Casualty Reduced to a half-squad` : c.kind === 'captured' && !c.double && d?.kind !== 'gun' ? `${base} (prisoner)` : base;
+    const what = c.kind === 'reduced' ? t('panels.casualtyLedger.reducedHs', { unit: base }) : c.kind === 'captured' && !c.double && d?.kind !== 'gun' ? `${base} (prisoner)` : base;
     const by = opt.struck ?? c;
     return (
       <li key={opt.key ?? `${c.unit}-${i}`} className={`ledger-row side-${c.side}${opt.struck ? ' struck' : ''}`}>
@@ -171,7 +172,7 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
         <span className="what">
           <span className={`nat nat-${d?.nationality ?? c.side}`}>{NATION[d?.nationality ?? c.side] ?? c.side}</span> <span className="name">{what}</span>
           <span className="meta">
-            Turn {by.turn} {by.phase} · {by.reason}
+            {t('panels.casualtyLedger.whenWhy', { turn: by.turn, phase: by.phase, reason: by.reason })}
             {opt.note ? ` · ${opt.note}` : ''}
           </span>
         </span>
@@ -211,7 +212,7 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
         {img ? <img src={img} alt="" width={36} height={36} draggable={false} /> : <span className="noimg" />}
         <span className="what">
           <span className={`nat nat-${d?.nationality ?? p.side}`}>{NATION[d?.nationality ?? p.side] ?? p.side}</span> {d ? defLabel(d) : p.defId}
-          <span className="meta">exited</span>
+          <span className="meta">{t('panels.casualtyLedger.exited')}</span>
         </span>
         <span className="vp">+{vp}</span>
       </li>
@@ -246,7 +247,7 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
   const anyMmc = shown.some((x) => x.tally.kind === 'mmc');
   const anyClear = shown.some((x) => x.tally.kind === 'areas');
   return (
-    <Modal title={ledgerTitle({ anyClear, anyMmc, anyAfv, anyFp, anyVp: anyVp || anyArea, tallies: shown.length, integrity: sides.some((x) => !!integrityOf(env, x.side)) })} kicker="Ledger" onClose={onClose} wide>
+    <Modal title={ledgerTitle({ anyClear, anyMmc, anyAfv, anyFp, anyVp: anyVp || anyArea, tallies: shown.length, integrity: sides.some((x) => !!integrityOf(env, x.side)) })} kicker={t('panels.casualtyLedger.kicker')} onClose={onClose} wide>
       <div className="ledger">
         {shown.map(({ side, tally }) => {
           if (tally.kind === 'vp') {
@@ -258,13 +259,13 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                   <span className="sw" /> {sideName(side)}
                 </h3>
                 <div className="total">
-                  <b>{tally.points}</b> VP
+                  {tx('panels.casualtyLedger.vp', { points: <b>{tally.points}</b> })}
                   {tally.atEnd ? <span className="at-end">{atEndText(tally.atEnd)}</span> : null}
-                  {tally.goal !== undefined && <span className={`goal ${tally.points >= tally.goal ? 'reached' : ''}`}>wins at {tally.goal}</span>}
+                  {tally.goal !== undefined && <span className={`goal ${tally.points >= tally.goal ? 'reached' : ''}`}>{t('panels.casualtyLedger.winsAt', { goal: tally.goal })}</span>}
                 </div>
-                <p className="muted small">Victory points exited off the map by the {sideName(side)} side.</p>
+                <p className="muted small">{t('panels.casualtyLedger.exitedHelp', { side: sideName(side) })}</p>
                 {tally.atEnd ? <p className="muted small ledger-at-end">{atEndTip(tally)}.</p> : null}
-                {out.length === 0 && pw.length === 0 ? <p className="ledger-empty">Nothing has exited yet.</p> : <ul className="ledger-rows">{out.flatMap((p) => [exitRow(p), ...pw.filter((r) => !r.double && r.guard === p.id).map(prisonerExitRow)])}{pw.filter((r) => r.double || !out.some((p) => p.id === r.guard)).map(prisonerExitRow)}</ul>}
+                {out.length === 0 && pw.length === 0 ? <p className="ledger-empty">{t('panels.casualtyLedger.noExit')}</p> : <ul className="ledger-rows">{out.flatMap((p) => [exitRow(p), ...pw.filter((r) => !r.double && r.guard === p.id).map(prisonerExitRow)])}{pw.filter((r) => r.double || !out.some((p) => p.id === r.guard)).map(prisonerExitRow)}</ul>}
               </section>
             );
           }
@@ -276,11 +277,11 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                   <span className="sw" /> {sideName(side)}
                 </h3>
                 <div className="total">
-                  <b>{tally.points}</b> MMC lost
-                  {tally.wins && <span className={`goal ${tally.points < tally.other ? 'reached' : ''}`}>must stay under the other side's {tally.other}</span>}
+                  {tx('panels.casualtyLedger.mmcLost', { points: <b>{tally.points}</b> })}
+                  {tally.wins && <span className={`goal ${tally.points < tally.other ? 'reached' : ''}`}>{t('panels.casualtyLedger.mmcUnder', { other: tally.other })}</span>}
                 </div>
-                <p className="muted small">{sideName(side)} squads, half-squads and crews eliminated (a Casualty Reduction to a half-squad is not an MMC lost).</p>
-                {lost.length === 0 ? <p className="ledger-empty">No MMC lost yet.</p> : <ul className="ledger-rows">{lost.map((c, i) => row(c, i))}</ul>}
+                <p className="muted small">{t('panels.casualtyLedger.mmcHelp', { side: sideName(side) })}</p>
+                {lost.length === 0 ? <p className="ledger-empty">{t('panels.casualtyLedger.noMmcLost')}</p> : <ul className="ledger-rows">{lost.map((c, i) => row(c, i))}</ul>}
               </section>
             );
           }
@@ -291,8 +292,8 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                   <span className="sw" /> {sideName(side)}
                 </h3>
                 <div className="total">
-                  <b>{tally.points}</b> VP
-                  <span className={`goal ${tally.points >= tally.goal ? 'reached' : ''}`}>wins at game end with {tally.goal}</span>
+                  {tx('panels.casualtyLedger.vp', { points: <b>{tally.points}</b> })}
+                  <span className={`goal ${tally.points >= tally.goal ? 'reached' : ''}`}>{t('panels.casualtyLedger.winsAtEnd', { goal: tally.goal })}</span>
                 </div>
                 <ul className="ledger-rows">
                   {tally.items.map((i) => (
@@ -300,7 +301,7 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                       <span className="noimg" />
                       <span className="what">
                         {i.ids.length} × {i.label}
-                        <span className="meta">{i.each} VP each{i.ids.length ? ` · ${i.ids.map((h) => (env.state.pieces[h] ? pieceName(env.state.pieces[h]!) : hexName(env, h))).join(', ')}` : ''}</span>
+                        <span className="meta">{t('panels.casualtyLedger.vpEach', { vp: i.each })}{i.ids.length ? ` · ${i.ids.map((h) => (env.state.pieces[h] ? pieceName(env.state.pieces[h]!) : hexName(env, h))).join(', ')}` : ''}</span>
                       </span>
                       <span className="vp">{i.vp}</span>
                     </li>
@@ -316,12 +317,12 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                   <span className="sw" /> {sideName(side)}
                 </h3>
                 <div className="total">
-                  <b>{tally.points}</b> VP
-                  <span className={`goal ${tally.points >= tally.goal ? 'reached' : ''}`}>wins at game end with {tally.goal}</span>
+                  {tx('panels.casualtyLedger.vp', { points: <b>{tally.points}</b> })}
+                  <span className={`goal ${tally.points >= tally.goal ? 'reached' : ''}`}>{t('panels.casualtyLedger.winsAtEnd', { goal: tally.goal })}</span>
                 </div>
-                <p className="muted small">Good Order infantry {tally.label}: a squad or crew 2 VP, a half-squad 1, a leader 1 plus 1 for each minus modifier.</p>
+                <p className="muted small">{t('panels.casualtyLedger.areaHelp', { label: tally.label })}</p>
                 {tally.units.length === 0 ? (
-                  <p className="ledger-empty">No Good Order unit is there.</p>
+                  <p className="ledger-empty">{t('panels.casualtyLedger.noAreaUnit')}</p>
                 ) : (
                   <ul className="ledger-rows">
                     {tally.units.map((u) => {
@@ -333,7 +334,7 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                           {img ? <img src={img} alt="" width={36} height={36} draggable={false} /> : <span className="noimg" />}
                           <span className="what">
                             {d ? defLabel(d) : p.defId}
-                            <span className="meta">in {hexName(env, u.hex)}</span>
+                            <span className="meta">{t('panels.casualtyLedger.inHex', { hex: hexName(env, u.hex) })}</span>
                           </span>
                           <span className="vp">{u.vp}</span>
                         </li>
@@ -352,19 +353,19 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                 </h3>
                 {tally.pending ? (
                   <p className="muted small">
-                    Judged at game end: the FP of the Good Order units with a LOS to the {tally.label}, each with the best attack it could make on one of them, against {tally.goal}. No LOS is checked before then (ASLRB A6.11).
+                    {t('panels.casualtyLedger.fpPending', { label: tally.label, goal: tally.goal })}
                   </p>
                 ) : (
                   <>
                     <div className="total">
-                      <b>{tally.points}</b> FP
-                      <span className={`goal ${tally.points >= tally.goal ? 'reached' : ''}`}>wins at game end with {tally.goal}</span>
+                      {tx('panels.casualtyLedger.fp', { points: <b>{tally.points}</b> })}
+                      <span className={`goal ${tally.points >= tally.goal ? 'reached' : ''}`}>{t('panels.casualtyLedger.winsAtEnd', { goal: tally.goal })}</span>
                     </div>
-                    <p className="muted small">Good Order units with a LOS to the {tally.label}, each with the best attack it could make on one of them.</p>
+                    <p className="muted small">{t('panels.casualtyLedger.fpHelp', { label: tally.label })}</p>
                   </>
                 )}
                 {tally.pending ? null : tally.units.length === 0 ? (
-                  <p className="ledger-empty">No unit sees the {tally.label}.</p>
+                  <p className="ledger-empty">{t('panels.casualtyLedger.noFpUnit', { label: tally.label })}</p>
                 ) : (
                   <ul className="ledger-rows">
                     {tally.units.map((u) => {
@@ -376,7 +377,7 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                           {img ? <img src={img} alt="" width={36} height={36} draggable={false} /> : <span className="noimg" />}
                           <span className="what">
                             {d ? defLabel(d) : p.defId}
-                            <span className="meta">vs {hexName(env, u.target)}</span>
+                            <span className="meta">{t('panels.casualtyLedger.vsHex', { hex: hexName(env, u.target) })}</span>
                           </span>
                           <span className="vp">{u.fp}</span>
                         </li>
@@ -397,8 +398,8 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                 {tally.groups.map((g) => (
                   <div key={g.label}>
                     <div className="total">
-                      <b>{g.clear}</b> of {g.areas.length} {g.label} clear
-                      <span className={`goal ${g.clear >= g.need ? 'reached' : ''}`}>needs {g.need} at game end</span>
+                      {tx('panels.casualtyLedger.areasClear', { clear: <b>{g.clear}</b>, total: g.areas.length, label: g.label })}
+                      <span className={`goal ${g.clear >= g.need ? 'reached' : ''}`}>{t('panels.casualtyLedger.areasNeed', { need: g.need })}</span>
                     </div>
                     <ul className="ledger-rows">
                       {g.areas.map((a) => (
@@ -408,8 +409,8 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                             {a.label}
                             <span className="meta">
                               {a.clear
-                                ? `no Good Order ${sideName(enemy)} unit`
-                                : `held by ${a.holders.map((id) => (env.state.pieces[id] ? `${pieceName(env.state.pieces[id]!)} in ${hexName(env, String((env.state.pieces[id]!.loc as { hex?: string }).hex ?? ''))}` : id)).join(', ')}`}
+                                ? t('panels.casualtyLedger.areaClear', { side: sideName(enemy) })
+                                : t('panels.casualtyLedger.areaHeld', { holders: a.holders.map((id) => (env.state.pieces[id] ? t('panels.casualtyLedger.unitIn', { unit: pieceName(env.state.pieces[id]!), hex: hexName(env, String((env.state.pieces[id]!.loc as { hex?: string }).hex ?? '')) }) : id)).join(', ') })}
                             </span>
                           </span>
                           <span className="vp">{a.clear ? '✔' : '✖'}</span>
@@ -421,13 +422,13 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                 {tally.lost && (
                   <>
                     <div className="total">
-                      <b>{fmtSe(tally.lost.mine)}</b> squad equivalents lost
-                      <span className={`goal ${tally.lost.mine < tally.lost.theirs ? 'reached' : ''}`}>must be fewer than the {sideName(enemy)}’s {fmtSe(tally.lost.theirs)}</span>
+                      {tx('panels.casualtyLedger.seLost', { lost: <b>{fmtSe(tally.lost.mine)}</b> })}
+                      <span className={`goal ${tally.lost.mine < tally.lost.theirs ? 'reached' : ''}`}>{t('panels.casualtyLedger.seFewer', { side: sideName(enemy), theirs: fmtSe(tally.lost.theirs) })}</span>
                     </div>
-                    <p className="muted small">A squad counts 1, a half-squad or crew ½; a squad Casualty Reduced has lost ½. Leaders and weapons do not count.</p>
+                    <p className="muted small">{t('panels.casualtyLedger.seHelp')}</p>
                     {(() => {
                       const lostRows = [...casualties(env, side), ...casualties(env, enemy)].filter((c) => ['squad', 'hs', 'crew'].includes(counters[c.defId]?.kind ?? ''));
-                      return lostRows.length === 0 ? <p className="ledger-empty">No squad lost yet.</p> : <ul className="ledger-rows">{lostRows.map((c, i) => row({ ...c, vp: c.kind === 'reduced' || counters[c.defId]?.kind !== 'squad' ? 0.5 : 1 }, i))}</ul>;
+                      return lostRows.length === 0 ? <p className="ledger-empty">{t('panels.casualtyLedger.noSquadLost')}</p> : <ul className="ledger-rows">{lostRows.map((c, i) => row({ ...c, vp: c.kind === 'reduced' || counters[c.defId]?.kind !== 'squad' ? 0.5 : 1 }, i))}</ul>;
                     })()}
                   </>
                 )}
@@ -445,13 +446,13 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                   <span className="sw" /> {sideName(s.side)}
                 </h3>
                 <div className="total">
-                  <b>{tally.points}</b> AFV
-                  <span className={`goal ${tally.points > tally.lost ? 'reached' : ''}`}>against {tally.lost} lost · wins with more</span>
+                  {tx('panels.casualtyLedger.afv', { points: <b>{tally.points}</b> })}
+                  <span className={`goal ${tally.points > tally.lost ? 'reached' : ''}`}>{t('panels.casualtyLedger.afvAgainst', { lost: tally.lost })}</span>
                 </div>
                 <p className="muted small">
-                  {sideName(enemy)} AFV eliminated by the {sideName(s.side)} side{tally.countsExits ? `, and ${sideName(s.side)} AFV exited (each counts as an eliminated enemy AFV)` : ''}.
+                  {t(tally.countsExits ? 'panels.casualtyLedger.afvHelpExits' : 'panels.casualtyLedger.afvHelp', { enemy: sideName(enemy), side: sideName(s.side) })}
                 </p>
-                {lost.length === 0 && out.length === 0 ? <p className="ledger-empty">No losses yet.</p> : <ul className="ledger-rows">{[...lost.map((c, i) => row(c, i)), ...out.map(exitRow)]}</ul>}
+                {lost.length === 0 && out.length === 0 ? <p className="ledger-empty">{t('panels.casualtyLedger.noLosses')}</p> : <ul className="ledger-rows">{[...lost.map((c, i) => row(c, i)), ...out.map(exitRow)]}</ul>}
               </section>
             );
           }
@@ -461,14 +462,14 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                 <span className="sw" /> {sideName(s.side)}
               </h3>
               <div className="total">
-                <b>{tally.points}</b> CVP
+                {tx('panels.casualtyLedger.cvp', { points: <b>{tally.points}</b> })}
                 {tally.goal !== undefined && (
                   <span className={`goal ${tally.points >= tally.goal ? 'reached' : ''}`}>
-                    {tally.effect === 'wins' ? `wins at ${goalText(tally.goal)}` : `denies the ${sideName(enemy)} win at ${goalText(tally.goal)}`}
+                    {tally.effect === 'wins' ? t('panels.casualtyLedger.winsAt', { goal: goalText(tally.goal) }) : t('panels.casualtyLedger.deniesAt', { side: sideName(enemy), goal: goalText(tally.goal) })}
                   </span>
                 )}
               </div>
-              <p className="muted small">{sideName(enemy)} losses, scored by the {sideName(s.side)} side.</p>
+              <p className="muted small">{t('panels.casualtyLedger.cvpHelp', { enemy: sideName(enemy), side: sideName(s.side) })}</p>
               {tally.atEnd || tally.abandoned ? <p className="muted small ledger-at-end">{atEndTip(tally)}.</p> : null}
               {cvpGroups(cvpLedger(env, enemy), lost)}
             </section>
@@ -481,34 +482,35 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
           return (
             <section key={`bi-${x.side}`} className={`ledger-side ledger-bi side-${x.side}`}>
               <h3>
-                <span className="sw" /> {sideName(x.side)} Battlefield Integrity
+                <span className="sw" /> {t('panels.casualtyLedger.integrityTitle', { side: sideName(x.side) })}
               </h3>
               <div className="total">
-                <b>{rec.tally}</b> of {rec.base} BPV
+                {tx('panels.casualtyLedger.bpvOf', { tally: <b>{rec.tally}</b>, base: rec.base })}
                 <span className="goal">{integrityLossesText(rec.losses)}</span>
               </div>
               <p className="muted small">
-                The BPV of the {sideName(x.side)} MMC lost (A16.11: a Reduction the squad less its HS, a prisoner once; Deployment, Unit Substitution and rejected or massacred prisoners never). When the tally reaches the Integrity Base it is subtracted and the side checks (A16.1, A16.2); reinforcements raise the base by 10% of their BPV (A16.12).
+                {t('panels.casualtyLedger.integrityHelp', { side: sideName(x.side) })}
               </p>
               {rows.length === 0 ? (
-                <p className="ledger-empty">No MMC lost yet.</p>
+                <p className="ledger-empty">{t('panels.casualtyLedger.noMmcLost')}</p>
               ) : (
                 <ul className="ledger-rows">
                   {rows.map((r, i) => {
                     const c = r.casualty;
                     const d = counters[c.defId];
                     const img = counterImage(c.defId, false);
-                    const what = c.kind === 'reduced' ? `${d ? defLabel(d) : c.defId} Reduced to a HS` : c.kind === 'captured' ? `${d ? defLabel(d) : c.defId} captured${r.pending ? ' (until its CC ends, A20.221)' : ''}` : d ? defLabel(d) : c.defId;
+                    const name = d ? defLabel(d) : c.defId;
+                    const what = c.kind === 'reduced' ? t('panels.casualtyLedger.reducedToHs', { unit: name }) : c.kind === 'captured' ? t(r.pending ? 'panels.casualtyLedger.capturedPending' : 'panels.casualtyLedger.captured', { unit: name }) : name;
                     return (
                       <li key={`bi-${c.unit}-${i}`} className={`ledger-row side-${c.side}`}>
                         {img ? <img src={img} alt="" width={36} height={36} draggable={false} /> : <span className="noimg" />}
                         <span className="what">
                           {what}
                           <span className="meta">
-                            Turn {c.turn} {c.phase}
+                            {t('panels.casualtyLedger.when', { turn: c.turn, phase: c.phase })}
                           </span>
                         </span>
-                        <span className="vp">{r.pending ? `(${r.bpv})` : `+${r.bpv}`} BPV</span>
+                        <span className="vp">{t(r.pending ? 'panels.casualtyLedger.bpvPending' : 'panels.casualtyLedger.bpv', { bpv: r.bpv })}</span>
                       </li>
                     );
                   })}

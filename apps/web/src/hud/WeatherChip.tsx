@@ -1,4 +1,5 @@
 import { WIND_NAME, weatherLabel, type AslWindForce, type Sky, type Weather } from '@asl/rules';
+import { t, type MessageKey } from '../i18n';
 
 /** The full ASL wind and EC as the chip shows them (ASLRB B25.5, B25.63–B25.651). */
 export interface AslWindView {
@@ -17,11 +18,14 @@ interface Props {
   aslWind?: AslWindView | null;
 }
 
+/** The hexsides by B.8 number (0: south-east), as the ring names them and as the wind blows toward them. */
+const RING_NAME = ['hud.weatherChip.ringSe', 'hud.weatherChip.ringS', 'hud.weatherChip.ringSw', 'hud.weatherChip.ringNw', 'hud.weatherChip.ringN', 'hud.weatherChip.ringNe'] as const satisfies readonly MessageKey[];
+const TOWARD_NAME = ['hud.weatherChip.southEast', 'hud.weatherChip.south', 'hud.weatherChip.southWest', 'hud.weatherChip.northWest', 'hud.weatherChip.north', 'hud.weatherChip.northEast'] as const satisfies readonly MessageKey[];
+
 /** The Spreading Fire DRM ring round a Blaze for the wind blowing toward hexside `dir` (B25.64): downwind +2, beside it +1, beside upwind 0, upwind -1. */
 function windRing(dir: number): string {
   const off = (k: number) => Math.min(((k - dir) % 6 + 6) % 6, ((dir - k) % 6 + 6) % 6);
-  const names = ['SE', 'S', 'SW', 'NW', 'N', 'NE'];
-  return [0, 1, 2, 3, 4, 5].map((k) => `${names[k]} ${[2, 1, 0, -1][off(k)]! >= 0 ? '+' : ''}${[2, 1, 0, -1][off(k)]}`).join(' · ');
+  return [0, 1, 2, 3, 4, 5].map((k) => `${t(RING_NAME[k]!)} ${[2, 1, 0, -1][off(k)]! >= 0 ? '+' : ''}${[2, 1, 0, -1][off(k)]}`).join(' · ');
 }
 
 /** The sky and ground part of the weather label (the Starter Kit's compass wind is replaced by the full ASL wind). */
@@ -82,26 +86,26 @@ export function WeatherChip({ weather, windAngle, aslWind }: Props) {
   // Full ASL: the wind blows toward a hexside of the hex grid (B25.64), with Gusts for the Player Turn (B25.651) and the EC (B25.5).
   const aslLabel = aslWind
     ? [
-        `${WIND_NAME[aslWind.force]}${dir !== undefined ? ` toward the ${['south-east', 'south', 'south-west', 'north-west', 'north', 'north-east'][dir]} hexside` : ''}`,
-        ...(aslWind.gusts ? ['Gusts this Player Turn: every Blaze spreads downwind, one of them two hexes (ASLRB B25.651)'] : []),
-        ...(aslWind.ec ? [`EC ${aslWind.ec.name} (${aslWind.ec.drm >= 0 ? '+' : ''}${aslWind.ec.drm} to Kindling and Spreading Fire DRs, not into a building)`] : []),
-        ...(aslWind.force === 'breeze' && dir !== undefined ? [`Spreading Fire DRM by hexside: ${windRing(dir)}`] : []),
-        ...(aslWind.force === 'heavy' ? ['Heavy Winds: no Smoke; a Blaze spreads outright into its three downwind hexes and never upwind (B25.63)'] : []),
+        dir !== undefined ? t('hud.weatherChip.windToward', { wind: WIND_NAME[aslWind.force], direction: TOWARD_NAME[dir] ? t(TOWARD_NAME[dir]!) : String(dir) }) : WIND_NAME[aslWind.force],
+        ...(aslWind.gusts ? [t('hud.weatherChip.gustsLine')] : []),
+        ...(aslWind.ec ? [t('hud.weatherChip.ecLine', { name: aslWind.ec.name, drm: `${aslWind.ec.drm >= 0 ? '+' : ''}${aslWind.ec.drm}` })] : []),
+        ...(aslWind.force === 'breeze' && dir !== undefined ? [t('hud.weatherChip.ringLine', { ring: windRing(dir) })] : []),
+        ...(aslWind.force === 'heavy' ? [t('hud.weatherChip.heavyLine')] : []),
       ].join('\n')
     : null;
   const label = aslLabel ? `${SKY_NAME_OF(weather)} · ${aslLabel}` : weatherLabel(weather);
   const calm = aslWind ? aslWind.force === 'none' && !aslWind.gusts : weather.wind.force === 'calm';
   const force = aslWind ? (aslWind.gusts ? 'gusts' : aslWind.force === 'none' ? 'calm' : aslWind.force) : weather.wind.force;
   return (
-    <div className={`weather-chip sky-${weather.sky}`} title={`Weather: ${label}`} aria-label={`Weather: ${label}`}>
-      <span className="lbl muted small">WX</span>
+    <div className={`weather-chip sky-${weather.sky}`} title={t('hud.weatherChip.weather', { weather: label })} aria-label={t('hud.weatherChip.weather', { weather: label })}>
+      <span className="lbl muted small">{t('hud.weatherChip.wx')}</span>
       <span className="sky">
         <SkyIcon sky={weather.sky} />
       </span>
       {weather.ground !== 'normal' && <span className={`ground ground-${weather.ground}`}>{weather.ground}</span>}
-      {aslWind && aslWind.force !== 'none' && <span className="ground wind-word">{aslWind.force === 'breeze' ? 'Breeze' : 'Heavy'}</span>}
-      {aslWind?.gusts && <span className="ground gusts">Gusts</span>}
-      {aslWind?.ec && <span className="ground ec" title={`Environmental Conditions: ${aslWind.ec.name}`}>EC {aslWind.ec.drm >= 0 ? '+' : ''}{aslWind.ec.drm}</span>}
+      {aslWind && aslWind.force !== 'none' && <span className="ground wind-word">{aslWind.force === 'breeze' ? t('hud.weatherChip.breeze') : t('hud.weatherChip.heavy')}</span>}
+      {aslWind?.gusts && <span className="ground gusts">{t('hud.weatherChip.gusts')}</span>}
+      {aslWind?.ec && <span className="ground ec" title={t('hud.weatherChip.ecTitle', { name: aslWind.ec.name })}>{t('hud.weatherChip.ec', { drm: `${aslWind.ec.drm >= 0 ? '+' : ''}${aslWind.ec.drm}` })}</span>}
       <span className={`wind ${calm ? 'calm' : `force-${force}`}`} style={{ transform: `rotate(${windAngle}deg)` }}>
         <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
           {calm ? (

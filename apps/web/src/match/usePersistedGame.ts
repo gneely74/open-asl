@@ -8,14 +8,13 @@ import { COL, actionDocId, type MatchDoc } from '@asl/platform';
 import { api, db, errorOf } from '../firebase';
 import { useLocalGame, type Session } from '../game/session';
 import { RecordingTracker, summaryKey } from './recordingSync';
+import { t } from '../i18n';
 
 /**
  * Why this board can no longer be played: the recording was appended to or undone from another
  * device, the match ended elsewhere, a release activated, or saving failed.
  */
 export type HotseatLock = 'moved' | 'ended' | 'updated' | 'save-failed';
-
-const LOCKED = 'This board is out of step with the saved game.';
 
 /**
  * A hotseat game recorded to its match document as it is played: each action is appended to
@@ -106,7 +105,7 @@ export function usePersistedGame(matchId: string, match: MatchDoc, scenario: Sce
   useEffect(() => {
     if (endedElsewhere) setLock('ended');
   }, [endedElsewhere]);
-  const session: Session = lock ? { ...played, act: () => LOCKED, check: () => LOCKED, applyActions: undefined, undo: () => {}, canUndo: false } : played;
+  const session: Session = lock ? { ...played, act: () => t('match.usePersistedGame.locked'), check: () => t('match.usePersistedGame.locked'), applyActions: undefined, undo: () => {}, canUndo: false } : played;
 
   // Report the finished game once; the server replays the recording and awards the result.
   const reported = useRef(false);

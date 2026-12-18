@@ -2,6 +2,7 @@ import type { Action, PieceId, QueryEnv } from '@asl/engine';
 import { hasLeftMap, moveState } from '@asl/rules';
 import { unfiredOpportunityFirers } from './opportunityFire';
 import { commissarDuties } from './commissar';
+import { t } from '../i18n';
 
 /**
  * A "are you sure?" raised before the phase owner ends a phase with something still open.
@@ -18,8 +19,6 @@ export interface EndPhaseWarning {
   /** True when going ahead loses units for good (offboard reinforcements at the end of the APh). */
   severe?: boolean;
 }
-
-const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 /**
  * What the phase owner would be walking away from by ending the current phase now.
@@ -44,32 +43,24 @@ export function endPhaseWarning(env: QueryEnv, legal: Omit<Action, 'side' | 'dec
     if (units.size === 0 && dm.size === 0 && owed.size === 0) return null;
     const lines: string[] = [];
     if (duty.selfRally.length)
-      lines.push(
-        `${n(duty.selfRally.length, 'broken Commissar')} must Self-Rally (ASLRB A25.221). It is not optional: ending the Rally Phase rolls for ${duty.selfRally.length === 1 ? 'him' : 'them'} now.`,
-      );
+      lines.push(t('game.endPhaseGuard.commissarSelfRally', { count: duty.selfRally.length }));
     if (duty.rallyAll.length) {
       const k = duty.rallyAll.reduce((x, r) => x + r.units.length, 0);
-      lines.push(
-        `A Commissar must rally ${n(k, 'broken unit')} of his Location ("Rally all", ASLRB A25.222). It is not optional: ending the Rally Phase rolls for ${k === 1 ? 'it' : 'them'} now, with no DM; one that fails is Replaced, Reduced or eliminated.`,
-      );
+      lines.push(t('game.endPhaseGuard.commissarRallyAll', { count: k }));
     }
     if (units.size)
-      lines.push(
-        `${n(units.size, 'broken unit')} ${units.size === 1 ? 'has' : 'have'} not attempted to rally this turn. A rally attempt is optional (SK1 3.1), but a unit that stays broken cannot fire, move or advance and must rout away from the enemy.`,
-      );
+      lines.push(t('game.endPhaseGuard.notRallied', { count: units.size }));
     if (dm.size)
-      lines.push(
-        `${n(dm.size, 'broken unit')} ${dm.size === 1 ? 'keeps its' : 'keep their'} DM counter. Out of woods and buildings a broken unit may keep DM (SK1 3.1 g), so it may still rout in this turn's Rout Phase, but its next rally attempt is at +4. To take it off, right-click ${dm.size === 1 ? "the unit's hex" : 'the hex of any of them'} and choose "Remove DM" (also on the unit's own menu in the stack).`,
-      );
-    lines.push(owed.size ? 'End the Rally Phase and roll for them?' : 'End the Rally Phase anyway?');
+      lines.push(t('game.endPhaseGuard.keepDm', { count: dm.size }));
+    lines.push(owed.size ? t('game.endPhaseGuard.endRphRoll') : t('game.endPhaseGuard.endRph'));
     return {
       title: owed.size
-        ? 'A Commissar must rally'
+        ? t('game.endPhaseGuard.commissarTitle')
         : units.size && dm.size
-          ? 'Broken units could still rally, and some keep DM'
+          ? t('game.endPhaseGuard.rallyDmTitle')
           : units.size
-            ? 'Broken units could still rally'
-            : `Broken ${dm.size === 1 ? 'unit keeps its' : 'units keep their'} DM`,
+            ? t('game.endPhaseGuard.rallyTitle')
+            : t('game.endPhaseGuard.dmTitle', { count: dm.size }),
       lines,
       units: [...new Set([...owed, ...units, ...dm])],
     };
@@ -95,16 +86,14 @@ export function endPhaseWarning(env: QueryEnv, legal: Omit<Action, 'side' | 'dec
     const on = [...units].filter((u) => state.pieces[u]?.loc.kind === 'hex');
     const lines: string[] = [];
     if (off.length > 0) {
-      lines.push(
-        `${n(off.length, 'reinforcement')} ${off.length === 1 ? 'is' : 'are'} still off board. ${off.length === 1 ? 'It' : 'They'} can still enter in the Advance Phase, but only one hex deep, and any unit that has not entered by the end of this turn is eliminated (SK1 3.3).`,
-      );
+      lines.push(t('game.endPhaseGuard.offBoardMph', { count: off.length }));
     }
-    if (on.length > 0) lines.push(`${n(on.length, 'unit')} on the map ${on.length === 1 ? 'has' : 'have'} not moved.`);
+    if (on.length > 0) lines.push(t('game.endPhaseGuard.notMoved', { count: on.length }));
     const motion = on.filter((u) => state.pieces[u]?.tags['motion']);
-    if (motion.length > 0) lines.push(`${n(motion.length, 'vehicle')} in Motion must spend MP this phase, if only to stop (SK4 3.3.2).`);
-    lines.push('End the Movement Phase anyway?');
+    if (motion.length > 0) lines.push(t('game.endPhaseGuard.motion', { count: motion.length }));
+    lines.push(t('game.endPhaseGuard.endMph'));
     return {
-      title: off.length > 0 ? 'Reinforcements have not entered' : 'Units have not moved',
+      title: off.length > 0 ? t('game.endPhaseGuard.notEnteredTitle') : t('game.endPhaseGuard.notMovedTitle'),
       lines,
       units: [...off, ...on],
     };
@@ -115,11 +104,8 @@ export function endPhaseWarning(env: QueryEnv, legal: Omit<Action, 'side' | 'dec
     const units = unfiredOpportunityFirers(env);
     if (units.length === 0) return null;
     return {
-      title: 'Opportunity Firers have not fired',
-      lines: [
-        `${n(units.length, 'unit or weapon', 'units or weapons')} designated for Opportunity Fire ${units.length === 1 ? 'has' : 'have'} not fired. They lose the chance: every Bounding Fire counter comes off at the end of the AFPh (ASLRB A3.5, A7.25).`,
-        'End the Advancing Fire Phase anyway?',
-      ],
+      title: t('game.endPhaseGuard.oppTitle'),
+      lines: [t('game.endPhaseGuard.oppNotFired', { count: units.length }), t('game.endPhaseGuard.endAfph')],
       units,
     };
   }
@@ -132,11 +118,8 @@ export function endPhaseWarning(env: QueryEnv, legal: Omit<Action, 'side' | 'dec
       .sort();
     if (units.length === 0) return noAdvance(env, legal);
     return {
-      title: 'Reinforcements will be eliminated',
-      lines: [
-        `${n(units.length, 'reinforcement')} ${units.length === 1 ? 'is' : 'are'} still off board. This is the last phase in which ${units.length === 1 ? 'it' : 'they'} can enter: a unit that has not entered by the end of the Advance Phase of its turn of entry is eliminated (SK1 3.3).`,
-        'End the Advance Phase and lose them?',
-      ],
+      title: t('game.endPhaseGuard.eliminatedTitle'),
+      lines: [t('game.endPhaseGuard.offBoardAph', { count: units.length }), t('game.endPhaseGuard.endAphLose')],
       units,
       severe: true,
     };
@@ -155,11 +138,8 @@ function noAdvance(env: QueryEnv, legal: Omit<Action, 'side' | 'decisionId'>[]):
   const units = [...new Set(legal.filter((a) => a.type === 'advance').flatMap((a) => a['units'] as PieceId[]))].sort();
   if (units.length === 0) return null;
   return {
-    title: 'No unit has advanced',
-    lines: [
-      `${n(units.length, 'unit')} could still advance one hex (SK1 3.7), and none has advanced this phase. Advancing is optional, but it is the only way into Close Combat this turn.`,
-      'End the Advance Phase without advancing?',
-    ],
+    title: t('game.endPhaseGuard.noAdvanceTitle'),
+    lines: [t('game.endPhaseGuard.couldAdvance', { count: units.length }), t('game.endPhaseGuard.endAphNoAdvance')],
     units,
   };
 }

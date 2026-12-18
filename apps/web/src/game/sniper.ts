@@ -1,5 +1,6 @@
 import type { Decision, GameState, HexId, QueryEnv, SideId } from '@asl/engine';
 import { CZ_ORDER_DEFAULTS, CZ_SIDE_KEY, fortCounters, fortifiedState, sniperPinned, type CzOrders, type CzPrefs, SNIPER_CHOICE_DECISION, SNIPER_EXT, SNIPER_PLACE_DECISION, SNIPER_RANDOM, SNIPER_REPOSITION_DECISION, SNIPER_REACH, currentSan, hasSniper, hexOfLoc, levelOfLoc, pieceLabel, printedSan, sniperPlacement, sniperView, statics, type SniperState } from '@asl/rules';
+import { t } from '../i18n';
 
 /*
  * The full ASL Sniper on the board and the HUD (ASLRB A14.01, A14.1, A14.2): the counters drawn on their hexes, the
@@ -36,12 +37,12 @@ export function sanShown(env: QueryEnv, side: SideId): { printed: number | undef
 
 /** The HUD's SAN tooltip (A14.01, A14.1). */
 export function sanTitle(printed: number | undefined, now: number | undefined, fullAsl: boolean): string {
-  if (printed === undefined) return 'Sniper Activation Number: the Starter Kit has no snipers, so there is none to roll against';
-  if (!fullAsl) return `Sniper Activation Number ${printed} (ASLRB A14.1)`;
-  if (printed < 2) return `Sniper Activation Number ${printed}: below 2, so this side has no Sniper (ASLRB A14.01, A14.1)`;
-  if (now !== undefined && now < 2) return `Sniper Activation Number ${now} (${printed} on the card): its Sniper was eliminated until the SAN fell below 2, so the counter is removed and this side makes no further Sniper attacks (ASLRB A14.1, A14.4)`;
-  const reduced = now !== undefined && now !== printed ? `; ${printed} on the card, now ${now} (ASLRB A14.4)` : '';
-  return `Sniper Activation Number ${now ?? printed}${reduced}: a TH, MC, TC, IFT or Entrenching Original DR equal to it, made by the other side in a fire phase or the MPh, calls for a Sniper attack (ASLRB A14.1)`;
+  if (printed === undefined) return t('game.sniper.sanNone');
+  if (!fullAsl) return t('game.sniper.san', { san: printed });
+  if (printed < 2) return t('game.sniper.sanBelow2', { san: printed });
+  if (now !== undefined && now < 2) return t('game.sniper.sanRemoved', { now, printed });
+  if (now !== undefined && now !== printed) return t('game.sniper.sanActiveReduced', { now, printed });
+  return t('game.sniper.sanActive', { san: now ?? printed });
 }
 
 export interface SniperPlaceUi {
@@ -76,9 +77,7 @@ export function sniperPlaceUi(env: QueryEnv, decision: Decision | null | undefin
   const action = moving ? 'sniper.reposition' : 'sniper.place';
   const who = statics(env).scenario.sides.find((s) => s.side === decision.owner)?.name ?? decision.owner;
   if (viewer !== decision.owner) {
-    const note = moving
-      ? `${who} forfeited an effective Sniper dr and is repositioning the Sniper counter, in an unoccupied hex within six hexes of as many enemy-occupied hexes as it can, up to six (ASLRB A14.2).`
-      : `${who} is placing the Sniper counter, in an unoccupied hex within six hexes of as many enemy-occupied hexes as it can, up to six. It appears on the map once placed (ASLRB A14.2).`;
+    const note = t(moving ? 'game.sniper.otherRepositions' : 'game.sniper.otherPlaces', { side: who });
     return { mine: false, action, lit: [], need: 0, focus: null, reach: [], edge: [], confirm: null, note };
   }
   const map = statics(env).map;
@@ -91,8 +90,7 @@ export function sniperPlaceUi(env: QueryEnv, decision: Decision | null | undefin
   const count = (h: HexId) => enemy.filter((e) => map.distance(h, e) <= SNIPER_REACH).length;
   const edge = focus ? [...map.hexes()].map((h) => h.id).filter((h) => map.distance(focus, h) === SNIPER_REACH).sort() : [];
   // A14.2: within six hexes of as many enemy-occupied hexes as possible, up to six.
-  const rule = need === 0 ? 'any unoccupied hex, as no enemy unit is on the map' : `an unoccupied hex within six hexes of ${need} enemy-occupied hex${need === 1 ? '' : 'es'}${need < 6 ? ', the most any hex has' : ''}`;
-  const verb = moving ? 'Move' : 'Place';
+  const rule = need === 0 ? t('game.sniper.ruleAny') : t(need < 6 ? 'game.sniper.ruleMost' : 'game.sniper.rule', { count: need });
   return {
     mine: true,
     action,
@@ -101,10 +99,8 @@ export function sniperPlaceUi(env: QueryEnv, decision: Decision | null | undefin
     focus,
     reach,
     edge,
-    confirm: pick ? { hex: pick, hint: `${verb} the Sniper counter ${moving ? 'to' : 'in'} ${label(pick)}: within six hexes of ${count(pick)} enemy-occupied hex${count(pick) === 1 ? '' : 'es'} (ASLRB A14.2)` } : null,
-    note: moving
-      ? `Your effective Sniper dr is forfeited: move your Sniper counter to a green hex, ${rule} (ASLRB A14.2). Pick one, then press ✓ MOVE SNIPER.`
-      : `Place your Sniper counter in a green hex, ${rule} (ASLRB A14.2). Pick one, then press ✓ PLACE SNIPER.`,
+    confirm: pick ? { hex: pick, hint: t(moving ? 'game.sniper.moveConfirm' : 'game.sniper.placeConfirm', { hex: label(pick), count: count(pick) }) } : null,
+    note: t(moving ? 'game.sniper.moveNote' : 'game.sniper.placeNote', { rule }),
   };
 }
 
@@ -131,20 +127,20 @@ export interface SniperChoiceUi {
  * A Sniper target by its public token (A14.2, A14.23), as a handle or a line names it. The enemy Sniper counter (A14.31) is
  * named by its side when the attacking side is given (a spectator, or the other seat in hotseat, reads whose it is).
  */
-export function sniperTargetName(env: QueryEnv, t: string, attacker?: SideId): string {
-  if (t === 'sniper') return enemySniperName(env, attacker);
-  if (t === 'cz') return 'the "?" stack';
-  if (t === SNIPER_RANDOM) return 'Random Selection';
-  if (t.startsWith('cz:')) return `concealed unit ${t.slice(3)}`;
-  if (t.startsWith('u:')) return `unseen unit ${t.slice(2)}`;
-  const p = env.state.pieces[t];
-  return p ? pieceLabel(env, p) : t;
+export function sniperTargetName(env: QueryEnv, token: string, attacker?: SideId): string {
+  if (token === 'sniper') return enemySniperName(env, attacker);
+  if (token === 'cz') return t('game.sniper.czStack');
+  if (token === SNIPER_RANDOM) return t('game.sniper.randomSelection');
+  if (token.startsWith('cz:')) return t('game.sniper.concealedUnit', { n: token.slice(3) });
+  if (token.startsWith('u:')) return t('game.sniper.unseenUnit', { n: token.slice(2) });
+  const p = env.state.pieces[token];
+  return p ? pieceLabel(env, p) : token;
 }
 
 /** The Sniper counter of the side `attacker` attacks: "the German Sniper" (without a side, "the enemy Sniper"). */
 export function enemySniperName(env: QueryEnv, attacker?: SideId | null): string {
   const enemy = attacker ? statics(env).scenario.sides.find((s) => s.side !== attacker) : undefined;
-  return enemy ? `the ${enemy.name} Sniper` : 'the enemy Sniper';
+  return enemy ? t('game.sniper.sideSniper', { side: enemy.name }) : t('game.sniper.enemySniper');
 }
 
 /**
@@ -157,7 +153,12 @@ export function sniperUnitName(env: QueryEnv, unit: string, def?: string): strin
   return pieceLabel(env, def && env.statics && (statics(env).counters as Record<string, unknown>)[def] ? { ...p, defId: def } : p);
 }
 
-const locName = (loc: string, label: (h: HexId) => string) => `${label(hexOfLoc(loc))}${levelOfLoc(loc) ? ` level ${levelOfLoc(loc)}` : loc.includes(':') ? ` (${loc.slice(loc.indexOf(':') + 1)})` : ' ground level'}`;
+const locName = (loc: string, label: (h: HexId) => string) => {
+  const hex = label(hexOfLoc(loc));
+  const level = levelOfLoc(loc);
+  if (level) return t('game.sniper.locLevel', { hex, level });
+  return loc.includes(':') ? t('game.sniper.locNamed', { hex, name: loc.slice(loc.indexOf(':') + 1) }) : t('game.sniper.locGround', { hex });
+};
 
 /**
  * The Sniper player's choices of an attack's target (A14.2, A14.21) as a seat sees them: the tied hexes lit (A14.21), or
@@ -173,29 +174,29 @@ export function sniperChoiceUi(env: QueryEnv, decision: Decision | null | undefi
   const at = label(cur.hex);
   const what =
     cur.step === 'hex'
-      ? `the hex to attack among ${cur.choices.map(label).join(', ')}, equidistant with the lowest TEM (ASLRB A14.21)`
+      ? t('game.sniper.whatHex', { hexes: cur.choices.map(label).join(', ') })
       : cur.step === 'location'
-        ? `the Location to attack in ${at} (ASLRB A14.2)`
+        ? t('game.sniper.whatLocation', { hex: at })
         : cur.step === 'pick'
-          ? `the enemy Sniper or a CE crew as the target, or Random Selection, in ${locName(cur.loc!, label)} (ASLRB A14.2)`
-          : `which tied target takes the Sniper dr; each other gets a new Sniper dr (ASLRB A14.2)`;
-  if (!mine) return { mine, step: cur.step, lit: [], handles: [], note: `The ${who} Sniper chooses ${what}.` };
+          ? t('game.sniper.whatPick', { location: locName(cur.loc!, label) })
+          : t('game.sniper.whatTied');
+  if (!mine) return { mine, step: cur.step, lit: [], handles: [], note: t('game.sniper.otherChooses', { side: who, what }) };
   // The tied hexes lit, each with a handle of its own over its counters (as the Search's hexes are), so a busy hex is found.
   if (cur.step === 'hex')
     return {
       mine,
       step: cur.step,
       lit: [...cur.choices],
-      handles: cur.choices.map((h) => ({ choice: h, hex: h as HexId, glyph: '◎', tag: 'ATTACK', hint: `The Sniper attacks ${label(h as HexId)}: equidistant, with the lowest TEM (ASLRB A14.21)` })),
-      note: `Choose ${what}: click a green hex, or its ◎ ATTACK handle.`,
+      handles: cur.choices.map((h) => ({ choice: h, hex: h as HexId, glyph: '◎', tag: t('game.sniper.attackTag'), hint: t('game.sniper.attacksHex', { hex: label(h as HexId) }) })),
+      note: t('game.sniper.chooseHex', { what }),
     };
   const handles: SniperChoiceHandle[] = cur.choices.map((c) => {
-    if (cur.step === 'location') return { choice: c, hex: cur.hex, glyph: '▤', tag: levelOfLoc(c) ? `LEVEL ${levelOfLoc(c)}` : c.includes(':') ? c.slice(c.indexOf(':') + 1).toUpperCase() : 'GROUND', hint: `Attack ${locName(c, label)} (ASLRB A14.2)` };
-    if (c === SNIPER_RANDOM) return { choice: c, hex: cur.hex, glyph: '⚄', tag: 'RANDOM SELECTION', hint: 'A dr for each eligible target in the Location; the highest is attacked, all who tie are (ASLRB A.9, A14.2)' };
+    if (cur.step === 'location') return { choice: c, hex: cur.hex, glyph: '▤', tag: levelOfLoc(c) ? t('game.sniper.levelTag', { level: levelOfLoc(c) }) : c.includes(':') ? c.slice(c.indexOf(':') + 1).toUpperCase() : t('game.sniper.groundTag'), hint: t('game.sniper.attack', { target: locName(c, label) }) };
+    if (c === SNIPER_RANDOM) return { choice: c, hex: cur.hex, glyph: '⚄', tag: t('game.sniper.randomTag'), hint: t('game.sniper.randomHint') };
     const name = sniperTargetName(env, c, decision.owner);
-    return { choice: c, hex: cur.hex, glyph: '◎', tag: name.toUpperCase(), hint: cur.step === 'pick' ? `Attack ${name} (ASLRB A14.2)` : `${name} takes the Sniper dr; the others each take a new one (ASLRB A14.2)` };
+    return { choice: c, hex: cur.hex, glyph: '◎', tag: name.toUpperCase(), hint: cur.step === 'pick' ? t('game.sniper.attack', { target: name }) : t('game.sniper.tiedTakes', { target: name }) };
   });
-  return { mine, step: cur.step, lit: [], handles, note: `Choose ${what}.` };
+  return { mine, step: cur.step, lit: [], handles, note: t('game.sniper.choose', { what }) };
 }
 
 /** A standing order of a Sniper window, as a toggle on a Sniper counter's wheel. */
@@ -238,10 +239,10 @@ export function sniperOrderEntries(env: QueryEnv, hex: HexId, mySides: SideId[],
       const pinned = sniperPinned(env, c.side);
       out.push({
         side: c.side,
-        label: 'Forfeit an effective dr to reposition',
+        label: t('game.sniper.forfeitOrder'),
         active: on,
-        disabled: pinned ? 'Pinned: this Sniper forfeits every further attack and repositioning this Player Turn (ASLRB A14.31); the order applies again once it is unpinned' : null,
-        hint: `${on ? 'On' : 'Off'}. Standing order for the forfeit window when it is not put to you ("Ask each time" puts it to you). On: an effective Sniper dr (1 or 2) is forfeited and the counter repositioned. Off: an effective Sniper dr attacks (ASLRB A14.2)`,
+        disabled: pinned ? t('game.sniper.forfeitPinned') : null,
+        hint: t(on ? 'game.sniper.forfeitOn' : 'game.sniper.forfeitOff'),
         patch: { sniperForfeit: !on },
       });
       continue;
@@ -252,19 +253,19 @@ export function sniperOrderEntries(env: QueryEnv, hex: HexId, mySides: SideId[],
       const forts = hiddenFortificationOf(env, mine);
       out.push({
         side: mine,
-        label: 'Reveal Fortifications for its Alternate Target',
+        label: t('game.sniper.revealOrder'),
         active: reveal,
-        disabled: forts ? null : 'You hold no hidden Fortification (entrenchment, pillbox or Fortified Building Location) whose TEM a reveal could add (ASLRB A14.21, A12.33)',
-        hint: `${reveal ? 'On' : 'Off'}. Standing order for the reveal window when it is not put to you. On: when this Sniper compares equidistant hexes, every hidden Fortification of yours among them is revealed and its TEM counts. Off: your hidden Fortifications stay hidden; the comparison uses what the enemy sees (ASLRB A14.21, A12.33)`,
+        disabled: forts ? null : t('game.sniper.revealNone'),
+        hint: t(reveal ? 'game.sniper.revealOn' : 'game.sniper.revealOff'),
         patch: { sniperReveal: !reveal },
       });
       const check = orderOf(prefs(mine), 'sniperCheck');
       out.push({
         side: mine,
-        label: 'Sniper Check with every eligible unit',
+        label: t('game.sniper.checkOrder'),
         active: check,
         disabled: null,
-        hint: `${check ? 'On' : 'Off'}. Standing order for a Sniper Check left unanswered: the Check is put to you after each effective attack of this Sniper. On: every eligible unit in the target Location makes it (each becomes TI). Off: no Check is made (ASLRB A14.4)`,
+        hint: t(check ? 'game.sniper.checkOn' : 'game.sniper.checkOff'),
         patch: { sniperCheck: !check },
       });
     }

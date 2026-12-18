@@ -30,6 +30,7 @@ import { drawLaneRibbon, laneChips, laneCounterMarker, laneGeometry, type LaneDr
 import { badgeSpot, clearTip, type PlaceBox, type TipDot } from './tipPlacement';
 import { mgFieldsOfFire } from '../game/mgRules';
 import { recordError } from '../diagnostics/errorLog';
+import { t, type MessageKey } from '../i18n';
 
 const NO_INK: InkStroke[] = [];
 /** A LOS being checked: clear, and blocked from where it is blocked. */
@@ -586,7 +587,7 @@ function collapsedHutChit(): Container {
   const h = 36;
   c.addChild(new Graphics().roundRect(-w / 2 + 1, -h / 2 + 2, w, h, 4).fill({ color: 0x000000, alpha: 0.45 }));
   c.addChild(new Graphics().roundRect(-w / 2, -h / 2, w, h, 4).fill({ color: 0x6b4a2b }).stroke({ color: 0xd9c3a3, width: 1.5 }));
-  const tx = new Text({ text: 'HUT\nFALLEN', style: { fontFamily: 'Oswald, Impact, sans-serif', fontWeight: '600', fontSize: 9, fill: 0xf3e6d0, align: 'center', letterSpacing: 0.5 } });
+  const tx = new Text({ text: t('board.boardView.hutFallen'), style: { fontFamily: 'Oswald, Impact, sans-serif', fontWeight: '600', fontSize: 9, fill: 0xf3e6d0, align: 'center', letterSpacing: 0.5 } });
   tx.anchor.set(0.5);
   c.addChild(tx);
   return c;
@@ -609,7 +610,7 @@ function brokenChip(n: number, color = BROKEN_RED, ring = 0xffd0c8, ink = 0xffff
 }
 
 /** A small "HIP" tag on a counter hidden from the enemy, as its owner sees it (full ASL A12.33). */
-function hipChip(label = 'HIP'): Container {
+function hipChip(label = t('board.boardView.hip')): Container {
   const c = new Container();
   const tx = new Text({ text: label, style: { fontFamily: 'Oswald, Impact, sans-serif', fontWeight: '700', fontSize: 9, letterSpacing: 0.5, fill: 0xffd27f } });
   const w = tx.width + 6;
@@ -653,21 +654,21 @@ const TAB_STYLE: Record<VehicleTab['tone'], { fill: number; stroke: number; text
  * malfunctioned or disabled MA or MG 7.10). Motion and the fire markers stay counters.
  */
 export function vehicleTabs(env: { state: GameState; statics: Statics }, p: Piece): VehicleTab[] {
-  const t = p.tags;
-  if (t['vca'] === undefined || t['wreck']) return [];
+  const tags = p.tags;
+  if (tags['vca'] === undefined || tags['wreck']) return [];
   const out: VehicleTab[] = [];
   const openTopped = !!vehicleDef(env as QueryEnv, p)?.openTopped;
-  if (!!t['ce'] !== openTopped) out.push(t['ce'] ? { text: 'CE', tone: 'ce' } : { text: 'BU', tone: 'bu' });
-  if (t['bog'] === 'bogged') out.push({ text: 'BOG', tone: 'bad' });
-  if (t['bog'] === 'mired') out.push({ text: 'MIRED', tone: 'bad' });
-  if (t['immob']) out.push({ text: 'IMM', tone: 'out' });
-  if (t['shock'] === 'shock') out.push({ text: 'SHOCK', tone: 'bad' });
-  if (t['shock'] === 'uk') out.push({ text: 'UK', tone: 'bad' });
-  if (t['stun'] !== undefined) out.push({ text: stunLabel(p, 'Stun'), tone: 'bad' });
-  if (t['recall']) out.push({ text: 'RECALL', tone: 'bad' });
-  if (t['lowAmmo']) out.push({ text: 'LOW AMMO', tone: 'bad' });
-  if (t['maDisabled']) out.push({ text: 'MA', tone: 'out' });
-  else if (t['malf']) out.push({ text: 'MA', tone: 'bad' });
+  if (!!tags['ce'] !== openTopped) out.push(tags['ce'] ? { text: t('board.boardView.tabCe'), tone: 'ce' } : { text: t('board.boardView.tabBu'), tone: 'bu' });
+  if (tags['bog'] === 'bogged') out.push({ text: t('board.boardView.tabBog'), tone: 'bad' });
+  if (tags['bog'] === 'mired') out.push({ text: t('board.boardView.tabMired'), tone: 'bad' });
+  if (tags['immob']) out.push({ text: t('board.boardView.tabImm'), tone: 'out' });
+  if (tags['shock'] === 'shock') out.push({ text: t('board.boardView.tabShock'), tone: 'bad' });
+  if (tags['shock'] === 'uk') out.push({ text: t('board.boardView.tabUk'), tone: 'bad' });
+  if (tags['stun'] !== undefined) out.push({ text: stunLabel(p, 'Stun'), tone: 'bad' });
+  if (tags['recall']) out.push({ text: t('board.boardView.tabRecall'), tone: 'bad' });
+  if (tags['lowAmmo']) out.push({ text: t('board.boardView.tabLowAmmo'), tone: 'bad' });
+  if (tags['maDisabled']) out.push({ text: t('board.boardView.tabMa'), tone: 'out' });
+  else if (tags['malf']) out.push({ text: t('board.boardView.tabMa'), tone: 'bad' });
   for (const w of swHeldBy(env.state, p.id)) {
     const d = defOf(env as unknown as QueryEnv, w);
     if (d.kind !== 'sw' || !d.fixed) continue;
@@ -1124,6 +1125,9 @@ function drawFires(g: Graphics, fires: FireHex[], rubble: RubbleHex[], hexOf: (i
 
 /** Fortified building hexes: a rampart-coloured wash and a thick double outline around the building. */
 const FORT_COLOR = 0x8a3b12;
+/** The badge of a hex whose upper level is fortified: the upper level only, or the ground level and the upper one. */
+const fortifiedLevels = (upperOnly: boolean) => (upperOnly ? t('board.boardView.fortifiedUpper') : t('board.boardView.fortifiedBoth'));
+
 function drawFortified(g: Graphics, labels: Container, hexes: FortifiedHex[], hexOf: (id: HexId) => MapHex | undefined, t: ViewTransform) {
   g.clear();
   labels.removeChildren();
@@ -1156,7 +1160,7 @@ function drawFortified(g: Graphics, labels: Container, hexes: FortifiedHex[], he
     }
     if (f.upper || f.upperOnly) {
       // The upper level is fortified too: a small badge at the top of the hex (map pixels: the layer zooms with the board).
-      const text = new Text({ text: f.upperOnly ? 'F·1' : 'F·G+1', resolution: 3, style: { fontFamily: 'Oswald, Impact, sans-serif', fontWeight: '700', fontSize: 10, letterSpacing: 0.6, fill: 0xf6ecc8 } });
+      const text = new Text({ text: fortifiedLevels(!!f.upperOnly), resolution: 3, style: { fontFamily: 'Oswald, Impact, sans-serif', fontWeight: '700', fontSize: 10, letterSpacing: 0.6, fill: 0xf6ecc8 } });
       const v = t.toView(c.x, c.y - GEO.px.hexHeight * 0.36);
       const w = text.width + 8;
       const h = text.height + 3;
@@ -1267,6 +1271,17 @@ export function unitMarkers(p: Piece, nationality?: string, moving?: string, own
  * show: it is then also named by a "?" badge, so a concealed unit still reads as concealed (SK4 8.3).
  */
 export const qmarkCovered = (markers: string[]): boolean => (markers[0]?.startsWith('qmark-') === true || markers[0]?.startsWith('qmarkme-') === true) && markers.length > 1;
+
+/**
+ * The text badges' words, by badge: a badge is named by its English abbreviation, which also picks its colour; "?"
+ * is shown as it is.
+ */
+const BADGE_TEXT = { IF: 'board.boardView.badgeIf', CAPT: 'board.boardView.badgeCapt', HAZ: 'board.boardView.badgeHaz', DUG: 'board.boardView.badgeDug', ROAD: 'board.boardView.badgeRoad', AM: 'board.boardView.badgeAm', BYP: 'board.boardView.badgeByp', SNAP: 'board.boardView.badgeSnap', SMK: 'board.boardView.badgeSmk', WA: 'board.boardView.badgeWa', TASK: 'board.boardView.badgeTask' } as const satisfies Record<string, MessageKey>;
+type BadgeText = (typeof BADGE_TEXT)[keyof typeof BADGE_TEXT];
+const badgeText = (badge: string): string => {
+  const key = (BADGE_TEXT as Partial<Record<string, BadgeText>>)[badge];
+  return key ? t(key) : badge;
+};
 
 /** Text badges for states without marker art (Intensive Fire, a captured Gun). */
 function unitBadges(p: Piece, captured: boolean): string[] {
@@ -1789,7 +1804,7 @@ export function BoardView({
         L.controls.addChild(g, t);
       }
       // The label, just outside the handle along its direction from the hex.
-      const label = new Text({ text: c.tag ?? (c.tone === 'hull' ? 'HULL' : 'TURRET'), resolution: textRes(), style: { fontFamily: 'Oswald, Impact, sans-serif', fontWeight: '600', fontSize: 8.5 * k, letterSpacing: 0.9 * k, fill: hot ? UI.brassHi : tone } });
+      const label = new Text({ text: c.tag ?? (c.tone === 'hull' ? t('board.boardView.hull') : t('board.boardView.turret')), resolution: textRes(), style: { fontFamily: 'Oswald, Impact, sans-serif', fontWeight: '600', fontSize: 8.5 * k, letterSpacing: 0.9 * k, fill: hot ? UI.brassHi : tone } });
       label.anchor.set(0.5, 0.5);
       const lw = label.width + 8 * k;
       const lh = label.height + 3 * k;
@@ -3625,7 +3640,7 @@ export function BoardView({
           box.addChild(hipChip());
         }
         // Occupied, its contents not inspectable (ASLRB B30.7): the stack card says so too.
-        if (inPillbox && pillboxHere?.occupied) box.addChild(hipChip('OCCUPIED'));
+        if (inPillbox && pillboxHere?.occupied) box.addChild(hipChip(t('board.boardView.occupied')));
         // The Rout Phase: a pillbox the router may make for, or one barred to it (B30.5); the readout and wheel say why.
         if (inPillbox && pillboxHere?.rout) box.addChild(routChip(pillboxHere.rout.chip, pillboxHere.rout.barred));
         L.pieces.addChild(box);
@@ -3857,7 +3872,7 @@ export function BoardView({
         if (notInspected) box.addChild(uninspectedChip(notInspected.height));
         badges.forEach((label, k) => {
           const bg = new Graphics().roundRect(size - 26, 2 + k * 14, 24, 12, 3).fill({ color: label === 'CAPT' ? 0xc0392b : label === 'ROAD' ? 0x8a6a2c : label === 'BYP' ? 0xc77d0a : label === 'SNAP' ? 0x2f7fd6 : label === 'SMK' ? 0x5b6670 : label === 'AM' ? 0x1f8a5b : label === 'WA' ? 0x6b5b3e : label === 'TASK' ? 0x7a4bb0 : 0x2a2a2a, alpha: 0.9 });
-          const tx = new Text({ text: label, style: { fontSize: 9, fill: 0xffffff, fontWeight: 'bold' } });
+          const tx = new Text({ text: badgeText(label), style: { fontSize: 9, fill: 0xffffff, fontWeight: 'bold' } });
           tx.position.set(size - 24, 2 + k * 14);
           box.addChild(bg, tx);
         });
@@ -4167,16 +4182,16 @@ export function BoardView({
 
   return (
     <div ref={host} className="board-host">
-      <button ref={finder} type="button" className="board-finder" style={{ display: 'none' }} title="The map is off screen: click to bring it back" onClick={fitView}>
+      <button ref={finder} type="button" className="board-finder" style={{ display: 'none' }} title={t('board.boardView.finder')} onClick={fitView}>
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden>
           <path d="M4 12h13M12 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
       {artMissing && (
         <div className="board-art-missing" role="status">
-          Map art did not load.{' '}
+          {t('board.boardView.artMissing')}{' '}
           <button type="button" onClick={() => window.location.reload()}>
-            Reload
+            {t('board.boardView.reload')}
           </button>
         </div>
       )}

@@ -3,6 +3,7 @@ import { SNIPER_BEAT_MS, SNIPER_EXT, alongGrain, isSniperRoll, hexNamer, hexOfLo
 import type { SfxName, SfxParams } from '../audio/sfx';
 import type { FxLevel } from './settings';
 import { sniperTargetName, sniperUnitName } from '../game/sniper';
+import { t, type MessageKey } from '../i18n';
 
 /*
  * The full ASL Sniper's sequence as the client plays it back (ASLRB A14.1–A14.4): one beat per step, in the rule's order
@@ -86,19 +87,23 @@ const hexNum = (css: string) => parseInt(css.slice(1), 16);
 const SEQUENCE_EVENTS = new Set(['asl.sniper.forfeit', 'asl.sniper.located', 'asl.sniper.moved', 'asl.sniper.noEligible', 'asl.sniper.compared', 'asl.sniper.declared', 'asl.sniper.selection', 'asl.sniper.target', 'asl.sniper.tieDr', 'asl.sniper.result', 'asl.sniper.noTarget', 'asl.sniper.check']);
 
 
-const EFFECT_TEXT: Record<string, { text: string; tone: SniperLine['tone'] }> = {
-  eliminated: { text: 'ELIMINATED', tone: 'bad' },
-  wounded: { text: 'WOUNDED', tone: 'bad' },
-  broken: { text: 'BROKEN', tone: 'bad' },
-  reduced: { text: 'CASUALTY REDUCED', tone: 'bad' },
-  pinned: { text: 'PINNED', tone: 'bad' },
-  stun: { text: 'STUN', tone: 'bad' },
-  STUN: { text: 'STUN · RECALL', tone: 'bad' },
-  none: { text: 'NO EFFECT', tone: 'neutral' },
-  dummy: { text: 'DUMMY STACK ELIMINATED', tone: 'neutral' },
-  dummies: { text: 'DUMMIES ELIMINATED', tone: 'neutral' },
-  unseen: { text: 'NO VISIBLE EFFECT', tone: 'neutral' },
-};
+const EFFECT_TEXT = {
+  eliminated: { text: 'fx.sniperBeats.effectEliminated', tone: 'bad' },
+  wounded: { text: 'fx.sniperBeats.effectWounded', tone: 'bad' },
+  broken: { text: 'fx.sniperBeats.effectBroken', tone: 'bad' },
+  reduced: { text: 'fx.sniperBeats.effectReduced', tone: 'bad' },
+  pinned: { text: 'fx.sniperBeats.effectPinned', tone: 'bad' },
+  stun: { text: 'fx.sniperBeats.effectStun', tone: 'bad' },
+  STUN: { text: 'fx.sniperBeats.effectStunRecall', tone: 'bad' },
+  none: { text: 'fx.sniperBeats.effectNone', tone: 'neutral' },
+  dummy: { text: 'fx.sniperBeats.effectDummy', tone: 'neutral' },
+  dummies: { text: 'fx.sniperBeats.effectDummies', tone: 'neutral' },
+  unseen: { text: 'fx.sniperBeats.effectUnseen', tone: 'neutral' },
+} as const satisfies Record<string, { text: MessageKey; tone: SniperLine['tone'] }>;
+type EffectText = (typeof EFFECT_TEXT)[keyof typeof EFFECT_TEXT];
+
+/** Names run into one ("A and B", "A, then B and C"), two at a time by `pair`. */
+const runOn = (names: string[], pair: (first: string, next: string) => string) => (names.length ? names.reduce(pair) : '');
 
 /**
  * Where a target token stands on the viewer's map: its unit's counter when the viewer is shown it; for an unseen unit of an
@@ -125,7 +130,7 @@ export function grainPath(env: QueryEnv, from: HexId, k: number, n: number): (He
 
 const die = (value: number, colored = false) => ({ value, colored });
 /** A SAN reduced by the Sniper's elimination (A14.4); below 2 the counter is removed (A14.1). */
-const sanText = (san: number) => (san < 2 ? ` · SAN ${san}: counter removed` : ` · SAN now ${san}`);
+const sanText = (san: number) => ` · ${san < 2 ? t('fx.sniperBeats.sanRemoved', { san }) : t('fx.sniperBeats.sanNow', { san })}`;
 
 /**
  * The beats of the Sniper sequences in a seat's event stream, kept across batches: a sequence paused for a decision (the
@@ -161,7 +166,7 @@ export class SniperTimeline {
 
   private card(env: QueryEnv, side: SideId, san: number): SniperCard {
     const nationality = statics(env).scenario.sides.find((s) => s.side === side)?.nationality ?? side;
-    return { id: this.nextId++, side, title: `${sideNameOf(env, side).toUpperCase()} SNIPER`, san, color: NATION_COLOR[nationality] ?? BRASS, nationality, lines: [], live: false, done: false };
+    return { id: this.nextId++, side, title: t('fx.sniperBeats.title', { side: sideNameOf(env, side).toUpperCase() }), san, color: NATION_COLOR[nationality] ?? BRASS, nationality, lines: [], live: false, done: false };
   }
 
   private beat(env: QueryEnv, level: FxLevel, kind: SniperBeatKind, card: SniperCard, line: Omit<SniperLine, 'kind'> | null, extra: Partial<SniperBeat> = {}): SniperBeat {
@@ -215,7 +220,7 @@ export class SniperTimeline {
       case 'piece.tagged': {
         const tags = (p['tags'] ?? {}) as Record<string, unknown>;
         // A10.62: the attack puts DM on every broken enemy unit in the Location; the result says so.
-        if (this.lastLine?.kind === 'result' && tags['dm'] === true && !this.lastLine.text.includes(' · DM')) this.lastLine.text += ' · DM';
+        if (this.lastLine?.kind === 'result' && tags['dm'] === true && !this.lastLine.text.includes(` · ${t('fx.sniperBeats.dm')}`)) this.lastLine.text += ` · ${t('fx.sniperBeats.dm')}`;
         return { beats: [] };
       }
       case 'asl.sniper.activated': {
@@ -226,13 +231,13 @@ export class SniperTimeline {
       case 'asl.sniper.pinnedForfeit': {
         // A14.31: a pinned Sniper forfeits the attack; the SAN is still marked on its roll.
         const card = this.card(env, p['side'] as SideId, p['total'] as number);
-        const b = this.beat(env, level, 'note', card, { label: 'Pinned', text: 'forfeits the attack (A14.31)', tone: 'neutral' }, { done: true });
+        const b = this.beat(env, level, 'note', card, { label: t('fx.sniperBeats.pinned'), text: t('fx.sniperBeats.pinnedText'), tone: 'neutral' }, { done: true });
         b.sounds.push({ name: 'sniper.miss', delay: 0 });
         return { beats: [b], card };
       }
       case 'asl.sniper.dropped': {
         const card = this.queue.shift() ?? this.card(env, p['side'] as SideId, p['total'] as number);
-        const b = this.beat(env, level, 'note', card, { label: 'Removed', text: 'the counter is gone: no attack (A14.1)', tone: 'neutral' }, { done: true });
+        const b = this.beat(env, level, 'note', card, { label: t('fx.sniperBeats.removed'), text: t('fx.sniperBeats.removedText'), tone: 'neutral' }, { done: true });
         return { beats: [b] };
       }
       case 'asl.sniper.dr': {
@@ -243,7 +248,7 @@ export class SniperTimeline {
         out.push(this.sanBeat(level, card));
         const effective = p['effective'] === true;
         const dr = p['dr'] as number;
-        const b = this.beat(env, level, 'dr', card, { label: 'Sniper dr', dice: [die(dr)], text: effective ? 'EFFECTIVE' : 'NO ATTACK', tone: effective ? 'bad' : 'neutral' });
+        const b = this.beat(env, level, 'dr', card, { label: t('fx.sniperBeats.sniperDr'), dice: [die(dr)], text: effective ? t('fx.sniperBeats.effective') : t('fx.sniperBeats.noAttack'), tone: effective ? 'bad' : 'neutral' });
         b.sounds.push({ name: 'dice.roll', delay: 0 });
         if (!effective) b.sounds.push({ name: 'sniper.miss', delay: 450 });
         out.push(b);
@@ -253,7 +258,7 @@ export class SniperTimeline {
       }
       case 'asl.sniper.forfeit': {
         if (!cur) return { beats: out };
-        return { beats: [this.beat(env, level, 'forfeit', cur, { label: 'Forfeited', text: 'the Sniper repositions (A14.2)', tone: 'neutral' })] };
+        return { beats: [this.beat(env, level, 'forfeit', cur, { label: t('fx.sniperBeats.forfeited'), text: t('fx.sniperBeats.forfeitedText'), tone: 'neutral' })] };
       }
       case 'asl.sniper.located': {
         if (!cur) return { beats: out };
@@ -261,25 +266,25 @@ export class SniperTimeline {
         const from = p['from'] as HexId;
         const k = hexsideForDr(coloured);
         const to = (p['to'] as HexId | null) ?? null;
-        const dir = this.beat(env, level, 'direction', cur, { label: 'Direction', dice: [die(coloured, true)], text: `hexside ${coloured}`, tone: 'neutral' });
+        const dir = this.beat(env, level, 'direction', cur, { label: t('fx.sniperBeats.direction'), dice: [die(coloured, true)], text: t('fx.sniperBeats.hexside', { hexside: coloured }), tone: 'neutral' });
         dir.sounds.push({ name: 'dice.roll', delay: 0 });
         dir.fx.push({ kind: 'sniperLine', side: cur.side, from, hexside: k, path: grainPath(env, from, k, 6), ring: false, color: color(cur), delay: 250 });
-        const dist = this.beat(env, level, 'distance', cur, { label: 'Distance', dice: [die(white)], text: `${white} hex${white === 1 ? '' : 'es'} → ${to ? hexLabel(to) : 'off the map'}`, tone: 'neutral' });
+        const dist = this.beat(env, level, 'distance', cur, { label: t('fx.sniperBeats.distance'), dice: [die(white)], text: to ? t('fx.sniperBeats.distanceTo', { count: white, hex: hexLabel(to) }) : t('fx.sniperBeats.distanceOff', { count: white }), tone: 'neutral' });
         dist.fx.push({ kind: 'sniperLine', side: cur.side, from, hexside: k, path: grainPath(env, from, k, white), ring: true, color: color(cur), delay: 0 });
-        if (!to) dist.fx.push({ kind: 'text', hex: from, text: 'OFF THE MAP', color: 0xd8d0b0, delay: 400 });
+        if (!to) dist.fx.push({ kind: 'text', hex: from, text: t('fx.sniperBeats.offTheMap'), color: 0xd8d0b0, delay: 400 });
         return { beats: [dir, dist] };
       }
       case 'asl.sniper.moved': {
         if (!cur) return { beats: out };
         const to = p['to'] as HexId;
         if (p['reposition']) {
-          const b = this.beat(env, level, 'move', cur, { label: 'Moved', text: `to ${hexLabel(to)}`, tone: 'neutral' });
+          const b = this.beat(env, level, 'move', cur, { label: t('fx.sniperBeats.moved'), text: t('fx.sniperBeats.movedTo', { hex: hexLabel(to) }), tone: 'neutral' });
           return { beats: [b, this.finish(env, level, cur)] };
         }
         if (p['alternate']) {
           // A14.21: no target there; the closest hex with one.
-          const b = this.beat(env, level, 'move', cur, { label: 'No target', text: `→ nearest: ${hexLabel(to)} (A14.21)`, tone: 'neutral' });
-          b.fx.push({ kind: 'text', hex: p['from'] as HexId, text: 'NO TARGET → NEAREST', color: 0xd8d0b0, delay: 0 });
+          const b = this.beat(env, level, 'move', cur, { label: t('fx.sniperBeats.noTarget'), text: t('fx.sniperBeats.nearest', { hex: hexLabel(to) }), tone: 'neutral' });
+          b.fx.push({ kind: 'text', hex: p['from'] as HexId, text: t('fx.sniperBeats.noTargetNearest'), color: 0xd8d0b0, delay: 0 });
           return { beats: [b] };
         }
         return { beats: [this.beat(env, level, 'move', cur, null)] };
@@ -287,8 +292,8 @@ export class SniperTimeline {
       case 'asl.sniper.noEligible': {
         if (!cur) return { beats: out };
         const at = hexOfLoc(p['loc'] as string) as HexId;
-        const b = this.beat(env, level, 'note', cur, { label: '"?" stack', text: `${hexLabel(at)}: no eligible target (A14.22)`, tone: 'neutral' });
-        b.fx.push({ kind: 'text', hex: at, text: 'NO ELIGIBLE TARGET', color: 0xd8d0b0, delay: 0 });
+        const b = this.beat(env, level, 'note', cur, { label: t('fx.sniperBeats.qStack'), text: t('fx.sniperBeats.noEligibleIn', { hex: hexLabel(at) }), tone: 'neutral' });
+        b.fx.push({ kind: 'text', hex: at, text: t('fx.sniperBeats.noEligible'), color: 0xd8d0b0, delay: 0 });
         return { beats: [b] };
       }
       case 'asl.sniper.compared': {
@@ -297,23 +302,23 @@ export class SniperTimeline {
         const byHex = new Map<string, number>();
         for (const [l, v] of Object.entries(tem)) byHex.set(hexOfLoc(l), Math.min(byHex.get(hexOfLoc(l)) ?? Infinity, v));
         const sign = (v: number) => `${v >= 0 ? '+' : ''}${v}`;
-        const b = this.beat(env, level, 'compare', cur, { label: 'Equidistant', text: [...byHex].map(([h, v]) => `${hexLabel(h)} ${sign(v)}`).join(', '), tone: 'neutral' });
-        for (const [h, v] of byHex) b.fx.push({ kind: 'text', hex: h as HexId, text: `TEM ${sign(v)}`, color: 0xf0cf72, delay: 0 });
+        const b = this.beat(env, level, 'compare', cur, { label: t('fx.sniperBeats.equidistant'), text: [...byHex].map(([h, v]) => `${hexLabel(h)} ${sign(v)}`).join(', '), tone: 'neutral' });
+        for (const [h, v] of byHex) b.fx.push({ kind: 'text', hex: h as HexId, text: t('fx.sniperBeats.tem', { drm: sign(v) }), color: 0xf0cf72, delay: 0 });
         return { beats: [b] };
       }
       case 'asl.sniper.declared': {
         if (!cur) return { beats: out };
         const n = p['n'] as number;
         const at = hexOfLoc(p['loc'] as string) as HexId;
-        const b = this.beat(env, level, 'note', cur, { label: '"?" stack', text: n ? `holds ${n} eligible target${n === 1 ? '' : 's'} (A14.23)` : 'a Dummy stack: eliminated (A14.23)', tone: 'neutral' });
-        b.fx.push({ kind: 'text', hex: at, text: n ? `${n} ELIGIBLE` : 'DUMMY STACK', color: 0xd8d0b0, delay: 0, big: !n });
+        const b = this.beat(env, level, 'note', cur, { label: t('fx.sniperBeats.qStack'), text: n ? t('fx.sniperBeats.holds', { count: n }) : t('fx.sniperBeats.dummyStack'), tone: 'neutral' });
+        b.fx.push({ kind: 'text', hex: at, text: n ? t('fx.sniperBeats.nEligible', { n }) : t('fx.sniperBeats.dummyStackWord'), color: 0xd8d0b0, delay: 0, big: !n });
         return { beats: [b] };
       }
       case 'asl.sniper.selection': {
         if (!cur) return { beats: out };
         const rolls = p['rolls'] as { target: string; dr: number }[];
         const chosen = p['chosen'] as string[];
-        const b = this.beat(env, level, 'note', cur, { label: 'Random Selection', text: `${rolls.map((r) => `${this.name(env, r.target)} ${r.dr}`).join(', ')} → ${chosen.map((t) => this.name(env, t)).join(' and ')} (A.9)`, tone: 'neutral' });
+        const b = this.beat(env, level, 'note', cur, { label: t('fx.sniperBeats.randomSelection'), text: t('fx.sniperBeats.selection', { rolls: rolls.map((r) => `${this.name(env, r.target)} ${r.dr}`).join(', '), chosen: runOn(chosen.map((x) => this.name(env, x)), (first, next) => t('fx.sniperBeats.and', { first, next })) }), tone: 'neutral' });
         b.sounds.push({ name: 'dice.roll', delay: 0 });
         return { beats: [b] };
       }
@@ -322,8 +327,9 @@ export class SniperTimeline {
         const loc = p['loc'] as string;
         const targets = p['targets'] as string[];
         const first = targets[0]!;
-        const where = `${hexLabel(hexOfLoc(loc))}${levelOfLoc(loc) ? ` level ${levelOfLoc(loc)}` : ''}`;
-        const b = this.beat(env, level, 'target', cur, { label: 'Target', text: `${where} · ${targets.map((t) => this.name(env, t)).join(', then ')}`, tone: 'neutral' });
+        const names = runOn(targets.map((x) => this.name(env, x)), (first, next) => t('fx.sniperBeats.then', { first, next }));
+        const text = levelOfLoc(loc) ? t('fx.sniperBeats.targetAtLevel', { hex: hexLabel(hexOfLoc(loc)), level: levelOfLoc(loc), targets: names }) : t('fx.sniperBeats.targetAt', { hex: hexLabel(hexOfLoc(loc)), targets: names });
+        const b = this.beat(env, level, 'target', cur, { label: t('fx.sniperBeats.target'), text, tone: 'neutral' });
         const at = sniperTokenPlace(env, cur.side, loc, first);
         b.fx.push({ kind: 'sniperRing', hex: at.hex, ...(at.piece ? { piece: at.piece } : {}), color: color(cur), delay: 0 });
         out.push(b, this.openResult(level, cur));
@@ -333,7 +339,7 @@ export class SniperTimeline {
         if (!cur) return { beats: out };
         const effective = p['effective'] === true;
         const target = p['target'] as string;
-        const b = this.beat(env, level, 'dr', cur, { label: 'New Sniper dr', dice: [die(p['dr'] as number)], text: `${this.name(env, target)}: ${effective ? 'EFFECTIVE' : 'no effect'}`, tone: effective ? 'bad' : 'neutral' });
+        const b = this.beat(env, level, 'dr', cur, { label: t('fx.sniperBeats.newSniperDr'), dice: [die(p['dr'] as number)], text: effective ? t('fx.sniperBeats.tieEffective', { unit: this.name(env, target) }) : t('fx.sniperBeats.tieNoEffect', { unit: this.name(env, target) }), tone: effective ? 'bad' : 'neutral' });
         b.sounds.push({ name: 'dice.roll', delay: 0 });
         if (!effective) b.sounds.push({ name: 'sniper.miss', delay: 450 });
         out.push(b);
@@ -344,14 +350,15 @@ export class SniperTimeline {
         if (!cur) return { beats: out };
         // The owner of a target kept unseen is told its true result (`own`, his alone); every other viewer the public one.
         const own = p['own'] as { unit: string; def: string; effect: string } | undefined;
-        const effect = EFFECT_TEXT[own?.effect ?? (p['effect'] as string)] ?? { text: String(own?.effect ?? p['effect']).toUpperCase(), tone: 'bad' as const };
+        const known = (EFFECT_TEXT as Partial<Record<string, EffectText>>)[own?.effect ?? (p['effect'] as string)];
+        const effect = known ? { text: t(known.text), tone: known.tone } : { text: String(own?.effect ?? p['effect']).toUpperCase(), tone: 'bad' as const };
         const target = p['target'] as string;
         const unit = own?.unit ?? (p['unit'] as string | undefined);
         // Named as it was when hit (A14.3), not as a later LLMC left it.
         const def = own?.def ?? (p['def'] as string | undefined);
         const name = unit && env.state.pieces[unit] ? sniperUnitName(env, unit, def) : this.name(env, target);
-        const kept = own && p['effect'] === 'unseen' ? ' (kept its "?")' : '';
-        const line: SniperLine = { kind: 'result', label: 'Result', dice: [die(p['dr'] as number)], text: `${name}: ${effect.text}${kept}`, tone: effect.tone };
+        const kept = own && p['effect'] === 'unseen';
+        const line: SniperLine = { kind: 'result', label: t('fx.sniperBeats.result'), dice: [die(p['dr'] as number)], text: kept ? t('fx.sniperBeats.resultKept', { unit: name, effect: effect.text }) : t('fx.sniperBeats.resultText', { unit: name, effect: effect.text }), tone: effect.tone };
         this.lastLine = line;
         if (this.sanAfterResult !== null) {
           line.text += sanText(this.sanAfterResult);
@@ -364,7 +371,7 @@ export class SniperTimeline {
       }
       case 'asl.sniper.noTarget': {
         if (!cur) return { beats: out };
-        const b = this.beat(env, level, 'note', cur, { label: 'No target', text: 'no eligible target on the map (A14.21)', tone: 'neutral' });
+        const b = this.beat(env, level, 'note', cur, { label: t('fx.sniperBeats.noTarget'), text: t('fx.sniperBeats.noTargetOnMap'), tone: 'neutral' });
         return { beats: [b, this.finish(env, level, cur)] };
       }
       case 'asl.sniper.check': {
@@ -374,9 +381,9 @@ export class SniperTimeline {
         const drm = p['drm'] as number | undefined;
         const result = p['result'] as string;
         const sum = final !== undefined && drm ? `${p['dr']} ${drm < 0 ? '−' : '+'} ${Math.abs(drm)} = ${final}` : `${p['dr']}`;
-        const b = this.beat(env, level, 'check', cur, { label: 'Sniper Check', ...(dice.length ? { dice: [die(dice[1]!, true), die(dice[0]!)] } : {}), text: `${sum}: ${result === 'eliminated' ? 'SNIPER ELIMINATED' : result === 'pinned' ? 'SNIPER PINNED' : 'no effect'}`, tone: result === 'none' ? 'neutral' : 'good' });
+        const b = this.beat(env, level, 'check', cur, { label: t('fx.sniperBeats.sniperCheck'), ...(dice.length ? { dice: [die(dice[1]!, true), die(dice[0]!)] } : {}), text: result === 'eliminated' ? t('fx.sniperBeats.checkEliminated', { roll: sum }) : result === 'pinned' ? t('fx.sniperBeats.checkPinned', { roll: sum }) : t('fx.sniperBeats.checkNoEffect', { roll: sum }), tone: result === 'none' ? 'neutral' : 'good' });
         b.sounds.push({ name: 'dice.roll', delay: 0 }, { name: result === 'eliminated' ? 'hit.kia' : result === 'pinned' ? 'hit.pin' : 'hit.none', delay: 500 });
-        b.fx.push({ kind: 'text', hex: hexOfLoc(p['loc'] as string) as HexId, text: result === 'eliminated' ? 'SNIPER ELIMINATED' : result === 'pinned' ? 'SNIPER PINNED' : 'CHECK: NO EFFECT', color: result === 'none' ? 0xd8d0b0 : 0x9fe07a, delay: 450, big: result !== 'none' });
+        b.fx.push({ kind: 'text', hex: hexOfLoc(p['loc'] as string) as HexId, text: result === 'eliminated' ? t('fx.sniperBeats.sniperEliminated') : result === 'pinned' ? t('fx.sniperBeats.sniperPinned') : t('fx.sniperBeats.checkNoEffectWord'), color: result === 'none' ? 0xd8d0b0 : 0x9fe07a, delay: 450, big: result !== 'none' });
         this.lastLine = b.line!;
         return { beats: [b] };
       }

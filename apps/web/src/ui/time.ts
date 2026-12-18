@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../i18n';
 
 /**
  * The current time, re-read every `everyMs`; for countdowns. With `at` (a deadline, ms since the epoch) it is also re-read
@@ -34,12 +35,12 @@ export function toDate(t: unknown): Date | null {
 }
 
 /** "just now", "4 min ago", "2 h ago", "3 d ago". */
-export function ago(t: unknown): string {
-  const d = toDate(t);
-  if (!d) return 'just now';
+export function ago(at: unknown): string {
+  const d = toDate(at);
+  if (!d) return t('ui.time.justNow');
   const s = Math.max(0, (Date.now() - d.getTime()) / 1000);
-  if (s < 45) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return `${Math.round(s / 86400)} d ago`;
+  if (s < 45) return t('ui.time.justNow');
+  if (s < 3600) return t('ui.time.minutesAgo', { n: Math.round(s / 60) });
+  if (s < 86400) return t('ui.time.hoursAgo', { n: Math.round(s / 3600) });
+  return t('ui.time.daysAgo', { n: Math.round(s / 86400) });
 }

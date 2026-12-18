@@ -27,6 +27,7 @@ import { ccHeroicChips, toggleHeroicIn } from '../game/heatOfBattle';
 import { markerImage } from '../game/assets';
 import { gurkhaHthEntry, gurkhaHthMarkers, hthCounter } from '../game/gurkha';
 import { announceViews, announcedOf, keepLabel, withdrawBanner, withdrawZoneUse, withdrawers, type AnnounceView } from '../game/ccWithdrawal';
+import { t, tx, type MessageKey } from '../i18n';
 
 /*
  * The Close Combat overlay (SK1 3.8): both players watch one hex's Close Combat here, from the
@@ -140,10 +141,18 @@ const FADE = 450;
 
 /** The odds column as the QRDC prints it: "3-2". */
 const oddsLabel = (odds: string | null) => (odds ? odds.replace(':', '-') : '—');
+/** A result card's odds column: an attack on a vehicle logs its CCV there ("CCV 3"). */
+const oddsText = (odds: string) => (odds.startsWith('CCV ') ? t('panels.closeCombat.ccv', { ccv: odds.slice(4) }) : oddsLabel(odds));
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 const shortLabel = (env: QueryEnv, p: Piece | undefined) => pieceLabel(env, p).replace(/^\S+ /, '');
 
-const RESULT_TEXT: Record<string, string> = { eliminated: 'Eliminated', 'casualty reduction': 'Casualty Reduction', 'no effect': 'No effect', immobilized: 'Immobilized' };
+const RESULT_TEXT = {
+  eliminated: 'panels.closeCombat.eliminated',
+  'casualty reduction': 'panels.closeCombat.casualtyReduction',
+  'no effect': 'panels.closeCombat.noEffect',
+  immobilized: 'panels.closeCombat.immobilized',
+} as const satisfies Record<string, MessageKey>;
+const resultText = (result: string) => (result in RESULT_TEXT ? t(RESULT_TEXT[result as keyof typeof RESULT_TEXT]) : result);
 /** An attack on a vehicle (`sk3.cc.vsVehicle`) as a result card reads it: its CCV in place of the odds column. */
 const VS_VEHICLE_RESULT: Record<string, string> = { eliminated: 'eliminated', immobilized: 'immobilized', casualtyReduction: 'casualty reduction', none: 'no effect' };
 
@@ -290,7 +299,7 @@ function buildView(session: CcSession, here: CcSlice, env: QueryEnv, log: Logged
       // CC before applying any result, so it is logged among the other side's rolls too (SK1 5.3).
       else if (e.type === 'sk1.leaderCreation' && env.state.pieces[p['unit'] as PieceId]?.side === side && rolled.length > events.length) {
         const leader = p['leader'] as PieceId | null;
-        notes.set(rolled.length - 1, leader ? `Field promotion: ${shortLabel(env, env.state.pieces[leader])}` : 'Field promotion fails');
+        notes.set(rolled.length - 1, leader ? t('panels.closeCombat.fieldPromotion', { leader: shortLabel(env, env.state.pieces[leader]) }) : t('panels.closeCombat.fieldPromotionFails'));
         if (leader) promoted.set(leader, side);
         if (leader) createdAt.set(leader, e.seq);
       }
@@ -334,7 +343,7 @@ function buildView(session: CcSession, here: CcSlice, env: QueryEnv, log: Logged
     const joinedLate = (t: PieceId) => promoted.has(t) && promoted.get(t) !== c.side && (rolledAt.get(c) ?? Infinity) < createdAt.get(t)!;
     const joined = c.result ? c.targets.filter(joinedLate) : [];
     if (!joined.length) continue;
-    const why = joined.map((l) => `${shortLabel(env, env.state.pieces[l])} joins the defence`).join(' · ');
+    const why = joined.map((l) => t('panels.closeCombat.joinsDefence', { unit: shortLabel(env, env.state.pieces[l]) })).join(' · ');
     c.note = c.note ? `${c.note} · ${why}` : why;
   }
 
@@ -582,7 +591,7 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
     }
     const c = goers.find((x) => x.unit === id);
     if (!c) {
-      setError(step === 'declare' ? 'Only the ambushing Infantry may decline the CC by withdrawing, before it is resolved (ASLRB A11.41)' : 'That unit may not withdraw now');
+      setError(t(step === 'declare' ? 'panels.closeCombat.onlyAmbusherWithdraws' : 'panels.closeCombat.mayNotWithdraw'));
       return;
     }
     setError(null);
@@ -674,13 +683,13 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
   const free = (u: UnitView) => inGroup(u.id) < 0;
   const unitCls = (u: UnitView) => `cc-unit side-${u.side}${u.away ? ' away' : u.captured ? ' captured' : u.dead ? ' dead' : ''}${u.reduced ? ' reduced' : ''}${u.spent && u.side === me ? ' spent' : ''}${canDrag(u.id) ? ' grab' : ''}${choosable.includes(u.id) || guardables.includes(u.id) ? ' choose' : ''}${dragging === u.id ? ' lifted' : ''}`;
   const unit = (u: UnitView, small = false) => (
-    <button key={u.id} type="button" className={`${unitCls(u)}${small ? ' small' : ''}`} data-cc-unit={u.id} title={viewOf(u.id)?.withdrawWhy ? `${u.label}: ${plain(viewOf(u.id)!.withdrawWhy)}` : u.label} {...handlers(u.id)}>
+    <button key={u.id} type="button" className={`${unitCls(u)}${small ? ' small' : ''}`} data-cc-unit={u.id} title={viewOf(u.id)?.withdrawWhy ? t('panels.closeCombat.unitWhy', { unit: u.label, why: String(plain(viewOf(u.id)!.withdrawWhy)) }) : u.label} {...handlers(u.id)}>
       {u.img ? <img src={u.img} alt={u.label} draggable={false} /> : <i>{u.label}</i>}
       <small>{u.label}</small>
-      {u.away && <small className="cc-tag">withdrew to {hexLabel(u.away)}</small>}
-      {u.captured && <small className="cc-tag">captured</small>}
-      {withdrawingNow(u.id) && <small className="cc-tag">{announced.forced.includes(u.id) ? 'must withdraw' : 'withdrawing'}</small>}
-      {announced.solo.includes(u.id) && !u.dead && <small className="cc-tag">attacks alone</small>}
+      {u.away && <small className="cc-tag">{t('panels.closeCombat.withdrewTo', { hex: hexLabel(u.away) })}</small>}
+      {u.captured && <small className="cc-tag">{t('panels.closeCombat.captured')}</small>}
+      {withdrawingNow(u.id) && <small className="cc-tag">{t(announced.forced.includes(u.id) ? 'panels.closeCombat.mustWithdraw' : 'panels.closeCombat.withdrawing')}</small>}
+      {announced.solo.includes(u.id) && !u.dead && <small className="cc-tag">{t('panels.closeCombat.attacksAlone')}</small>}
     </button>
   );
   const chips = (ids: PieceId[], small = true) => ids.map((id) => unitOf(id)).filter((u): u is UnitView => !!u).map((u) => unit(u, small));
@@ -698,7 +707,7 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
       <div key={side} className={`cc-pool side-${side}${over === zone ? ' over' : ''}`} data-cc-zone={zone}>
         <div className="cc-col-head">
           <span className="cw">{sideName(side)}</span>
-          <span className="ct">{side === view.attacker ? 'Attacker' : 'Defender'}</span>
+          <span className="ct">{t(side === view.attacker ? 'panels.closeCombat.attacker' : 'panels.closeCombat.defender')}</span>
         </div>
         <div className="cc-stacks">
           {mmcs.map((m) => (
@@ -712,7 +721,7 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
               {loose.map((l) => unit(l))}
             </div>
           )}
-          {shown.length === 0 && <div className="cc-empty">{units.length ? 'all committed' : 'no units'}</div>}
+          {shown.length === 0 && <div className="cc-empty">{t(units.length ? 'panels.closeCombat.allCommitted' : 'panels.closeCombat.noUnits')}</div>}
         </div>
       </div>
     );
@@ -723,8 +732,8 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
     const ready = g.attackers.length > 0 && g.targets.length > 0;
     // Full ASL: the Capture chip of the group (ASLRB A20.22), greyed with the reason; the DRM it brings, per target.
     const full = (env.statics as { scenario: { ruleset?: string } }).scenario.ruleset === 'full-asl' && step === 'declare';
-    const capWhy = full && ready ? captureIllegal(env, g.attackers, g.targets) : full ? 'Drag attackers and targets in first' : null;
-    const capDrms = full && g.capture && ready ? g.targets.map((t) => `${captureDrm(env, t) < 0 ? '-1 vs Inexperienced (A19.35)' : captureDrm(env, t) > 0 ? '+1' : 'none vs non-elite Italians (A25.63)'} ${unitOf(t)?.label ?? t}`) : [];
+    const capWhy = full && ready ? captureIllegal(env, g.attackers, g.targets) : full ? t('panels.closeCombat.dragFirst') : null;
+    const capDrms = full && g.capture && ready ? g.targets.map((x) => t(captureDrm(env, x) < 0 ? 'panels.closeCombat.captureVsInexperienced' : captureDrm(env, x) > 0 ? 'panels.closeCombat.capturePlusOne' : 'panels.closeCombat.captureVsItalians', { unit: unitOf(x)?.label ?? x })) : [];
     const toggleCapture = (e: { stopPropagation(): void }) => {
       e.stopPropagation();
       if (capWhy) return setError(plain(capWhy));
@@ -744,12 +753,12 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
       <div key={i} className={`cc-group mine side-${me}${i === draft.current ? ' current' : ''}`} onClick={() => setDraft({ ...draft, current: i })}>
         <div className={`cc-zone a${over === `g:${i}:a` ? ' over' : ''}`} data-cc-zone={`g:${i}:a`}>
           {chips(g.attackers)}
-          {g.attackers.length === 0 && <span className="cc-hint">drag your attackers here</span>}
+          {g.attackers.length === 0 && <span className="cc-hint">{t('panels.closeCombat.dragAttackers')}</span>}
         </div>
         <Odds pv={pv} ready={ready} plain={plain} />
         {full && (
-          <button type="button" className={`cc-capture${g.capture ? ' on' : ''}${capWhy ? ' off' : ''}`} title={capWhy ? plain(capWhy) ?? '' : 'A capture attempt (ASLRB A20.22): +1 per target, -1 vs Inexperienced; below the Kill Number captured, on it one unit (a squad: one HS) of the defender\'s choice'} onClick={toggleCapture}>
-            ⛓ Capture{g.capture ? ': on' : ''}
+          <button type="button" className={`cc-capture${g.capture ? ' on' : ''}${capWhy ? ' off' : ''}`} title={capWhy ? plain(capWhy) ?? '' : t('panels.closeCombat.captureTitle')} onClick={toggleCapture}>
+            ⛓ {t(g.capture ? 'panels.closeCombat.captureOn' : 'panels.closeCombat.capture')}
             {capDrms.length > 0 && <small>{capDrms.join(' · ')}</small>}
           </button>
         )}
@@ -760,7 +769,7 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
         ))}
         <div className={`cc-zone t${over === `g:${i}:t` ? ' over' : ''}`} data-cc-zone={`g:${i}:t`}>
           {chips(g.targets)}
-          {g.targets.length === 0 && <span className="cc-hint">drag the enemy to attack here</span>}
+          {g.targets.length === 0 && <span className="cc-hint">{t('panels.closeCombat.dragTargets')}</span>}
         </div>
       </div>
     );
@@ -776,17 +785,17 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
         <div className="cc-mid">
           {r ? (
             <>
-              <div className="cc-odds">{oddsLabel(r.odds)}</div>
+              <div className="cc-odds">{oddsText(r.odds)}</div>
               <div className="cc-dice">
                 {displayDice(c.dice ?? []).map((d, i) => (
                   <Die key={i} value={d.value} colored={d.colored} />
                 ))}
               </div>
               <div className="cc-math">
-                DR {r.dr}
-                {r.drm ? ` ${signed(r.drm)} = ${final}` : ''} · {r.odds.startsWith('CCV') ? `eliminate ≤ ${r.kill}, immobilize ${r.kill + 1}` : `${r.killLabels?.length ? `${r.killLabels.join(', ')} ` : ''}kill # ${r.kill}`}
+                {t('panels.closeCombat.dr', { dr: r.dr })}
+                {r.drm ? ` ${signed(r.drm)} = ${final}` : ''} · {r.odds.startsWith('CCV') ? t('panels.closeCombat.eliminateImmobilize', { kill: r.kill, next: r.kill + 1 }) : r.killLabels?.length ? t('panels.closeCombat.killNumberLabels', { labels: r.killLabels.join(', '), kill: r.kill }) : t('panels.closeCombat.killNumber', { kill: r.kill })}
               </div>
-              <div className="cc-result">{RESULT_TEXT[r.result] ?? r.result}</div>
+              <div className="cc-result">{resultText(r.result)}</div>
               {c.note && <div className="cc-note">{c.note}</div>}
             </>
           ) : c.dice && !closing ? (
@@ -837,13 +846,13 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
     return (
       <div key={side} className={`cc-wd-side side-${side}`}>
         <div className={`cc-zone wd${over === zone ? (refuse ? ' refuse' : ' over') : ''}${acting ? ' mine' : ''}`} {...(acting ? { 'data-cc-zone': zone } : {})}>
-          <span className="cc-hint">{sideName(side)} · Withdraw{step === 'withdraw' && acting ? ': click a unit, then its Location' : ''}</span>
+          <span className="cc-hint">{t(step === 'withdraw' && acting ? 'panels.closeCombat.withdrawZonePick' : 'panels.closeCombat.withdrawZone', { side: sideName(side) })}</span>
           {inZone.map((id) => {
             const v = viewOf(id);
             return (
               <div key={id} className="cc-wd-unit">
                 {chips([id])}
-                {announced.forced.includes(id) && <span className="cc-lock">🔒 must Withdraw (A11.16)</span>}
+                {announced.forced.includes(id) && <span className="cc-lock">🔒 {t('panels.closeCombat.mustWithdrawLocked')}</span>}
                 {v && v.keeps.length > 1 && (
                   <span className="cc-keeps">
                     {v.keeps.map((k) => (
@@ -858,8 +867,8 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
           })}
           {ready.length > 0 && chips(ready)}
           {refuse && <span className="cc-illegal">{plain(refuse)}</span>}
-          {acting && step === 'announce' && !inZone.length && !refuse && <span className="cc-hint">drag a unit here to Withdraw from Melee (A11.2): -2 to every attack on it, +1 per unit covering</span>}
-          {acting && zoneUse === 'ambush' && <span className="cc-hint">Ambush Withdrawal (A11.41): drag a unit here to decline the CC; its Location is chosen on the map</span>}
+          {acting && step === 'announce' && !inZone.length && !refuse && <span className="cc-hint">{t('panels.closeCombat.withdrawHint')}</span>}
+          {acting && zoneUse === 'ambush' && <span className="cc-hint">{t('panels.closeCombat.ambushWithdrawHint')}</span>}
           {barred.length > 0 && (
             <div className="cc-barred">
               {barred.map((v) => (
@@ -873,7 +882,7 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
         </div>
         {(canSolo || soloers.length > 0) && (
           <div className={`cc-zone solo${over === `solo:${side}` ? ' over' : ''}`} {...(canSolo ? { 'data-cc-zone': `solo:${side}` } : {})}>
-            <span className="cc-hint">Attacks alone (A11.14)</span>
+            <span className="cc-hint">{t('panels.closeCombat.soloZone')}</span>
             {chips(soloers)}
           </div>
         )}
@@ -882,31 +891,31 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
   };
   const title =
     step === 'announce'
-      ? `${sideName(acting)} announces Withdrawals${views.some((v) => !v.soloWhy) ? ' and solo attacks' : ''}`
+      ? t(views.some((v) => !v.soloWhy) ? 'panels.closeCombat.announcesSolo' : 'panels.closeCombat.announces', { side: sideName(acting) })
       : step === 'withdraw'
       ? decision?.data?.['reason'] === 'infiltration'
-        ? `Infiltration: Original ${decision?.data?.['dr']}`
-        : `${sideName(acting)} withdraws`
+        ? t('panels.closeCombat.infiltration', { dr: String(decision?.data?.['dr']) })
+        : t('panels.closeCombat.withdraws', { side: sideName(acting) })
       : step === 'arrange'
-      ? `${sideName(acting)} arranges leaders`
+      ? t('panels.closeCombat.arranges', { side: sideName(acting) })
       : step === 'ambush'
-      ? 'Ambush?'
+      ? t('panels.closeCombat.ambushQuestion')
       : step === 'declare'
-      ? `${sideName(acting)} declares${sequential ? ' an attack' : ' attacks'}`
+      ? t(sequential ? 'panels.closeCombat.declaresOne' : 'panels.closeCombat.declares', { side: sideName(acting) })
       : step === 'escape'
-      ? `${sideName(acting)}: prisoners may try to escape (A20.55)`
+      ? t('panels.closeCombat.escapeTitle', { side: sideName(acting) })
       : step === 'escapeAttack'
-      ? `${sideName(acting)}: the escapers attack first (A20.55, A11.33)`
+      ? t('panels.closeCombat.escapeAttackTitle', { side: sideName(acting) })
       : step === 'captureChoice'
-      ? `${sideName(acting)} gives up one unit to the capture (A20.22)`
+      ? t('panels.closeCombat.captureChoiceTitle', { side: sideName(acting) })
       : step === 'guardChoice'
-      ? `${sideName(acting)} chooses the Guard (A20.5)`
+      ? t('panels.closeCombat.guardChoiceTitle', { side: sideName(acting) })
       : closing
       ? view.melee
-        ? 'Melee'
-        : 'Close Combat resolved'
-      : 'Rolling the dice';
-  const waiting = !mine && acting && !closing && !resolving ? (waitingOn ? `Waiting for ${sideName(waitingOn)}` : `${sideName(acting)} to decide`) : null;
+        ? t('panels.closeCombat.melee')
+        : t('panels.closeCombat.resolved')
+      : t('panels.closeCombat.rolling');
+  const waiting = !mine && acting && !closing && !resolving ? (waitingOn ? t('panels.closeCombat.waitingFor', { side: sideName(waitingOn) }) : t('panels.closeCombat.toDecide', { side: sideName(acting) })) : null;
   const ambushLine = (side: SideId) => {
     const r = view.ambush?.rolls[side];
     if (!r) return null;
@@ -915,7 +924,7 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
         <span className="cw">{sideName(side)}</span>
         <Die value={r.dr} />
         <span className="ct">
-          dr {r.dr}
+          {t('panels.closeCombat.ambushDr', { dr: r.dr })}
           {r.drm || r.notes.length ? ` ${signed(r.drm)} = ${r.dr + r.drm}` : ''}
           {r.notes.length ? ` (${r.notes.join(', ')})` : ''}
         </span>
@@ -927,21 +936,21 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
   if (picking && mine && unitOf(picking))
     return (
       <div className={`cc-pickbar side-${me}`} role="status">
-        <span className="kicker">Close Combat · {hexLabel(hex)}</span>
+        <span className="kicker">{t('panels.closeCombat.kicker', { hex: hexLabel(hex) })}</span>
         <span>
-          Choose where <b>{unitOf(picking)!.label}</b> {goers.find((c) => c.unit === picking)?.reason === 'street' ? 'returns' : 'withdraws'}: click a lit Location on the map (a building level by its handle).
+          {tx(goers.find((c) => c.unit === picking)?.reason === 'street' ? 'panels.closeCombat.chooseReturn' : 'panels.closeCombat.chooseWithdrawal', { unit: <b>{unitOf(picking)!.label}</b> })}
         </span>
         {error && <span className="cc-error">{error}</span>}
         <button className="ghost" onClick={() => onPick?.(null)}>
-          Back to the Close Combat
+          {t('panels.closeCombat.back')}
         </button>
       </div>
     );
   return (
-    <div className={`cc-overlay${session.phase === 'out' ? ' out' : ''}${animate ? '' : ' still'}`} role="dialog" aria-label="Close Combat">
+    <div className={`cc-overlay${session.phase === 'out' ? ' out' : ''}${animate ? '' : ' still'}`} role="dialog" aria-label={t('panels.closeCombat.title')}>
       <div className={`cc-panel side-${acting ?? view.attacker}`}>
         <div className="cc-head">
-          <span className="kicker">Close Combat · {hexLabel(hex)}</span>
+          <span className="kicker">{t('panels.closeCombat.kicker', { hex: hexLabel(hex) })}</span>
           <span className="cc-title">{title}</span>
           {waiting && <span className="cc-wait">{waiting}…</span>}
         </div>
@@ -949,7 +958,7 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
         {view.ambush && (
           <div className={`cc-ambush${view.ambush.ambusher ? ` sprung side-${view.ambush.ambusher}` : ''}`}>
             {sides.map(ambushLine)}
-            <span className="cc-verdict">{view.ambush.ambusher === undefined ? '' : view.ambush.ambusher ? `Ambush · ${sideName(view.ambush.ambusher)}` : 'No ambush'}</span>
+            <span className="cc-verdict">{view.ambush.ambusher === undefined ? '' : view.ambush.ambusher ? t('panels.closeCombat.ambushBy', { side: sideName(view.ambush.ambusher) }) : t('panels.closeCombat.noAmbush')}</span>
           </div>
         )}
 
@@ -963,27 +972,27 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
             )}
             {mine && step === 'escape' && (
               <div className={`cc-zone esc${over === `esc:${me}` ? ' over' : ''} mine`} data-cc-zone={`esc:${me}`}>
-                <span className="cc-hint">Escape: drag a prisoner here to try ({view.melee ? 'in Melee: no NTC' : 'its NTC is rolled at once'}, A20.55)</span>
+                <span className="cc-hint">{t(view.melee ? 'panels.closeCombat.escapeHintMelee' : 'panels.closeCombat.escapeHint')}</span>
                 {chips(Object.values(env.state.pieces).filter((p) => p.side === me && p.tags['escaping'] === true && p.loc.kind === 'hex' && p.loc.hex === hex).map((p) => p.id))}
               </div>
             )}
-            {mine && step === 'captureChoice' && <p className="cc-hint cc-banner">Capture at the Kill Number: click the unit you give up (a squad gives up one HS; ASLRB A20.22).</p>}
-            {mine && step === 'guardChoice' && <p className="cc-hint cc-banner">Prisoners taken: click the capturing unit that guards them (ASLRB A20.5). The one with most room guards them until you choose.</p>}
+            {mine && step === 'captureChoice' && <p className="cc-hint cc-banner">{t('panels.closeCombat.captureChoiceHint')}</p>}
+            {mine && step === 'guardChoice' && <p className="cc-hint cc-banner">{t('panels.closeCombat.guardChoiceHint')}</p>}
             {mine && (step === 'declare' || step === 'escapeAttack') && (
               <div className="cc-draft">
                 {groups.map(groupCard)}
                 {!sequential && step === 'declare' && (
                   <div className={`cc-group new${over === 'new' ? ' over' : ''}`} data-cc-zone="new">
-                    <span className="cc-hint">+ drop a unit here for another attack</span>
+                    <span className="cc-hint">{t('panels.closeCombat.newGroup')}</span>
                   </div>
                 )}
               </div>
             )}
-            {hthOn && !closing && <p className="cc-hint cc-banner cc-hth">{hthCounter(env.state.hexMarkers[hex]) && <img className="cc-hth-counter" src={markerImage(hthCounter(env.state.hexMarkers[hex])!) ?? undefined} alt="H-t-H" draggable={false} />}Hand-to-Hand (ASLRB J2.31): every attack here uses the red Kill Numbers while this Melee lasts; an armed, unpinned Gurkha attacking Infantry has -1 (A25.43).</p>}
-            {mine && step === 'arrange' && <p className="cc-hint">Drag a leader onto one of your squads: he attacks and defends with the unit he is stacked on (SK1 3.8).</p>}
+            {hthOn && !closing && <p className="cc-hint cc-banner cc-hth">{hthCounter(env.state.hexMarkers[hex]) && <img className="cc-hth-counter" src={markerImage(hthCounter(env.state.hexMarkers[hex])!) ?? undefined} alt={t('panels.closeCombat.hthAlt')} draggable={false} />}{t('panels.closeCombat.hth')}</p>}
+            {mine && step === 'arrange' && <p className="cc-hint">{t('panels.closeCombat.arrangeHint')}</p>}
             {withdrawText && <p className="cc-hint cc-banner">{withdrawText}</p>}
             {(zoneUse || announced.withdraw.length > 0 || announced.solo.length > 0) && <div className="cc-wd">{sides.map(withdrawZone)}</div>}
-            {step === 'ambush' && <p className="cc-hint">Each side rolls one die; three less than the other ambushes.</p>}
+            {step === 'ambush' && <p className="cc-hint">{t('panels.closeCombat.ambushHint')}</p>}
           </div>
           {pool(sides[1]!)}
         </div>
@@ -991,41 +1000,41 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
         <div className="cc-foot">
           {session.phase === 'linger' && (
             <button className="ghost" onClick={dismiss}>
-              Close
+              {t('panels.closeCombat.close')}
             </button>
           )}
           {error && <span className="cc-error">{error}</span>}
           {!error && lockErr && attacks.length > 0 && <span className="cc-error">{lockErr}</span>}
           {mine && step === 'arrange' && (
             <button className="primary" onClick={() => setError(run({ type: 'cc.arranged' }))}>
-              Leaders arranged
+              {t('panels.closeCombat.leadersArranged')}
             </button>
           )}
           {mine && step === 'announce' && (
             <>
               {!error && plain(check({ type: 'cc.announced' })) && <span className="cc-error">{plain(check({ type: 'cc.announced' }))}</span>}
               <button className="primary" disabled={!!check({ type: 'cc.announced' })} onClick={() => setError(plain(run({ type: 'cc.announced' })))}>
-                Announcement done
+                {t('panels.closeCombat.announcementDone')}
               </button>
             </>
           )}
           {mine && step === 'withdraw' && (
             <button className="ghost" disabled={!!check({ type: 'cc.stay' })} title={plain(check({ type: 'cc.stay' })) ?? ''} onClick={() => setError(plain(run({ type: 'cc.stay' })))}>
-              {decision?.data?.['reason'] === 'infiltration' ? 'Stay and fight' : 'The rest stay'}
+              {t(decision?.data?.['reason'] === 'infiltration' ? 'panels.closeCombat.stayAndFight' : 'panels.closeCombat.restStay')}
             </button>
           )}
           {mine && step === 'escape' && (
             <button className="primary" onClick={() => setError(plain(run({ type: 'escape.done' })))}>
-              No more tries
+              {t('panels.closeCombat.noMoreTries')}
             </button>
           )}
           {mine && step === 'escapeAttack' && (
             <>
               <button className="ghost" onClick={() => setError(plain(run({ type: 'escape.done' })))}>
-                No escape attack
+                {t('panels.closeCombat.noEscapeAttack')}
               </button>
               <button className="primary" disabled={!!lockErr || !escapeAttack} onClick={lockIn}>
-                Attack
+                {t('panels.closeCombat.attack')}
               </button>
             </>
           )}
@@ -1038,11 +1047,11 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
             <>
               {!sequential && (
                 <button className="ghost" onClick={everyone}>
-                  Everyone in
+                  {t('panels.closeCombat.everyoneIn')}
                 </button>
               )}
               <button className={attacks.length ? 'primary' : 'ghost'} disabled={!!lockErr} onClick={lockIn}>
-                {attacks.length ? (sequential ? 'Attack' : 'Lock in attacks') : sequential ? 'Pass' : 'No attack'}
+                {t(attacks.length ? (sequential ? 'panels.closeCombat.attack' : 'panels.closeCombat.lockIn') : sequential ? 'panels.closeCombat.pass' : 'panels.closeCombat.noAttack')}
               </button>
             </>
           )}
@@ -1057,20 +1066,20 @@ function Panel({ env, resolving, decision, owner, waitingOn, sideName, run, chec
 
 /** The odds of a prospective attack: "7 vs 4", the column, the DRM and why it could not be declared. */
 function Odds({ pv, ready, plain }: { pv: CcAttackPreview | null; ready: boolean; plain(m: string | null): string | null }) {
-  if (!pv || !ready) return <div className="cc-mid idle">vs</div>;
+  if (!pv || !ready) return <div className="cc-mid idle">{t('panels.closeCombat.vs')}</div>;
   const notes = pv.drmNotes.map((n) => n.label).filter(Boolean).join(', ');
   // Against a vehicle: a final DR under the attackers' CCV eliminates it, equal to it Immobilizes (SK4 3.8).
   if (pv.ccv)
     return (
       <div className="cc-mid">
         <div className="cc-fp">{pv.ccv.notes.join(', ')}</div>
-        <div className="cc-odds">CCV {pv.ccv.value}</div>
+        <div className="cc-odds">{t('panels.closeCombat.ccv', { ccv: pv.ccv.value })}</div>
         <div className="cc-math">
-          DRM {signed(pv.drm)}
+          {t('panels.closeCombat.drm', { drm: signed(pv.drm) })}
           {notes ? ` (${notes})` : ''}
         </div>
         <div className="cc-math">
-          final DR &lt; {pv.ccv.value} eliminates, = {pv.ccv.value} immobilizes
+          {t('panels.closeCombat.ccvKill', { ccv: pv.ccv.value })}
         </div>
         {pv.illegal && <div className="cc-illegal">{plain(pv.illegal)}</div>}
       </div>
@@ -1078,19 +1087,19 @@ function Odds({ pv, ready, plain }: { pv: CcAttackPreview | null; ready: boolean
   return (
     <div className="cc-mid">
       <div className="cc-fp">
-        {pv.attackFp} vs {pv.defenseFp}
+        {t('panels.closeCombat.fpVs', { attack: pv.attackFp, defense: pv.defenseFp })}
       </div>
       <div className="cc-odds">{oddsLabel(pv.odds)}</div>
       {pv.odds && (
         <div className="cc-math">
-          DRM {signed(pv.drm)}
+          {t('panels.closeCombat.drm', { drm: signed(pv.drm) })}
           {notes ? ` (${notes})` : ''}
         </div>
       )}
       {/* A final DR under the kill number eliminates, equal to it is Casualty Reduction (SK1 3.8). */}
       {pv.odds && (
         <div className="cc-math">
-          {pv.killNotes.length ? `${pv.killNotes.join(', ')}: ` : ''}final DR &lt; {pv.kill} eliminates, = {pv.kill} Casualty Reduction
+          {pv.killNotes.length ? t('panels.closeCombat.killNotes', { notes: pv.killNotes.join(', '), kill: pv.kill }) : t('panels.closeCombat.kill', { kill: pv.kill })}
         </div>
       )}
       {pv.fpNotes.map((n) => (

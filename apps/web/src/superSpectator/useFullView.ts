@@ -7,6 +7,7 @@ import { COL, ROOM_VIEWER, type FullViewDoc, type FullViewStepDoc } from '@asl/p
 import { db } from '../firebase';
 import type { Replay } from '../match/replayTimeline';
 import { foldFullView, fullViewStart } from './fullView';
+import { t } from '../i18n';
 
 export interface FullView {
   replay: Replay;
@@ -65,7 +66,7 @@ export function useFullView(matchId: string, scenario: ScenarioDef): FullView {
           }
           if (next.length === held.length) {
             // An undo may have taken the step back as it was read: the next mark settles it. Otherwise it is missing.
-            if (latest === m) throw new Error(`The full view's step ${held.length} could not be read`);
+            if (latest === m) throw new Error(t('superSpectator.useFullView.stepUnread', { step: held.length }));
             continue;
           }
           have = { steps: next, rewinds };
@@ -81,7 +82,7 @@ export function useFullView(matchId: string, scenario: ScenarioDef): FullView {
       doc(db, COL.matches, matchId, COL.views, ROOM_VIEWER),
       (snap) => {
         const d = snap.data() as FullViewDoc | undefined;
-        if (!d) return setError('This match has no full view yet.');
+        if (!d) return setError(t('superSpectator.useFullView.noFullView'));
         latest = d;
         setMark(d);
         void sync();
