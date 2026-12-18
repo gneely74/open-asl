@@ -12,8 +12,10 @@ import type { Competition } from './lobby';
  * 2: control.byTurn rows became { holders } objects (Firestore rejects arrays of arrays).
  * 3: dice gained `byType` (DRs by what they were rolled for), `dr` (single-die rolls) and `rof`; the report gained `fire`
  *    (attacks with and without effect per player turn). Older reports lack them.
+ * 4: casualties gained `gun` and `double` (full ASL Gun CVP, captures doubled); the report gained `exits` (Exit VP rows,
+ *    prisoners leaving with their Guard among them). Older reports lack them.
  */
-export const AAR_VERSION = 3;
+export const AAR_VERSION = 4;
 
 /** What a DR was rolled for: an IFT attack, To Hit, To Kill, a Morale Check, a Task Check, a rally, Close Combat, or anything else. */
 export type AarRollKind = 'IFT' | 'TH' | 'TK' | 'MC' | 'TC' | 'rally' | 'CC' | 'other';
@@ -158,9 +160,31 @@ export interface AarCasualty {
   kind: 'eliminated' | 'reduced' | 'captured' | 'released';
   leader?: boolean;
   vehicle?: boolean;
+  /** A Gun (full ASL: two CVP, ASLRB A26.212; captured, A26.222). */
+  gun?: boolean;
+  /**
+   * A capture doubled (full ASL): at the scenario's end for a prisoner still under guard or a Gun still captured
+   * (`end`, A20.1, A26.222), or at once for a prisoner killed by its own side's fire (`ownFire`, A20.54).
+   */
+  double?: 'end' | 'ownFire';
   /** In plain words: "KIA · 12 FP from L7, DR 3". */
   cause: string;
   cvp: number;
+}
+
+/** A unit that left the map through the exit area, and the Exit VP it scored for `side` (A26.23). */
+export interface AarExit {
+  side: string;
+  turn: number;
+  phase: string;
+  def: string;
+  label: string;
+  vp: number;
+  /** Full ASL: a prisoner that left with its Guard (`guard`, its label), its captor's Exit VP (A26.23). */
+  prisoner?: boolean;
+  guard?: string;
+  /** Its second row as the scenario ended: double exit VP (A26.23). */
+  double?: boolean;
 }
 
 export interface AarHighlight {
@@ -195,6 +219,8 @@ export interface AarDoc {
   fire?: AarFire;
   luck: AarLuck;
   casualties: AarCasualty[];
+  /** Absent before version 4, and when nothing exited. */
+  exits?: AarExit[];
   highlights: AarHighlight[];
   createdAt: Timestamp;
 }

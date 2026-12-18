@@ -2,12 +2,12 @@ import type { Action, Ctx, HexId, Piece, PieceId, QueryEnv, RuleModule, SideId }
 import { freshId } from './freshId';
 import { GAME_SETTLE_END, type GameSettleEndFn } from '../common/turn';
 import { RP, type FieldPromotionFn } from '../sk1/rally';
-import { byId, defOf, isVehicleDef, otherSide, personnelAt, statics, swHeldBy } from '../common/pieces';
+import { byId, defOf, hasLeftMap, isVehicleDef, otherSide, personnelAt, statics, swHeldBy } from '../common/pieces';
 import { locOf, locationAt, type LocId } from '../common/location';
 import { casualties } from '../sk1/scenario';
 import { isKnownTo } from '../sk1/known';
 import { P as MP, type CasualtyFn, type FailMcFn } from '../sk1/morale';
-import { T, isBroken, isPinned, mmc, pieceOf, setTags, smc } from '../sk1/status';
+import { T, gun, isBroken, isPinned, mmc, pieceOf, setTags, smc } from '../sk1/status';
 import { dropConcealment } from '../sk4/concealment';
 import { isConcealed } from '../sk4/status';
 
@@ -127,6 +127,8 @@ export interface CapturedEvent {
   /** A surrender to a building secured by Mopping Up (A12.153, A20.23), rather than the RtPh or Disrupted one (A20.21). */
   why?: 'mopUp';
   at: LocId;
+  /** Where its Guard stands, when not `at` (a surrender to an adjacent Guard, A20.21): the prisoner is placed there. */
+  guardAt?: LocId;
   /** Tags it keeps (a SMC's wounds). */
   tags: Piece['tags'];
 }
@@ -230,15 +232,15 @@ export function normalCvp(env: QueryEnv, p: Piece): number {
   const was = p.tags[WAS_DEF] as string | undefined;
   const d = was ? statics(env).counters[was] : defOf(env, p);
   if (!d) return 0;
-  if (d.kind === 'squad') return 2;
-  if (d.kind === 'hs' || d.kind === 'crew') return 1;
+  if (d.kind === 'squad' || d.kind === 'crew') return 2;
+  if (d.kind === 'hs') return 1;
   if (d.kind === 'leader') return 1 + Math.max(0, -d.leadership);
   return 0;
 }
 
-function ledger(ctx: Ctx, p: Piece, kind: 'captured' | 'released', vp: number, reason: string, defId = p.defId) {
+function ledger(ctx: Ctx, p: Piece, kind: 'captured' | 'released', vp: number, reason: string, defId = p.defId, double?: 'end') {
   if (!vp) return;
-  ctx.emit('sk1.casualty', { unit: p.id, side: p.side, kind, defId, vp, turn: ctx.state.turn, phase: ctx.state.phase, reason });
+  ctx.emit('sk1.casualty', { unit: p.id, side: p.side, kind, defId, vp, turn: ctx.state.turn, phase: ctx.state.phase, reason, ...(double ? { double } : {}) });
 }
 
 // ---------------------------------------------------------------------------------------------------- capture and release
@@ -261,7 +263,8 @@ export function capture(ctx: Ctx, unit: PieceId, guard: PieceId, how: CapturedEv
   // has it in hand, and a prisoner shares only its Guard's "?" (Q&A to A12.121 & A20.5). The loss goes first, so its stack
   // is made whole before the prisoner leaves it.
   if (isConcealed(p) && p.loc.kind === 'hex') dropConcealment(ctx, [unit], 'captured');
-  ctx.emit(CAPTURED_EVENT, { unit, guard, from, to, how, ...(why ? { why } : {}), at, tags: keep } satisfies CapturedEvent);
+  const guardAt = locOf(ctx.state, pieceOf(ctx, guard));
+  ctx.emit(CAPTURED_EVENT, { unit, guard, from, to, how, ...(why ? { why } : {}), at, ...(guardAt && guardAt !== at ? { guardAt } : {}), tags: keep } satisfies CapturedEvent);
   // A unit captured again (recaptured) was released before: its CVP go back to the captor.
   ledger(ctx, pieceOf(ctx, unit), 'captured', vp, why === 'mopUp' ? 'surrendered (Mopping Up, ASLRB A12.153)' : how === 'surrender' ? 'surrendered (ASLRB A20.21)' : 'captured (ASLRB A20.22)', from);
 }
@@ -301,6 +304,9 @@ export function settlePrisoners(ctx: Ctx): void {
     const cur = ctx.state.pieces[p.id];
     if (!cur || cur.loc.kind !== 'guarded') continue;
     const g = ctx.state.pieces[cur.loc.by];
+    // Off the map with their Guard (exited or escorted off a Friendly Board Edge): no Location, nobody to free them; they
+    // stay its prisoners for good (A20.53, A26.23).
+    if (g && hasLeftMap(g)) continue;
     const gLoc = g ? (g.loc.kind === 'hex' ? locOf(ctx.state, g) : null) : null;
     if (g && gLoc && g.side !== p.side && isArmedPersonnel(ctx, g)) continue;
     // The Guard is gone (eliminated, captured, no longer armed): where it last stood.
@@ -335,11 +341,8 @@ export function settlePrisoners(ctx: Ctx): void {
   // Unguarded prisoners with no enemy left in their Location are prisoners no more (A20.5).
   for (const p of Object.values(ctx.state.pieces).filter((x) => x.loc.kind === 'hex' && x.tags[PRISONER] === true).sort(byId)) {
     const loc = locOf(ctx.state, p)!;
-    if (!enemyIn(ctx, loc, p.side)) {
-      setTags(ctx, p.id, { [PRISONER]: null });
-      const held = heldCvp(ctx, p.id);
-      ledger(ctx, pieceOf(ctx, p.id), 'released', -held, 'no longer a prisoner (ASLRB A20.5)');
-    }
+    // "Should no enemy unit be in that Location, the unarmed units are no longer prisoners" (A20.5): freed, and said.
+    if (!enemyIn(ctx, loc, p.side)) free(ctx, p.id, loc, 'noEnemy');
   }
 }
 
@@ -472,12 +475,17 @@ export const aslPrisonersModule: RuleModule = {
       next!(ctx, unit, failedBy, reason);
     });
 
-    // A26.222: a prisoner's (or freed Unarmed unit's) normal CVP is the counter it was.
+    // A26.222: a prisoner's normal CVP is the counter it was (a captured crew two VP by side record, A20.5). A unit no
+    // longer a prisoner is worth the counter it now is: a released or escaped ex-crew still Unarmed is an Unarmed HS, one
+    // VP (Q&A to A20.5, A26.21 & A26.222: "No"), as A26.21 values a piece by what it is when eliminated, captured or exited.
     r.contribute({
       id: 'asl.prisoners.vp',
       query: 'vp.casualty',
       ref: 'ASLRB A26.222, A20.5',
-      when: ({ unit }, env) => env.state.pieces[unit]?.tags[WAS_DEF] !== undefined,
+      when: ({ unit }, env) => {
+        const p = env.state.pieces[unit];
+        return !!p && p.tags[WAS_DEF] !== undefined && isPrisoner(p);
+      },
       apply: (_v, { unit }, env) => normalCvp(env, pieceOf(env, unit)),
     });
 
@@ -486,8 +494,11 @@ export const aslPrisonersModule: RuleModule = {
       id: 'asl.prisoners.eliminated',
       event: 'piece.eliminated',
       handler(ctx, ev) {
-        const held = heldCvp(ctx, ev.payload.id);
-        if (held) ledger(ctx, pieceOf(ctx, ev.payload.id), 'released', -held, 'a prisoner eliminated: normal CVP instead (ASLRB A26.222)');
+        const p = ctx.state.pieces[ev.payload.id];
+        // A captured Gun's capture is asl/victory's (booked to the side it was captured from).
+        if (!p || gun(ctx, p)) return;
+        const held = heldCvp(ctx, p.id);
+        if (held) ledger(ctx, p, 'released', -held, 'a prisoner eliminated: normal CVP instead (ASLRB A26.222)');
       },
     });
 
@@ -580,7 +591,7 @@ export const aslPrisonersModule: RuleModule = {
       next?.(ctx);
       for (const p of allPrisoners(ctx)) {
         const held = heldCvp(ctx, p.id);
-        if (held > 0) ledger(ctx, p, 'captured', held, 'still under guard at the end of the scenario: double (ASLRB A20.1)', (p.tags[WAS_DEF] as string | undefined) ?? p.defId);
+        if (held > 0) ledger(ctx, p, 'captured', held, 'still under guard at the end of the scenario: double (ASLRB A20.1)', (p.tags[WAS_DEF] as string | undefined) ?? p.defId, 'end');
       }
     });
 
@@ -683,6 +694,7 @@ function needsSettling(env: QueryEnv): boolean {
     if (p.loc.kind === 'guarded') {
       if (pending.has(p.id)) continue;
       const g = env.state.pieces[p.loc.by];
+      if (g && hasLeftMap(g)) continue;
       if (!g || g.loc.kind !== 'hex' || g.side === p.side || !isArmedPersonnel(env, g) || guardRoom(env, g) < 0) return true;
     } else if (p.loc.kind === 'hex' && p.tags[PRISONER] === true) {
       if (!enemyIn(env, locOf(env.state, p)!, p.side)) return true;

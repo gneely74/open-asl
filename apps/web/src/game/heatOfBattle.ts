@@ -1,5 +1,5 @@
 import type { Decision, HexId, Piece, PieceId, QueryEnv, SideId } from '@asl/engine';
-import { HARDEN_DECISION, actionIllegal, carriedBy, carrierOf, defLabel, defOf, directorIllegal, isHeroDef, isHeroic, locOf, statics, type FireMode, type HardenQuestion } from '@asl/rules';
+import { HARDEN_DECISION, actionIllegal, carriedBy, carrierOf, defLabel, defOf, directorIllegal, hexNamer, isHeroDef, isHeroic, locOf, statics, type FireMode, type HardenQuestion } from '@asl/rules';
 
 /*
  * Full ASL Heat of Battle in the app (ASLRB A15.1–A15.5, A17.2): the Battle Hardening question on the unit's wheel, a
@@ -45,7 +45,22 @@ export function hardenQuestion(env: QueryEnv, d: Decision | null | undefined, ow
   const q = d.data as unknown as HardenQuestion;
   const p = env.state.pieces[q.unit];
   if (!p || p.loc.kind !== 'hex') return null;
-  return { unit: q.unit, from: q.from, to: q.to, hex: p.loc.hex as HexId };
+  return { unit: q.unit, from: q.from, to: q.to, ...(q.cause ? { cause: q.cause } : {}), hex: p.loc.hex as HexId };
+}
+
+/**
+ * Why the unit is asked (ASLRB A15.1, A15.3), for the panel and the wheel: the resolution that asks waits for the answer,
+ * so the attack, the Original 2 and the Heat of Battle DR are not in the log yet. "4-6-7 in M4 rolled an Original 2 on
+ * its MC (IFT 1MC): Heat of Battle DR 5 +2 = 7, Battle Hardening."
+ */
+export function hardenCauseText(env: QueryEnv, q: HardenQuestion & { hex: HexId }): string {
+  const who = `${unitShort(env, env.state.pieces[q.unit])} in ${hexNamer(env)(q.hex)}`;
+  const c = q.cause;
+  if (!c) return `${who}: Battle Hardening (A15.3).`;
+  if (c.kind === 'other') return `${who}: ${c.why}.`;
+  const by = c.source.startsWith('rally') ? `its Rally DR (${c.source})` : `its MC (${c.source})`;
+  const dr = c.drm ? `${c.dr} ${c.drm > 0 ? '+' : '−'}${Math.abs(c.drm)} = ${c.final}` : `${c.final}`;
+  return `${who} rolled an Original 2 on ${by}: Heat of Battle DR ${dr}, Battle Hardening (A15.1, A15.3).`;
 }
 
 /** The label of the Battle Hardening a unit is offered: "4-4-7 → 4-5-8", "8-1 → 9-1" or "Fanatic" (A15.3, A10.8). */
@@ -64,7 +79,7 @@ export function hardenEntries(env: QueryEnv, d: Decision | null | undefined, own
       ? `It becomes Fanatic (Morale +1, ASLRB A10.8) and, if broken or pinned, rallies; no loftier status by another Battle Hardening (A15.3)`
       : `It is exchanged for an unbroken, unpinned ${counterShort(env, q.to)}${statics(env).counters[q.to]?.kind === 'leader' ? '' : ' of the same size'}, keeping its fire and move status (A15.3)`;
   return [
-    { label: hardenLabel(env, q), icon: '▲', action: accept, hint: what, why: check(accept) },
+    { label: hardenLabel(env, q), icon: '▲', action: accept, hint: `${hardenCauseText(env, q)} ${what}`, why: check(accept) },
     { label: 'Refuse Battle Hardening (A15.3)', icon: '✖', action: refuse, hint: 'Battle Hardening can be refused: the unit stays as it is (ASLRB A15.3)', why: check(refuse) },
   ];
 }

@@ -3,6 +3,7 @@ import { askCaptureChoiceNow } from './capture';
 import { byId, otherSide, personnelAt, swHeldBy } from '../common/pieces';
 import { adjacentLocs, hexOfLoc, isAt, isGroundLoc, locExists, locOf, locationAt, type LocId } from '../common/location';
 import { advanceTerms } from '../sk1/advance';
+import { CONTROL_UPDATED, controlDenies, controlGains, storedControl, type ControlUpdatedFn } from '../sk1/scenario';
 import {
   CCP,
   CC_DECLARE,
@@ -369,6 +370,17 @@ function withdrawUnits(ctx: Ctx, units: PieceId[], to: LocId, reason: WithdrawRe
   if (keep) for (const u of units) for (const w of swHeldBy(ctx.state, u).sort(byId)) if (!keep.includes(w.id)) {
     ctx.emit('piece.moved', { id: w.id, loc: locationAt(from) });
     dropped.push(w.id);
+  }
+  // Withdrawing after its Infiltration or Ambush DR eliminated every enemy unit in the Location, the side keeps Control
+  // of it (Q&A to A11.2 & A26.11): taken now, as the CC counter holds the Location's Control until the CC is over.
+  const takes =
+    (reason === 'infiltration' || reason === 'ambush') &&
+    units.some((u) => controlGains(ctx, pieceOf(ctx, u), isGroundLoc(from) ? 'hex' : 'location', null)) &&
+    !Object.values(ctx.state.pieces).some((p) => p.side !== side && isAt(p, from) && controlDenies(ctx, p, isGroundLoc(from) ? 'hex' : 'location', null));
+  if (takes) {
+    const prev = storedControl(ctx);
+    ctx.emit('sk1.control', { state: isGroundLoc(from) ? { ...prev, hexes: { ...prev.hexes, [fromHex]: side } } : { ...prev, locations: { ...(prev.locations ?? {}), [from]: side } } });
+    ctx.proc<ControlUpdatedFn>(CONTROL_UPDATED)(ctx);
   }
   let movers = [...units].sort();
   const was = new Map(movers.map((u) => [u, { broken: isBroken(pieceOf(ctx, u)), pinned: isPinned(pieceOf(ctx, u)) }]));

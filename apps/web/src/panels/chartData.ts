@@ -201,6 +201,16 @@ export const COMMISSAR: Bullet[] = [
   { lead: 'Berserk', text: 'every friendly Infantry unit in his Location goes berserk with him (not those immune to Heat of Battle). Never Replaced or Disrupted.', ref: 'A25.223, A25.221' },
 ];
 
+/** Full ASL only: Victory Points, capture and the end of the scenario (ASLRB A26.2-A26.23, A20.1, A20.53). */
+export const VICTORY_POINTS: Bullet[] = [
+  { lead: 'Infantry', text: 'a squad or crew two, a HS one, a leader one plus one per negative leadership modifier; a Reduction one.', ref: 'A26.211' },
+  { lead: 'Guns', text: 'a non-vehicular Gun two, dismantled too.', ref: 'A26.212' },
+  { lead: 'Vehicles', text: 'one, plus one for a MA neither malfunctioned nor disabled, plus one per five of its strongest AF (FRU), plus two for its inherent crew.', ref: 'A26.212, A26.213' },
+  { lead: 'Prisoners', text: 'their normal CVP to the captor while held; lost if they escape or are freed; double at the end if still under guard. An abandoned prisoner keeps its CVP but is not doubled.', ref: 'A26.222, A20.1, A20.53' },
+  { lead: 'Captured Gun', text: 'Recovered by the enemy: two CVP to the captor at once, lost if its owner Recovers it, double at the end; destroyed while captured, the captor keeps the normal two.', ref: 'A26.222' },
+  { lead: 'Exit', text: 'prisoners leaving through the exit area with their Guard are the captor’s Exit VP, double at the end. A Guard on its Friendly Board Edge may escort them off: no VP, still captured.', ref: 'A26.23, A20.53' },
+];
+
 export const LEADER_CREATION_DRM: Drm[] = [
   { group: 'drm' },
   { v: '−1', label: 'American, British or German', ref: 'SK1 5.3' },

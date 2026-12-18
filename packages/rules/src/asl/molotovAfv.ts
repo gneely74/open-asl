@@ -2,7 +2,7 @@ import type { Ctx, PieceId, QueryEnv, RuleModule } from '@asl/engine';
 import { defOf, hexOf, isPersonnelDef, isVehicleDef, otherSide, statics } from '../common/pieces';
 import { locOf, type LocId } from '../common/location';
 import type { IftResult } from '../common/statics';
-import { FP, attackFp, buildAttack, firerLos, iftColumn, partLoc, type FireAttackCtx, type FireDeclaration, type FireMode, type FireOutcome, type ResolveFireFn } from '../sk1/fire';
+import { FP, attackFp, buildAttack, firerLos, iftColumn, partLoc, type ApplyResultFn, type FireAttackCtx, type FireDeclaration, type FireMode, type FireOutcome, type FireVoidedFn, type ResolveFireFn } from '../sk1/fire';
 import { pieceOf, sw } from '../sk1/status';
 import { heightOf } from '../sk2/elevation';
 import { isHidden } from '../sk2/status';
@@ -55,7 +55,20 @@ import type { FtUnseenTarget } from '../sk3/infantryVsAfv';
  *   column (`asl.mol.noIft`). The DR is still the attack's for the rest: the FG has fired for all purposes (A22.611 via A22.612;
  *   A6.11), its weapons' breakdown, the Sniper (Q&A Q2; A14.1) and the halved Residual FP in Defensive First Fire (Q&A Q4; A8.2).
  *   Judged on what every seat sees (`molAfvAlone`): a "?" there counts as a unit, a hidden one does not (A12.1 footnote 18).
+ * - A hidden unit in that Location is one of the "other non-armored units" all the same: the normal IFT attack is made on it
+ *   (A22.612), at the attack's full FP and cowering on doubles as any IFT attack (A7.9). The owner works that out apart, "as
+ *   with all concealed/HIP units ... mentally" (A12.13 EX): what every seat sees stays as for a lone AFV (no IFT column, no
+ *   Cowering marks or ROF lost to it, the halved Residual FP), and only the hidden unit's own result reads the attack
+ *   unhalved and cowered (`UNSEEN_RESOLUTION`).
  */
+
+/**
+ * The attack contexts resolved for the hidden units beside an AFV that every seat sees alone (A22.612, A7.9, A12.13 EX):
+ * neither halved for a lone AFV nor spared Cowering. Each is a copy made for that resolution only.
+ */
+const UNSEEN_RESOLUTION = new WeakSet<FireAttackCtx>();
+/** The Original IFT DR of the MOL attack at an AFV being resolved, for its hidden units' own resolution. */
+const ORIGINAL_DR = new WeakMap<Ctx, [number, number]>();
 
 /** A MOL attack at an AFV with no other non-armored unit in its Location: the To Kill DR alone, no IFT attack (A22.612). */
 export const MOL_NO_IFT_EVENT = 'asl.mol.noIft';
@@ -188,7 +201,7 @@ export const aslMolotovAfvModule: RuleModule = {
       layer: 900,
       ref: 'ASLRB A22.612, A7.9',
       label: 'no IFT attack: the MOL To Kill DR alone',
-      apply: (v, { attack }, env) => (v > 0 && molAfvAlone(env, attack) ? 0 : v),
+      apply: (v, { attack }, env) => (v > 0 && !UNSEEN_RESOLUTION.has(attack) && molAfvAlone(env, attack) ? 0 : v),
     });
 
     // "The AFV must be predesignated as the specific target" (A22.612): a MOL attack may predesignate one, with its FG.
@@ -213,8 +226,23 @@ export const aslMolotovAfvModule: RuleModule = {
       query: 'fire.partFp',
       ref: 'Q&A to A22.612',
       label: '½ no non-armored unit attacked beside the AFV (Q&A to A22.612)',
-      when: ({ attack }, env) => !attack.residual && molAfvAlone(env, attack),
+      when: ({ attack }, env) => !attack.residual && !UNSEEN_RESOLUTION.has(attack) && molAfvAlone(env, attack),
       apply: (v) => v / 2,
+    });
+    // A hidden unit beside an AFV every seat sees alone takes the normal IFT attack (A22.612): its full FP, cowering on doubles
+    // (A7.9), on the attack's Original DR, resolved for it alone so that nothing any seat sees changes (A12.13 EX).
+    r.procedure<FireVoidedFn>(FP.voided, (next) => (ctx, attack, dice) => {
+      if (attack.molVsAfv !== undefined) ORIGINAL_DR.set(ctx, dice);
+      return next!(ctx, attack, dice);
+    });
+    r.procedure<ApplyResultFn>(FP.applyResult, (next) => (ctx, attack, column, finalDr, out) => {
+      if (attack.residual || attack.molVsAfv === undefined || UNSEEN_RESOLUTION.has(attack) || !attack.targets.length || !molAfvAlone(ctx, attack)) return next!(ctx, attack, column, finalDr, out);
+      const own: FireAttackCtx = { ...attack };
+      UNSEEN_RESOLUTION.add(own);
+      const dice = ORIGINAL_DR.get(ctx);
+      const shift = dice && dice[0] === dice[1] ? ctx.query('fire.cowerShift', { attack: own }, 0) : 0;
+      const col = iftColumn(ctx, attackFp(ctx, own), shift);
+      if (col !== null) next!(ctx, own, col, finalDr, out);
     });
 
     r.procedure<ResolveFireFn>(FP.resolve, (next) => (ctx, decl, mode: FireMode, opts) => {

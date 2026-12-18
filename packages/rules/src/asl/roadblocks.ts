@@ -14,6 +14,7 @@ import { ammoColumn } from '../sk2/ammo';
 import { OP, shotContext, toHitNumber, type ResolveHitFn, type ShotCtx } from '../sk2/ordnance';
 import { acrossObstacle, hasWa, hasWaOver } from './wallAdvantage';
 import { drNeeded, noteOriginalDr } from '../common/dice';
+import { hexName } from '../labels';
 
 /*
  * Roadblocks in play (ASLRB B29.2–B29.5; full ASL only: neither Starter Kit rulebook has them).
@@ -39,16 +40,21 @@ import { drNeeded, noteOriginalDr } from '../common/dice';
  *   (before or after that dot) is hit on the same Original To Hit DR against the roadblock's own number (the firer's DRM
  *   and its +2, none of the units'), and a KIA on the same IFT DR removes it (the B29.5 EX); with no Known enemy unit
  *   there the roadblock may be the shot's only target. Indirect Fire at either hex of the hexside: the IFT DR +2 vs the
- *   roadblock, the units there +1 (B9.34).
+ *   roadblock, the units there +1 (B9.34), less the firer's elevation advantage (B9.33 lowers
+ *   "the TEM of that wall/hedge hexside", which B9.34's +1 is against such fire); no FFMO while that TEM is above 0 (Q&A to
+ *   B9.34).
  * - Ordnance TEM (B29.3, C3.33, C3.7): on the Infantry Target Type the wall TEM is a To Hit DRM (each unit hit on its own
  *   number, C3.32), reversed on a Critical Hit; on a Direct Fire Area Target Type hit an IFT DRM, as for small arms.
  * - B9.21: a unit beneath an entrenchment and a non-adjacent Location no more than half a level above it do not see each other
  *   across a same-level wall hexside of its hex: such a unit is not attacked by that Direct Fire nor fires there.
  * - C8.31 (Q&A [VFTT #13] to B29.3 & C8.31): a roadblock is a wall for shaped-charge weapons, so a Panzerfaust may aim at
  *   Infantry receiving its TEM (an extension Location when the LOF crosses the extension).
- * - B9.36, D4.21: a vehicle subject to the wall TEM is HD to Direct Fire ordnance instead (`vehicleWallTem`, `asl/hullDown.ts`).
+ * - B9.36, D4.21: a vehicle subject to the wall TEM is HD to Direct Fire ordnance instead (`vehicleWallTem`, `asl/hullDown.ts`);
+ *   against non-ordnance (an IFT attack on its crew) it receives the wall TEM, or its in-hex TEM, as any unit (B9.31), and
+ *   then no CE DRM on top (D5.31: "not cumulative with any positive TEM").
  * Not here: VBM (B29.4 "inclusive of vertices"), a SCW (LATW) against a roadblock (its HEAT is no HE
- * attack, B29.5), the elevation reduction (B9.33) of the Indirect Fire TEM.
+ * attack, B29.5), a vehicle's TEM against Indirect Fire at a roadblock (B9.34 names no vehicle case; it takes its in-hex
+ * TEM as before).
  */
 
 /** The roadblock records as hexside obstacles (B29.2): the hexside's two hexes, its level, its extension. */
@@ -80,6 +86,8 @@ export function roadblockBetween(env: QueryEnv, from: HexId, to: HexId): FortRec
 const knownTo = (c: FortRecord, side: SideId) => !!shownCounter(c, side);
 /** Still hidden from the other side: a unit crossing it pays nothing (A12.33). */
 const hiddenNow = (c: FortRecord) => c.hidden && !c.revealed;
+/** A hexside as players name it: "O9–P8" (`hexName`). */
+const sideName = (env: QueryEnv, a: HexId, b: HexId) => `${hexName(env, a)}–${hexName(env, b)}`;
 
 // ---------------------------------------------------------------- TEM (B29.3, B9.3, B9.31, B9.33, B9.42)
 
@@ -105,11 +113,17 @@ function crossingApplies(c: HexsideCrossing, targetHex: HexId, o: HexsideObstacl
   return (targetHex === o.a || targetHex === o.b) && c.vertexFrom === acrossObstacle(o, targetHex);
 }
 
-/** The wall TEM `unit` could claim against this attack: the best over its hexsides and firers, and whether against non-WA firers. */
+/**
+ * The wall TEM `unit` could claim against this attack: the best over its hexsides and firers, and whether against non-WA
+ * firers. A preview before the declaration (`losBlind`) reads it too, so the DRM it shows is the one the attack applies
+ * (the wall TEM and, for a vehicle, no CE DRM on top, D5.31): whether a line crosses a wall hexside tells nothing of what
+ * blocks it (A6.11). It leaves out a roadblock still hidden from the firing side (A12.33): that TEM is shown when claimed.
+ */
 function wallTems(env: QueryEnv, attack: FireAttackCtx, unit: Piece): WallTem[] {
-  if (attack.losBlind || !isGroundLoc(attack.target) || unit.loc.kind !== 'hex') return [];
+  if (!isGroundLoc(attack.target) || unit.loc.kind !== 'hex') return [];
   const hex = unit.loc.hex;
-  const obs = env.query('los.hexsides', {}, []).filter((o) => ((o.a === hex || o.b === hex) && levelOf(env, hex) === o.level) || o.extension.some((e) => e.hex === hex));
+  const unseen = attack.losBlind ? new Set(roadblocks(env).filter((c) => !knownTo(c, attack.side)).map((c) => c.id)) : null;
+  const obs = env.query('los.hexsides', {}, []).filter((o) => (((o.a === hex || o.b === hex) && levelOf(env, hex) === o.level) || o.extension.some((e) => e.hex === hex)) && !unseen?.has(o.id));
   if (!obs.length) return [];
   const base = heightOf(env, hex);
   const map = statics(env).map;
@@ -193,9 +207,10 @@ function wallTemDeltaNow(env: QueryEnv, attack: FireAttackCtx, unitId: PieceId):
 function wallTemCore(env: QueryEnv, attack: FireAttackCtx, unitId: PieceId): { delta: number; tem: number; o: HexsideObstacle | null; wa: boolean } {
   const p = pieceOf(env, unitId);
   // Beneath an entrenchment its +2 stands in for the hex TEM already (B27.3). A vehicle is HD to Direct Fire ordnance
-  // through the wall instead (B9.36, `asl/hullDown.ts`); its wall TEM against non-ordnance waits for MG fire at vehicles
-  // (A9.6), and its PRC never get one (B9.3).
-  if (isEntrenched(p) || isVehicleDef(defOf(env, p))) return { delta: 0, tem: 0, o: null, wa: false };
+  // through the wall instead (B9.36, `asl/hullDown.ts`); "if attacked by non-ordnance, the vehicle (but not its PRC)
+  // receives the wall TEM (or in-hex TEM)" (B9.36) as any unit does (B9.31): an IFT attack on its crew. A MG To Kill
+  // attack secures a hit on the To Hit Table, so it is ordnance there (A9.61, the Index's "Ordnance"). No PRC exist here.
+  if (isEntrenched(p) || (isVehicleDef(defOf(env, p)) && attack.ordnance)) return { delta: 0, tem: 0, o: null, wa: false };
   const walls = wallTems(env, attack, p);
   const hexTem = attack.snap ? 0 : Math.max(0, env.query('hex.tem', { hex: attack.target }, 0));
   const wa = p.loc.kind === 'hex' && walls.some((w) => !w.extension && hasWaOver(env, p, w.o));
@@ -292,7 +307,7 @@ export function unseenTargets(env: QueryEnv, attack: FireAttackCtx): PieceId[] {
 export function entrenchedFirerBlocked(env: QueryEnv, firer: PieceId, target: LocId): string | null {
   const p = env.state.pieces[firer];
   const o = p ? entrenchedWallBlock(env, p, target) : null;
-  return o ? `${firer} is beneath an entrenchment: it cannot see across the wall ${o.a}–${o.b} to a non-adjacent Location no higher than half a level above it (ASLRB B9.21)` : null;
+  return o ? `${firer} is beneath an entrenchment: it cannot see across the wall ${sideName(env, o.a, o.b)} to a non-adjacent Location no higher than half a level above it (ASLRB B9.21)` : null;
 }
 
 // ---------------------------------------------------------------- B29.5: HE against the roadblock; B9.34; the TEM on the To Hit DR
@@ -407,21 +422,49 @@ function thExtras(env: QueryEnv, sc: ShotCtx): { common: number; noFfmo: boolean
 }
 const ittShot = (sc: ShotCtx) => sc.shot.targetType === 'ITT' && isGroundLoc(sc.target) && sc.def.type !== 'MTR';
 
-/** B9.34: a unit in a hex of a roadblock hexside takes its TEM less one vs Indirect Fire, crossed or not, WA or not. */
-function indirectDelta(env: QueryEnv, attack: FireAttackCtx, unitId: PieceId): number {
-  const p = pieceOf(env, unitId);
-  if (!attack.ordnance?.indirect || !isGroundLoc(attack.target) || p.loc.kind !== 'hex' || p.loc.level || p.loc.sub) return 0;
-  if (isEntrenched(p) || isVehicleDef(defOf(env, p))) return 0;
-  const hex = p.loc.hex;
+/**
+ * B9.34: the TEM vs Indirect Fire in `hex` (ground level) from a hexside obstacle of it, crossed or not, WA or not: the
+ * wall's less one, less the firer's elevation advantage (B9.33 lowers "the TEM of that wall/hedge hexside"; the best for
+ * the target over `froms`); null when the hex has no such hexside. C2.6 keeps a mortar from firing at a target lower than
+ * it by more than the range, so the B9.33 part never reaches a mortar's shot today; it is the rule for any Indirect Fire.
+ */
+function hexIndirectTem(env: QueryEnv, hex: HexId, froms: LosEnd[]): number | null {
   // "Only one wall/hedge TEM can be applied ... regardless of the number of such features present in the target hex."
   const o = env.query('los.hexsides', {}, []).filter((x) => (x.a === hex || x.b === hex) && levelOf(env, hex) === x.level).sort((x, y) => y.tem - x.tem)[0];
-  if (!o) return 0;
-  const tem = Math.max(0, o.tem - 1);
+  if (!o) return null;
+  const map = statics(env).map;
+  const base = heightOf(env, hex);
+  const reds = froms.map((f) => Math.max(0, Math.floor(f.height - base) - map.distance(f.hex, hex)));
+  return Math.max(0, o.tem - 1 - (reds.length ? Math.min(...reds) : 0));
+}
+/** The B9.34 TEM `unit` takes against this Indirect Fire attack, or null. */
+function indirectTem(env: QueryEnv, attack: FireAttackCtx, unitId: PieceId): number | null {
+  const p = pieceOf(env, unitId);
+  if (!attack.ordnance?.indirect || !isGroundLoc(attack.target) || p.loc.kind !== 'hex' || p.loc.level || p.loc.sub) return null;
+  if (isEntrenched(p) || isVehicleDef(defOf(env, p))) return null;
+  return hexIndirectTem(env, p.loc.hex, attack.parts.map((part) => firerPoint(env, part.firer)).filter((f): f is LosEnd => !!f));
+}
+/** The DRM the B9.34 TEM changes for `unit`, relative to the in-hex TEM already applied. */
+function indirectDelta(env: QueryEnv, attack: FireAttackCtx, unitId: PieceId): number {
+  const tem = indirectTem(env, attack, unitId);
+  if (tem === null || !attack.ordnance) return 0;
+  const p = pieceOf(env, unitId);
   // In woods the Air Burst applies "even if the unit has WA (but is combined with wall TEM if applicable)"; otherwise the
   // wall TEM is not cumulative with in-hex TEM (B9.31): with WA in place of it, without WA the better of the two.
   if (attack.ordnance.airBurst) return tem;
   const hexTem = Math.max(0, env.query('hex.tem', { hex: attack.target }, 0));
   return hasWa(env, p) ? tem - hexTem : Math.max(0, tem - hexTem);
+}
+/**
+ * A mortar's shot at a hex where its units take a B9.34 TEM above 0: no FFMO on its To Hit DR (Q&A to B9.34: moving
+ * Infantry claiming the +1 wall TEM vs a mortar is not subject to FFMO, "even if the mortar's LOF does not cross the wall
+ * hexside"); at 0 after the firer's elevation FFMO applies (B9.33).
+ */
+function indirectNoFfmo(env: QueryEnv, sc: ShotCtx): boolean {
+  if (sc.def.type !== 'MTR' || !isGroundLoc(sc.target) || hexOfLoc(sc.target) !== sc.target) return false;
+  const from = sc.loc ?? sc.hex;
+  const tem = hexIndirectTem(env, hexOfLoc(sc.target), [{ hex: hexOfLoc(from), height: heightOf(env, from) }]);
+  return !!tem && tem > 0;
 }
 
 /** A hidden roadblock of the hex whose TEM a unit there claimed is revealed (A12.33). */
@@ -456,7 +499,7 @@ export const aslRoadblocksModule: RuleModule = {
       label: ({ attack, unit }, env) => {
         const w = wallTemDelta(env, attack, unit);
         if (!w.o) return w.wa ? 'claiming Wall Advantage: no in-hex TEM (B9.31)' : '';
-        return `${w.delta >= 0 ? '+' : ''}${w.delta} ${w.wa ? 'wall TEM with Wall Advantage' : 'wall TEM'} (roadblock ${w.o.a}–${w.o.b}, +${w.tem} in place of the in-hex TEM)`;
+        return `${w.delta >= 0 ? '+' : ''}${w.delta} ${w.wa ? 'wall TEM with Wall Advantage' : 'wall TEM'} (roadblock ${sideName(env, w.o.a, w.o.b)}, +${w.tem} in place of the in-hex TEM)`;
       },
       when: ({ attack, unit }, env) => wallTemDelta(env, attack, unit).delta !== 0 || (wallTemDelta(env, attack, unit).tem > 0 && !attack.ordnance && ffmoApplies(env, attack)),
       apply(v, { attack, unit }, env) {
@@ -465,6 +508,16 @@ export const aslRoadblocksModule: RuleModule = {
         const ffmo = w.tem > 0 && !attack.ordnance && ffmoApplies(env, attack) && !isPinned(pieceOf(env, unit)) ? 1 : 0;
         return v + w.delta + ffmo;
       },
+    });
+    // B9.36: a vehicle's crew receives the wall TEM against non-ordnance; "The CE DRM is not cumulative with any positive
+    // TEM" (D5.31), so with the wall TEM the CE DRM goes (as with a positive in-hex TEM, `ceDrmApplies`).
+    r.suppress<'fire.unitDrm'>({
+      id: 'asl.roadblock.noCe',
+      query: 'fire.unitDrm',
+      target: 'sk3.drm.ce',
+      ref: 'ASLRB B9.36, D5.31',
+      label: 'no CE DRM: the wall TEM applies (not cumulative with a positive TEM, D5.31)',
+      when: ({ attack, unit }, env) => isVehicleDef(defOf(env, pieceOf(env, unit))) && wallTemDelta(env, attack, unit).tem > 0,
     });
     // A8.26: the Residual FP left across the hexside is lowered by its TEM where it could have been claimed vs a firer.
     r.contribute({
@@ -537,7 +590,7 @@ export const aslRoadblocksModule: RuleModule = {
       apply(v, { ms, to }, env) {
         if (v || !ms.hex) return v;
         const c = roadblockBetween(env, ms.hex, to);
-        return c && knownTo(c, env.state.attacker) ? `No vehicle may cross a roadblock hexside (${ms.hex}–${to}; ASLRB B29.4)` : null;
+        return c && knownTo(c, env.state.attacker) ? `No vehicle may cross a roadblock hexside (${sideName(env, ms.hex, to)}; ASLRB B29.4)` : null;
       },
     });
     // A vehicle that tries to cross a roadblock it cannot know of is stopped and the roadblock revealed: no vehicle may
@@ -636,13 +689,13 @@ export const aslRoadblocksModule: RuleModule = {
         const here = mine.filter((c) => c.hex === hex);
         if (!here.length) {
           const across = mine.find((c) => acrossSide(statics(env).map, c.hex, c.hexside!) === hex);
-          return across ? `No Known enemy unit there; a Direct Fire attack on the roadblock is aimed at the centre dot of its counter's hex, ${across.hex} (ASLRB B29.5)` : v;
+          return across ? `No Known enemy unit there; a Direct Fire attack on the roadblock is aimed at the centre dot of its counter's hex, ${hexName(env, across.hex)} (ASLRB B29.5)` : v;
         }
         const sc = shotContext(env, shot, mode, side);
         if (sc.def.type === 'MTR') return v;
         if (sc.ammo !== 'HE') return `No Known enemy unit there, and only an HE attack can remove the roadblock (ASLRB B29.5)`;
         const o = roadblockObstacles(env).find((x) => x.id === here[0]!.id)!;
-        if (!here.some((c) => roadblockLineCrosses(env, c, sc.hex))) return `No Known enemy unit there; the line to the roadblock must cross its hexside ${o.a}–${o.b}, before or after the centre dot of ${hex} (ASLRB B29.5)`;
+        if (!here.some((c) => roadblockLineCrosses(env, c, sc.hex))) return `No Known enemy unit there; the line to the roadblock must cross its hexside ${sideName(env, o.a, o.b)}, before or after the centre dot of ${hexName(env, hex)} (ASLRB B29.5)`;
         return null;
       },
     });
@@ -654,11 +707,11 @@ export const aslRoadblocksModule: RuleModule = {
         const out = [...v];
         const known = heRoadblocks(env, sc).filter((x) => knownTo(x.c, sc.side));
         for (const { o, indirect } of known) {
-          if (indirect) out.push(`A hit also attacks the roadblock ${o.a}–${o.b}: the same IFT DR +2 (its TEM only), removed by a KIA; units there take +1 for it (ASLRB B29.5, B9.34)`);
+          if (indirect) out.push(`A hit also attacks the roadblock ${sideName(env, o.a, o.b)}: the same IFT DR +2 (its TEM only), removed by a KIA; units there take +1 for it (ASLRB B29.5, B9.34)`);
           else {
             const thn = toHitNumber(env, sc);
             const drm = roadblockThDrm(env, sc);
-            if (thn) out.push(`Also attacks the roadblock ${o.a}–${o.b}: hit on an original TH DR ≤ ${thn.th - drm} (its own +2 TEM, not the units' DRM), removed by a KIA on the same IFT DR (ASLRB B29.5)`);
+            if (thn) out.push(`Also attacks the roadblock ${sideName(env, o.a, o.b)}: hit on an original TH DR ≤ ${thn.th - drm} (its own +2 TEM, not the units' DRM), removed by a KIA on the same IFT DR (ASLRB B29.5)`);
           }
         }
         if (!known.length && sc.ammo === 'HE' && sc.def.type !== 'MTR' && sc.shot.targetType === 'ATT' && isGroundLoc(sc.target) && roadblocks(env).some((c) => c.hex === hexOfLoc(sc.target) && knownTo(c, sc.side)))
@@ -690,10 +743,11 @@ export const aslRoadblocksModule: RuleModule = {
       id: 'asl.roadblock.indirect',
       query: 'fire.unitDrm',
       ref: 'ASLRB B9.34, B29.5',
-      label: ({ attack, unit }, env) => `${indirectDelta(env, attack, unit) >= 0 ? '+' : ''}${indirectDelta(env, attack, unit)} roadblock TEM vs Indirect Fire (+1, in place of the in-hex TEM)`,
+      label: ({ attack, unit }, env) => `${indirectDelta(env, attack, unit) >= 0 ? '+' : ''}${indirectDelta(env, attack, unit)} roadblock TEM vs Indirect Fire (+${indirectTem(env, attack, unit)}, in place of the in-hex TEM)`,
       when: ({ attack, unit }, env) => indirectDelta(env, attack, unit) !== 0,
       apply: (v, { attack, unit }, env) => v + indirectDelta(env, attack, unit),
     });
+    r.suppress<'ordnance.thDrm'>({ id: 'asl.roadblock.th.noFfmoIndirect', query: 'ordnance.thDrm', target: 'sk2.th.ffmo', ref: 'ASLRB B9.34', label: 'no FFMO behind the roadblock (B9.34)', when: (sc, env) => indirectNoFfmo(env, sc) });
     // A hidden roadblock whose TEM went on the To Hit DR is revealed (A12.33).
     r.on<{ target: LocId; explain: { id: string }[] }>({
       id: 'asl.roadblock.thReveal',
@@ -747,7 +801,7 @@ export const aslRoadblocksModule: RuleModule = {
           continue;
         }
         if (dr === undefined) {
-          const roll = ctx.roll(`IFT vs roadblock ${o.a}–${o.b} (ASLRB B29.5)`);
+          const roll = ctx.roll(`IFT vs roadblock ${sideName(ctx, o.a, o.b)} (ASLRB B29.5)`);
           noteOriginalDr(ctx, roll, 'IFT', sc.side);
           dr = roll.total;
         }

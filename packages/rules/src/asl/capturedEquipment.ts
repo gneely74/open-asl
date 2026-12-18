@@ -349,7 +349,10 @@ export const aslCapturedEquipmentModule: RuleModule = {
       id: 'asl.capturedEquipment.thDrm',
       query: 'ordnance.thDrm',
       ref: 'ASLRB A21.12',
-      label: (sc, env) => `+${capturedOrdnanceThDrm(env, sc.weapon, sc.side)} captured ordnance (ASLRB A21.12)`,
+      label: (sc, env) => {
+        const drm = capturedOrdnanceThDrm(env, sc.weapon, sc.side);
+        return drm === 2 ? '+2 captured use' : `+${drm} captured ordnance (ASLRB A21.22)`;
+      },
       when: (sc, env) => isCapturedEquipment(env, sc.weapon, sc.side) && capturedOrdnanceThDrm(env, sc.weapon, sc.side) > 0,
       apply: (v, sc, env) => v + capturedOrdnanceThDrm(env, sc.weapon, sc.side),
     });

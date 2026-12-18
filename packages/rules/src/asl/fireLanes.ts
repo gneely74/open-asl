@@ -18,20 +18,32 @@ import { noteOriginalDr } from '../common/dice';
  *   (`FireDeclaration.fireLane`, one lane per MG, never a Fire Lane FG), by a Good Order SW MG not marked First/Final Fire, not
  *   malfunctioned, "manned by unpinned Infantry" (a lone SMC is not fully manned; two SMC are, Q&A [Hadady]), at a same-level
  *   (B.5) target within its Normal Range, never TPBF, with a Hex Grain (or Alternate Hex Grain, A9.221) through the MG's hex and
- *   the target hex. Also as a Snap Shot (the grain through the hex entered; Q&A [K33] to A8.15 & A9.22). The MG fires with no
+ *   the target hex. Also as a Snap Shot (the grain through the hex entered; Q&A [K33] to A8.15 & A9.22), and with Spraying Fire
+ *   (Q&A [K33] to A8.15, A9.22 & A9.5: "Yes, but the fire lane placement hex must contain a target unit"): the grain runs through
+ *   the Location holding the moving unit (A9.52: the other Location's only effect is Residual FP), and since the MG "is firing
+ *   within its Normal Range" at both Locations, both lie within it (read here: the spray fires at each). The MG fires with no
  *   ROF and is marked First Fire whatever its colored dr. No lane if that attack cowered, its LOS was blocked (Q&A [K33] to A6.11
- *   & A9.22) or the MG malfunctioned (A9.223).
+ *   & A9.22), the MG malfunctioned (A9.223), or the manning Infantry has no LOS to the centre dot of the target hex, as when the
+ *   attack was traced to a corner of a stack in Bypass (A4.34; Q&A [K33] to A9.22: "Is it possible to place a fire lane when you
+ *   take a shot at an enemy unit in bypass of a hex even if the firing unit does not have LOS to the center dot of the target
+ *   hex? No.").
  * - Placement (A9.22, A9.221) after the attack's result (the `fireLane` decision of its owner): a hex along that grain in or
  *   beyond the target hex; on an Alternate Hex Grain the side named (left/right) and the counter "in a hex with a hexspine that
  *   points directly back to the MG". It exerts FP in that hex's same-level Location and in every one between it and the MG,
  *   within the MG's Normal Range and in the LOS of its manning Infantry to the hex centre dot (Soft Hindrances never block it):
  *   "the FP column to the left of the FP column normally used by that MG's FP", doubled in the ADJACENT hex (A7.371 EX: a 7 FP
  *   HMG lays 4 FP). The counter may lie beyond Normal Range or a blocked hex, exerting nothing there (Q&A [K33]).
- * - Attack (A9.222): as Residual FP, after the Location's normal Residual FP, the lanes in order of their letters, before
- *   First Fire; each unit once per Location unless it later becomes more vulnerable (A8.2); "traced from its source": the Hard
+ * - Attack (A9.222): as Residual FP, after the Location's normal Residual FP, before First Fire; where two or more lanes would
+ *   attack, "each Fire Lane Residual FP attack must be resolved separately (in an order chosen by the firer), unless the first
+ *   eliminates all targets": their owner picks the next lane (the `fireLaneOrder` decision, on public facts only: the lanes,
+ *   their records and the moving stack), the last one attacks without asking; each unit once per Location unless it later
+ *   becomes more vulnerable (A8.2); "traced from its source": the Hard
  *   Hindrances between the MG and the Location are DRM, the Soft ones (brush, grain, SMOKE ...) are not; no CX, leader or hero
  *   DRM; never reduced by DRM (A8.26); no Cowering, no TPBF; not halved vs Dashing units (A4.63); "need not be made if [it]
  *   could cause no effect". An Original DR ≥ the MG's B# malfunctions it (A9.223, A8.221 EXC).
+ * - A unit in Bypass (A4.3, A4.34): the lane attacks it where it exerts FP, that is where the hex centre dot is in its manning
+ *   Infantry's LOS, even if the unit's own corner is out of that LOS, and with the obstacle's TEM as Residual FP has it (A8.2);
+ *   never where only the bypassed hexside is in that LOS (Q&A [K33] to A9.22 & A9.221).
  * - Alternate Hex Grain Snap Shot (A9.221): a unit crossing a hexside along the lane's LOF to enter or leave a Location where it
  *   exerts FP may be attacked there as a Snap Shot (no TEM, FFNAM or FFMO of the hex entered; its FP not halved), offered in the
  *   DEFENDER's First Fire decision against the in-hex attack (taken when he passes); NA if the lane already attacked that unit
@@ -43,9 +55,9 @@ import { noteOriginalDr } from '../common/dice';
  * - Pillboxes (B30.34; A8.22): a lane exerts its FP in the non-pillbox Location of a pillbox hex only.
  * - Impulse movement (A9.222; Q&A [K33]): a lane laid during a Human Wave Impulse's end also attacks that Impulse's other
  *   Locations in its path whose First Fire window has passed (`asl/humanWave.ts`); those still to come meet it as they open.
- * Not here: a lane from a spray (Q&A [K33] to A8.15, A9.22 & A9.5), Continuous Slopes, Bypass targets at a hexside out of LOS of the
- * centre, intersecting lanes resolved in an order of the firer's choice (letter order here), night, Bore Sighting, Ammunition
- * Shortage, Impulse movement of vehicles (Armored Assault, D14.33), CC Reaction Fire (no vehicle Overrun), the CE DRM of the facing toward the MG (D5.3).
+ * Not here: Continuous Slopes (no board has them), night, Bore Sighting, Impulse movement of vehicles (Armored Assault, D14.33),
+ * CC Reaction Fire (no vehicle Overrun), the CE DRM of the facing toward the MG (D5.3). Ammunition Shortage is
+ * `asl/ammoShortage.ts`'s.
  */
 
 export const FIRE_LANE_EXT = 'asl.fireLanes';
@@ -93,14 +105,27 @@ export interface SnapOffer {
   /** The lane Location the unit entered, where the in-hex attack is the alternative; null when it left the lane. */
   inHex: LocId | null;
 }
+/**
+ * The lanes' attacks at the moving stack's current expenditure while their owner orders them (A9.222): its Location, the
+ * lanes that have attacked there in this pass and the Snap Shot offers made with it. Cleared when the pass is done.
+ */
+export interface LaneOrder {
+  loc: LocId;
+  done: string[];
+  offers: SnapOffer[];
+}
 export interface LaneState {
   lanes: FireLane[];
   declared?: PieceId[];
   pending?: PendingLane[];
   offers?: SnapOffer[];
+  order?: LaneOrder;
 }
 export type FireLanePlaceAction = Action & { type: 'fireLane.place'; mg: PieceId; grain: LaneGrain; to: HexId };
 export type FireLaneSnapAction = Action & { type: 'fireLane.snap' | 'fireLane.inHex'; lane: string };
+/** The owner's next lane to attack where two or more would (A9.222). */
+export type FireLaneOrderAction = Action & { type: 'fireLane.next'; lane: string };
+export const FIRE_LANE_ORDER_DECISION = 'fireLaneOrder';
 
 export const laneState = (env: QueryEnv): LaneState => (env.state.ext[FIRE_LANE_EXT] as LaneState | undefined) ?? { lanes: [] };
 export const fireLanes = (env: QueryEnv): FireLane[] => laneState(env).lanes;
@@ -145,7 +170,6 @@ const holderOf = (env: QueryEnv, mg: PieceId): Piece | null => {
 export function mgLaneIllegal(env: QueryEnv, decl: FireDeclaration, mg: PieceId, mode: FireMode): string | null {
   if (env.state.phase !== 'MPh' || !moveState(env)) return 'A Fire Lane is declared only with Defensive First Fire at a moving unit (ASLRB A9.22)';
   if (mode !== 'first') return 'A Fire Lane comes only with an original Defensive First Fire attack, never Subsequent First Fire or FPF (ASLRB A9.22)';
-  if (decl.spray !== undefined) return 'A Fire Lane from Spraying Fire is not built here';
   if (!decl.sw.includes(mg) || !isSwMg(env, mg)) return `${mg}: only a SW MG firing in the attack lays a Fire Lane (ASLRB A9.22)`;
   const w = pieceOf(env, mg);
   if (isMalf(w)) return `${mg} is malfunctioned (ASLRB A9.22)`;
@@ -164,6 +188,9 @@ export function mgLaneIllegal(env: QueryEnv, decl: FireDeclaration, mg: PieceId,
   const dist = map.distance(hexOfLoc(from), hexOfLoc(decl.target));
   if (dist === 0) return 'No Fire Lane at TPBF (ASLRB A9.22)';
   if (dist > weaponRange(env, mg)) return `Beyond ${mg}'s Normal Range (${weaponRange(env, mg)}) (ASLRB A9.22)`;
+  // A spray fires at both Locations: the second within Normal Range too (A9.22 "is firing within its Normal Range", A9.5).
+  if (decl.spray !== undefined && map.distance(hexOfLoc(from), hexOfLoc(decl.spray)) > weaponRange(env, mg))
+    return `A spraying MG lays a Fire Lane only when both Locations lie within its Normal Range (${weaponRange(env, mg)}) (ASLRB A9.22, A9.5)`;
   if (heightOf(env, from) !== heightOf(env, decl.target)) return 'A Fire Lane needs a target at the MG\'s own level (ASLRB A9.22, B.5)';
   if (!laneGrains(env, hexOfLoc(from), hexOfLoc(decl.target)).length) return 'No Hex Grain or Alternate Hex Grain runs through the MG\'s hex and the target hex (ASLRB A9.22, A9.221)';
   return null;
@@ -215,6 +242,15 @@ export function computeLane(env: QueryEnv, p: PendingLane, grain: LaneGrain, to:
   return { side: p.side, mg: p.mg, crew: p.crew, from, grain, end: to, path, fp: col, locs, lof, hit: {} };
 }
 
+/**
+ * Whether the manning Infantry sees the centre dot of the target's Location (A9.22: the lane's LOS is traced to the hex centre
+ * dot; Q&A [K33] to A9.22: no lane from a shot at a unit in Bypass without a LOS to that dot). Soft Hindrances never block it.
+ */
+function centreInLos(env: QueryEnv, holder: Piece, target: LocId): boolean {
+  const from = locOf(env.state, holder);
+  return !!from && env.query('los.trace', { from, to: target }, { clear: true, hindrance: 0, parts: [] }).clear;
+}
+
 /** The placements open to the next pending lane, for `legal()`. */
 export function lanePlacements(env: QueryEnv): { mg: PieceId; grain: LaneGrain; to: HexId }[] {
   const p = laneState(env).pending?.[0];
@@ -246,28 +282,39 @@ function hardHindrance(env: QueryEnv, lane: FireLane, loc: LocId): number {
   return laneHindrances(env, lane, loc).reduce((s, p) => s + p.drm, 0);
 }
 
-/** Attack `units` in `loc` with a lane (A9.222), or as its Snap Shot at `snap` (A9.221). */
-function laneAttack(ctx: Ctx, laneId: string, loc: LocId, units: PieceId[], snap?: [HexId, HexId]) {
-  const ms = moveState(ctx);
-  const st = laneState(ctx);
-  const lane = st.lanes.find((l) => l.id === laneId);
+/**
+ * The attack lane `laneId` would make on `units` in `loc` now (A9.222), or as its Snap Shot at `snap` (A9.221); null when it
+ * makes none: no FP there, nothing it could affect ("need not be made if they could cause no effect"), or every unit already
+ * attacked there by it at a DRM no worse (A8.2).
+ */
+function lanePlan(env: QueryEnv, laneId: string, loc: LocId, units: PieceId[], snap?: [HexId, HexId]) {
+  const ms = moveState(env);
+  const lane = laneState(env).lanes.find((l) => l.id === laneId);
   const at = lane?.locs.find((l) => l.loc === loc);
-  if (!lane || !at || !ms) return;
+  if (!lane || !at || !ms) return null;
   const attack: FireAttackCtx = {
     mode: 'first',
     side: lane.side,
     target: loc,
     parts: [],
-    targets: units.filter((u) => ctx.state.pieces[u]?.loc.kind === 'hex'),
-    moving: movingInfo(ctx, ms),
-    hindrance: hardHindrance(ctx, lane, loc),
+    targets: units.filter((u) => env.state.pieces[u]?.loc.kind === 'hex'),
+    moving: movingInfo(env, ms),
+    hindrance: hardHindrance(env, lane, loc),
     residual: true,
     ...(snap ? { snap } : {}),
   };
-  if (attack.targets.length === 0 || attack.targets.every((unit) => ctx.query('fire.immune', { attack, unit }, false))) return;
-  const drmRes = ctx.explain('fire.drm', { attack }, 0);
+  if (attack.targets.length === 0 || attack.targets.every((unit) => env.query('fire.immune', { attack, unit }, false))) return null;
+  const drmRes = env.explain('fire.drm', { attack }, 0);
+  if (!snap && attack.targets.every((u) => lane.hit[`${loc}|${u}`] !== undefined && lane.hit[`${loc}|${u}`]! <= drmRes.value)) return null;
+  return { lane, at, attack, drmRes, ms };
+}
+
+/** Attack `units` in `loc` with a lane (A9.222), or as its Snap Shot at `snap` (A9.221). */
+function laneAttack(ctx: Ctx, laneId: string, loc: LocId, units: PieceId[], snap?: [HexId, HexId]) {
+  const plan = lanePlan(ctx, laneId, loc, units, snap);
+  if (!plan) return;
+  const { lane, at, attack, drmRes, ms } = plan;
   const drm = drmRes.value;
-  if (!snap && attack.targets.every((u) => lane.hit[`${loc}|${u}`] !== undefined && lane.hit[`${loc}|${u}`]! <= drm)) return;
   const roll = ctx.roll(`Fire Lane ${lane.id} ${at.fp} FP in ${loc}${snap ? ' (Snap Shot)' : ''}`);
   // The Fire Lane's owner makes its Residual FP attack (ASLRB A9.22, A14.1).
   noteOriginalDr(ctx, roll, 'IFT', lane.side);
@@ -370,6 +417,43 @@ function snapOffers(env: QueryEnv, units: PieceId[]): SnapOffer[] {
   return out;
 }
 
+/**
+ * The lanes still to attack the moving stack at this expenditure (A9.222), in letter order: the DEFENDER's lanes exerting FP in
+ * its Location, not offered as a Snap Shot, not yet made in this pass, that would attack now (`lanePlan`). Public facts only:
+ * the lanes and their records are shown to both sides, the moving stack is the mover's own.
+ */
+function dueLanes(env: QueryEnv, order: LaneOrder): FireLane[] {
+  const ms = moveState(env);
+  if (!ms?.hex || moveLoc(ms) !== order.loc) return [];
+  const units = firstFireTargets(env, ms);
+  return [...laneState(env).lanes]
+    .sort((a, b) => (a.id < b.id ? -1 : 1))
+    .filter((l) => l.side !== env.state.attacker && !order.offers.some((o) => o.lane === l.id) && !order.done.includes(l.id) && !!lanePlan(env, l.id, order.loc, units));
+}
+
+/** The lanes the owner may pick next in the `fireLaneOrder` decision (`d`, else the current one). */
+function orderChoices(env: QueryEnv, d?: { kind: string; data?: Record<string, unknown> }): string[] {
+  const dec = d ?? env.state.decisions[env.state.decisions.length - 1];
+  const order = laneState(env).order;
+  if (!dec || dec.kind !== FIRE_LANE_ORDER_DECISION || !order) return [];
+  return dueLanes(env, order).map((l) => l.id);
+}
+
+/**
+ * Lane `id`'s attack in the pass `order` (A9.222). False when it left nothing moving there ("unless the first eliminates all
+ * targets"): the pass is over and the flow has gone on.
+ */
+function laneNow(ctx: Ctx, order: LaneOrder, id: string): boolean {
+  const ms = moveState(ctx)!;
+  laneAttack(ctx, id, order.loc, firstFireTargets(ctx, ms));
+  checkLanes(ctx);
+  if (pruneAfterAttack(ctx)) return true;
+  const { order: _o, ...rest } = laneState(ctx);
+  setState(ctx, rest);
+  resumeFirstFire(ctx);
+  return false;
+}
+
 /** Resolve an offer: its Snap Shot, or (`inHex`) the attack in the Location entered. */
 function settleOffer(ctx: Ctx, o: SnapOffer, snap: boolean) {
   const st = laneState(ctx);
@@ -388,7 +472,7 @@ export const aslFireLanesModule: RuleModule = {
       type: 'asl.fireLane.state',
       apply(d, p) {
         const s = p.state;
-        if (!s.lanes.length && !s.declared?.length && !s.pending?.length && !s.offers?.length) delete d.ext[FIRE_LANE_EXT];
+        if (!s.lanes.length && !s.declared?.length && !s.pending?.length && !s.offers?.length && !s.order) delete d.ext[FIRE_LANE_EXT];
         else d.ext[FIRE_LANE_EXT] = s;
       },
     });
@@ -396,6 +480,7 @@ export const aslFireLanesModule: RuleModule = {
     r.event<{ lane: string; mg: PieceId; reason: string; unit?: PieceId }>({ type: 'asl.fireLane.cancelled', apply() {} });
     r.event<{ mg: PieceId; reason: string }>({ type: 'asl.fireLane.none', apply() {} });
     r.event<{ lane: string; mg: PieceId; dr: number }>({ type: 'asl.fireLane.malfunction', apply() {} });
+    r.event<{ lane: string; loc: LocId; lanes: string[] }>({ type: 'asl.fireLane.next', apply() {} });
 
     r.contribute({ id: 'asl.fireLane.illegal', query: 'fire.laneIllegal', ref: 'ASLRB A9.22', apply: (_v, { decl, mode }, env) => laneIllegal(env, decl, mode) });
     r.contribute({
@@ -454,7 +539,9 @@ export const aslFireLanesModule: RuleModule = {
               ? 'the MG malfunctioned'
               : !holder || isBroken(holder) || isPinned(holder)
                 ? 'its manning Infantry is no longer unpinned and Good Order'
-                : null;
+                : !centreInLos(ctx, holder, decl.target)
+                  ? 'its manning Infantry has no LOS to the centre dot of the target hex'
+                  : null;
         if (why) ctx.emit('asl.fireLane.none', { mg, reason: `${why} (ASLRB A9.22, A9.223)` });
         else pending.push({ mg, side: w!.side, target: decl.target, crew: [holder!.id, ...(decl.mgHelpers?.[mg] ? [decl.mgHelpers[mg]!] : [])] });
       }
@@ -498,26 +585,59 @@ export const aslFireLanesModule: RuleModule = {
     });
 
     // The lanes attack after the Location's normal Residual FP and before First Fire (A9.222); a crossing of an Alternate
-    // Hex Grain's LOF is offered as a Snap Shot first (A9.221).
+    // Hex Grain's LOF is offered as a Snap Shot first (A9.221). Where two or more would attack, their owner orders them.
     r.procedure<MoveHoldFn>(MOVE_BEFORE_FIRST_FIRE, (next) => (ctx) => {
       checkLanes(ctx);
       const ms = moveState(ctx);
       if (!ms?.hex || !laneState(ctx).lanes.length) return next!(ctx);
       const here = moveLoc(ms)!;
-      const units = firstFireTargets(ctx, ms);
-      const offers = snapOffers(ctx, units);
-      for (const l of [...laneState(ctx).lanes].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-        if (l.side === ctx.state.attacker || offers.some((o) => o.lane === l.id)) continue;
-        if (!l.locs.some((x) => x.loc === here)) continue;
-        laneAttack(ctx, l.id, here, units);
-        checkLanes(ctx);
-        if (!pruneAfterAttack(ctx)) {
-          resumeFirstFire(ctx);
+      const prior = laneState(ctx).order;
+      const order: LaneOrder = prior && prior.loc === here ? { ...prior } : { loc: here, done: [], offers: snapOffers(ctx, firstFireTargets(ctx, ms)) };
+      for (;;) {
+        const due = dueLanes(ctx, order);
+        if (due.length >= 2) {
+          // A real choice: the owner picks the next (the timeout takes them in letter order).
+          setState(ctx, { ...laneState(ctx), order });
+          const top = ctx.state.decisions[ctx.state.decisions.length - 1];
+          if (top?.kind === 'phase') ctx.popDecision(top.id);
+          ctx.pushDecision({ kind: FIRE_LANE_ORDER_DECISION, owner: due[0]!.side, deadlineClass: 'interrupt', data: { loc: here, lanes: due.map((l) => l.id) } });
           return true;
         }
+        const one = due[0];
+        if (!one) break;
+        order.done = [...order.done, one.id];
+        if (!laneNow(ctx, order, one.id)) return true;
       }
-      if (offers.length) setState(ctx, { ...laneState(ctx), offers });
+      const { order: _o, ...rest } = laneState(ctx);
+      setState(ctx, { ...rest, ...(order.offers.length ? { offers: order.offers } : {}) });
       return next!(ctx);
+    });
+    r.action<FireLaneOrderAction>({
+      type: 'fireLane.next',
+      decisionKinds: [FIRE_LANE_ORDER_DECISION],
+      legal: (env) => orderChoices(env).map((lane) => ({ type: 'fireLane.next' as const, lane })),
+      validate: (env, a) => (orderChoices(env).includes(a.lane) ? null : `Fire Lane ${a.lane} does not attack here now (ASLRB A9.222)`),
+      resolve(ctx, a, d) {
+        const order = laneState(ctx).order!;
+        ctx.popDecision(d.id);
+        ctx.emit('asl.fireLane.next', { lane: a.lane, loc: order.loc, lanes: orderChoices(ctx, d) });
+        const now: LaneOrder = { ...order, done: [...order.done, a.lane] };
+        setState(ctx, { ...laneState(ctx), order: now });
+        if (!laneNow(ctx, now, a.lane)) return;
+        // The rest of the pass, then what follows the lanes before First Fire (Infantry OVR, mandatory TPBF, A8.312).
+        if (ctx.proc<MoveHoldFn>(MOVE_BEFORE_FIRST_FIRE)(ctx)) return;
+        resumeFirstFire(ctx);
+      },
+    });
+    // A clock running out takes the lanes in letter order.
+    r.autoResolver({
+      id: 'asl.fireLane.order-timeout',
+      decisionKind: FIRE_LANE_ORDER_DECISION,
+      resolve: (env, d, reason) => {
+        if (reason !== 'timeout') return null;
+        const lane = orderChoices(env, d)[0];
+        return lane ? { type: 'fireLane.next', lane } : null;
+      },
     });
     for (const type of ['fireLane.snap', 'fireLane.inHex'] as const) {
       r.action<FireLaneSnapAction>({

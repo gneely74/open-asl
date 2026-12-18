@@ -39,6 +39,10 @@ export const TAG_LIFECYCLE: Record<string, 'playerTurn' | 'lasting'> = {
   heroSw: 'playerTurn',
   /** Full ASL (asl/heroes): the Game Turn a hero fired this Gun > 82mm, once per Game Turn (ASLRB A15.23); keyed by the turn. */
   heroGun: 'lasting',
+  /** Full ASL (asl/smcGuns): the crew-served Gun a second SMC fired with its SMC possessor this phase, which he may fire again with him (ASLRB A21.13); off as the phase ends. */
+  gunHelped: 'playerTurn',
+  /** Full ASL (asl/smcGuns): a mortar a lone SMC fired as a light mortar, a SW: no Intensive Fire or shot as a hero (ASLRB C5.6, A21.13, C9.2); off as a phase ends once its fire counter is off. */
+  firedLight: 'playerTurn',
   /** Full ASL (asl/humanWave): a Human Wave participant ('active' a HW Unit, 'ended' no longer one; ASLRB A25.23, A25.234); its +1 Morale and Lax last the Player Turn, off as its CCPh ends. */
   humanWave: 'playerTurn',
   /** Full ASL (asl/humanWave): the Range counter (ASLRB A25.2321); off when the unit takes its range to the HW Hex Grain back down, or as the MPh ends. */
@@ -87,6 +91,8 @@ export const TAG_LIFECYCLE: Record<string, 'playerTurn' | 'lasting'> = {
   /** Full ASL: the entrenchment an eliminated unit stood beneath, for the weapons it drops (ASLRB B27.13). */
   lastEnt: 'playerTurn',
   lastWire: 'playerTurn',
+  /** Full ASL: whether the enemy was told which counter an eliminated unit was (ASLRB A12.16). */
+  elimShown: 'lasting',
   /** Full ASL: Wall Advantage claimed, with the Location it was claimed in (ASLRB B9.32; lost on leaving it, B9.41). */
   wa: 'lasting',
   secretSw: 'lasting',
@@ -206,6 +212,11 @@ export const TAG_LIFECYCLE: Record<string, 'playerTurn' | 'lasting'> = {
   prisoner: 'lasting',
   /** Full ASL (asl/prisoners): the counter an Unarmed unit was (ASLRB A20.5, A20.551); off when it rearms. */
   wasDef: 'lasting',
+  /**
+   * Full ASL (asl/victory): the side a Gun was captured from (ASLRB A26.222); set by the enemy Recovery that changes its
+   * side, off when its owner Recovers it back or it is eliminated.
+   */
+  capturedFrom: 'lasting',
   /** Full ASL (asl/prisoners): the side that abandoned this prisoner (ASLRB A20.53); off when it rearms. */
   abandonedBy: 'lasting',
   /** Full ASL (asl/guards): a prisoner in the act of escape (ASLRB A20.4, A20.55); off as the CCPh ends. */

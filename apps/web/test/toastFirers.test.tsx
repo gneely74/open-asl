@@ -119,3 +119,33 @@ describe('a kept ROF is hard to miss (ASLRB A9.2, C2.24)', () => {
     expect(r.toast.ringTone).toBe('rof');
   });
 });
+
+describe('a "?" taken off the board is no casualty on the dice card (ASLRB A12.11)', () => {
+  it('a KIA on a concealed squad shows the squad eliminated and no chip, text or kill sound for its "?"', () => {
+    const { engine, state } = makeEngine({ pieces: [{ id: 'sq', def: 'ge.467', side: 'ge', hex: 'yM6' }], scenario: RU_VS_GE, startPhase: 'PFPh' });
+    const created = engine.createGame({ scenarioId: 'test', sides: state.sides, attacker: state.attacker, seed: 'test' });
+    reactAct(() => root!.render(createElement(Screen, { engine, state, log: created.events })));
+    const s = state.seq;
+    const after = {
+      ...state,
+      seq: s + 3,
+      pieces: {
+        ...state.pieces,
+        sq: { ...state.pieces['sq']!, loc: { kind: 'eliminated' } },
+        q: { id: 'q', defId: 'asl.cz', side: 'ge', loc: { kind: 'eliminated' }, tags: {} },
+      },
+    } as unknown as GameState;
+    const events = [
+      { seq: s + 1, type: 'dice.rolled', payload: { label: 'Fire attack on yM6', dice: [1, 1] } },
+      { seq: s + 2, type: 'piece.eliminated', payload: { id: 'sq', reason: 'IFT KIA' } },
+      { seq: s + 3, type: 'piece.eliminated', payload: { id: 'q', reason: 'lost' } },
+    ] as unknown as LoggedEvent[];
+    played.length = 0;
+    reactAct(() => root!.render(createElement(Screen, { engine, state: after, log: [...created.events, ...events] })));
+    reactAct(() => vi.advanceTimersByTime(5000));
+    const toast = seen!.history.find((t) => t.label.startsWith('Fire attack'));
+    expect(toast).toBeDefined();
+    expect(toast!.units.map((u) => [u.id, u.outcome])).toEqual([['sq', 'eliminated']]);
+    expect(played.filter((n) => n === 'hit.kia')).toHaveLength(1);
+  });
+});

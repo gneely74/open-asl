@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Engine, GameState, LoggedEvent, RuleModule } from '@asl/engine';
-import { CZ_DEF, CZ_DEF_ID, aslConcealmentModules, aslCoreModules, czAt, czHeight, isDummyStack, piecesModule, realConcealedAt, redactState, turnModule } from '../../src';
+import { CZ_DEF, CZ_DEF_ID, aslConcealmentModules, aslCoreModules, caseKPerUnit, czAt, czHeight, isDummyStack, piecesModule, realConcealedAt, redactState, turnModule } from '../../src';
 import { sk1CoreModules } from '../../src/sk1';
 import { sk2CoreModules } from '../../src/sk2';
 import { sk3CoreModules } from '../../src/sk3';
@@ -262,6 +262,48 @@ describe('A12.13, A12.121 EX ordnance at a Location of Known and concealed units
     expect(events(t, 'sk2.ordnance.shot')[0]).toMatchObject({ outcome: 'ch', caseK: { hit: true } });
     const attacks = events(t, 'sk1.fire.attack') as { ordnance?: { ch?: boolean } }[];
     expect(attacks.length).toBe(2);
+  });
+});
+
+describe('A12.13 with C3.331: the Area Target Type gives each type its own To Hit number too', () => {
+  // The 50mm mortar at four hexes on the Area Target Type: To Hit 7 (no TEM on an ATT To Hit DR, C3.331); the concealed
+  // 4-5-8's number is 5 (Case K, C6.2). C3.331 EX: "If its TH DR is low enough to hit the concealed squad it will also hit
+  // the other two squads".
+  const shoot = (dice: number[]) => {
+    const { engine, state } = bed(
+      [
+        { id: 'm1', def: 'ge.467', side: 'ge', hex: 'zK9' },
+        { id: 'm', def: 'ge.MTR', side: 'ge', heldBy: 'm1' },
+        { id: 'r1', def: 'ru.447', side: 'ru', hex: 'zK5' },
+        { id: 'r2', def: 'ru.458', side: 'ru', hex: 'zK5', tags: { concealed: true } },
+        cz('q1', 'ru', 'zK5'),
+      ],
+      { first: 'ge', phase: 'PFPh', dice, terrain: { zK5: { terrain: 'woods' } } },
+    );
+    return act(engine, state, { type: 'fire.ordnance', shot: { weapon: 'm', target: 'zK5', targetType: 'ATT' } } as never);
+  };
+  const hitUnits = (t: { events: unknown[] }) => events(t, 'sk2.ordnance.hit')[0]?.['units'];
+  it('a Final DR of 6 hits the Known 4-4-7 only; the concealed 4-5-8 is not attacked and keeps its "?"', () => {
+    const t = shoot([3, 3, 6, 6]);
+    expect(events(t, 'sk2.ordnance.shot')[0]).toMatchObject({ targetType: 'ATT', th: 7, outcome: 'hit', caseK: { th: 5, hit: false } });
+    expect(hitUnits(t)).toEqual(['r1']);
+    expect(t.state.pieces['r2']!.tags['concealed']).toBe(true);
+  });
+  it('a Final DR of 3 hits both, on one IFT DR', () => {
+    const t = shoot([2, 1, 6, 6]);
+    expect(events(t, 'sk2.ordnance.shot')[0]).toMatchObject({ outcome: 'hit', caseK: { th: 5, hit: true } });
+    expect(hitUnits(t)).toEqual(['r1', 'r2']);
+    expect(events(t, 'sk1.fire.attack')).toHaveLength(1);
+  });
+  it('an Original 2 is a Critical Hit on the Area Target Type, which may fall on the concealed unit once its number is met (C3.7)', () => {
+    const t = shoot([1, 1, 6, 6, 6, 6]);
+    expect(events(t, 'sk2.ordnance.shot')[0]).toMatchObject({ outcome: 'ch', caseK: { hit: true } });
+    // The Critical Hit goes to one unit of those it may reach (Random Selection, C3.71), the concealed one too.
+    expect(events(t, 'sk2.ordnance.hit').filter((h) => h['ch'] === true)).toHaveLength(1);
+    expect(events(t, 'sk2.ordnance.hit').flatMap((h) => h['units'] as string[]).sort()).toEqual(['r1', 'r2']);
+  });
+  it('per unit only on the Infantry and Area Target Types, never with SMOKE or WP (C6.2 EXC) nor on the Vehicle Target Type', () => {
+    expect([caseKPerUnit('ITT', 'HE'), caseKPerUnit('ATT', 'HE'), caseKPerUnit('ATT', 'SMOKE'), caseKPerUnit('ATT', 'WP'), caseKPerUnit('VTT', 'AP')]).toEqual([true, true, false, false, false]);
   });
 });
 

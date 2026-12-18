@@ -102,7 +102,9 @@
 .cas-table th.cvp { text-align: right; }
 .cas-table td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .cas-table td.when { white-space: nowrap; font: 600 12px var(--font-head); letter-spacing: .06em; color: var(--muted); }
-.cas-table td.unit { white-space: nowrap; }
+/* The counter and its name stay on one line; what follows (its SW, the row's kind) wraps, so the CVP column stays in view. */
+.cas-table td.unit { white-space: normal; min-width: 9em; }
+.cas-table td.unit b, .cas-table td.unit img, .cas-table td.unit .fallback { white-space: nowrap; }
 .cas-table td.unit img { width: 30px; height: 30px; border-radius: 3px; vertical-align: middle; margin-right: 8px; box-shadow: 0 1px 0 #000; }
 .cas-table td.unit .fallback { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 3px; margin-right: 8px; background: #e3d2a3; color: #111; font: 700 9px var(--font-head); vertical-align: middle; }
 .cas-table td.cvp { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }

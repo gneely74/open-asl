@@ -10,7 +10,7 @@ import { swHeldBy } from '../common/pieces';
 import { locOf } from '../common/location';
 import { P as MP, eliminate, type CasualtyFn, type FailMcFn, type UnitFn } from '../sk1/morale';
 import { moveState } from '../sk1/moveState';
-import { type MoveState } from '../sk1/movement';
+import { doubleTiming, type MoveState } from '../sk1/movement';
 import { T, gun, isBroken, mmc, pieceOf, setTags, smc, sw, wounds } from '../sk1/status';
 import { FANATIC, isFanatic } from './fanatic';
 import { DISRUPTED } from './disruption';
@@ -96,7 +96,7 @@ export function createHero(ctx: Ctx, unit: PieceId, ev: HobEvent) {
   const ms = ctx.state.phase === 'MPh' ? moveState(ctx) : undefined;
   if (ms && ms.units.includes(unit)) {
     const full = ms as unknown as MoveState;
-    const allowance = full.doubleTime ? 8 : 6;
+    const allowance = doubleTiming(full, unit) ? 8 : 6;
     ctx.emit('sk1.move.state', { state: { ...full, units: [...full.units, id], allowance: { ...full.allowance, [id]: allowance }, spent: { ...full.spent, [id]: full.spent[unit] ?? 0 } } });
   }
   void ev;

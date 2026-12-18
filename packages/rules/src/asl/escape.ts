@@ -4,7 +4,7 @@ import { locOf, type LocId } from '../common/location';
 import { CCP, ccStateOf, type CcFn, type ResolveCcAttackFn } from '../sk1/closeCombat';
 import { inMelee, isBroken, mmc, pieceOf, setTags, smc } from '../sk1/status';
 import { pieceLabel } from '../labels';
-import { ESCAPING, PRISONER, WAS_DEF, guardOf, isArmedPersonnel, isUnarmedDef, rearm, setGuard, usNumber } from './prisoners';
+import { ESCAPING, PRISONER, WAS_DEF, guardOf, isArmedPersonnel, isPrisoner, isUnarmedDef, rearm, setGuard, usNumber } from './prisoners';
 
 /**
  * Escape (ASLRB A20.55, A11.33, A11.34, A20.551).
@@ -31,6 +31,15 @@ export const ESCAPE_DECISION = 'asl.escape';
 export const ESCAPE_EVENT = 'asl.escape.ntc';
 /** A prisoner set in its Guard's Location for this CCPh's escape (the Guard's id); off when it escapes or goes back. */
 export const ESCAPE_FROM = 'escapeFrom';
+
+/**
+ * A prisoner taking no part in combat: under guard or abandoned (A20.5, A20.53), not set out for this CCPh's escape nor in
+ * the act of it, nor in a Melee its escape left (A20.55: "Once Melee exists with a Guard, prisoners may attempt Withdrawal
+ * from Melee"). "A CC attack against a Guard does not affect its prisoners" (A20.54): such a prisoner is in no CC and holds
+ * no one in Melee.
+ */
+export const isNonCombatantPrisoner = (env: QueryEnv, p: Piece): boolean =>
+  isPrisoner(p) && p.tags[ESCAPING] !== true && p.tags[ESCAPE_FROM] === undefined && !(p.loc.kind === 'hex' && inMelee(env, locOf(env.state, p)));
 
 export interface EscapeData {
   loc: LocId;

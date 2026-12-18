@@ -46,8 +46,8 @@ import { terrainOf } from '../sk1/terrain';
  *   nor is an attack on the IFT's Vehicle line. Interdiction is a NMC, not an IFT DR: untouched.
  * - A5.2: friendly vehicles may share a Location (with the A5.12 penalty per vehicle beyond one); A5.132: a Vehicle Target
  *   Type miss by less than the vehicles there may hit another of them (`OP.resolveHit` below).
- * Not here (not in play): sewers and tunnels (A5.6, B8.2), PRC (A5.3), prisoners and their Guards (A20.51), Cavalry (A13.2),
- * Depressions, Steeples, Towers (B20.98, B31.21, B34.21).
+ * Prisoners never overstack (A20.51: a Guard's capacity is `asl/prisoners.ts`'s). Not here (not in play): sewers and tunnels
+ * (A5.6, B8.2), PRC (A5.3), Cavalry (A13.2), Depressions, Steeples, Towers (B20.98, B31.21, B34.21).
  */
 
 /** Stacking equivalents of a side's Personnel (A5.5): the squad-equivalents, plus a HS for each full five SMC. */

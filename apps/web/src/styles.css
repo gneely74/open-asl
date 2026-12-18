@@ -1813,6 +1813,9 @@ button.google:hover:not(:disabled) { filter: none; background: #f2f2f2; }
 .ledger-row .what { font-size: 13px; line-height: 1.3; }
 .ledger-row .meta { display: block; font-size: 11px; color: var(--muted); }
 .ledger-row .vp { font: 700 15px var(--font-head); color: var(--brass); }
+.ledger h4.ledger-group { margin: 10px 0 5px; font: 600 11px var(--font-head); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.ledger-row.struck .name, .ledger-row.struck .vp { text-decoration: line-through; opacity: 0.6; }
+.ledger .total .at-end { font-size: 11px; letter-spacing: 0.04em; text-transform: none; }
 @media (max-width: 640px) { .ledger { grid-template-columns: 1fr; } }
 .hex-readout .ctl { color: var(--side); }
 /* Rout Phase: why the routing unit may not step into the hex under the pointer, or that its rout may end there. */

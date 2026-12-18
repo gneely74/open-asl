@@ -47,6 +47,15 @@ export const emptyBook = (): LastSeenBook => ({ byPiece: {}, byLoc: {}, pieces: 
 const isStandIn = (p: Piece) => p.defId === UNKNOWN_DEF_ID;
 export const isUninspectedStandIn = (p: Piece | undefined): boolean => !!p && isStandIn(p) && p.tags[UNINSPECTED] === true;
 
+/**
+ * The blank counters beneath an enemy stand-in, as the pile and the stack card show them: the stack's height shows, not
+ * what is in it. The Starter Kit's "?" sits on the `counters` it hides (SK4 8.3.2); in full ASL a concealed stand-in's
+ * count is the stack's whole height, the "?" itself included (ASLRB A12.11), so one fewer lies beneath it; an uninspected
+ * stack's stand-in is only the counters beneath its top one (A12.16).
+ */
+export const blanksBeneath = (p: Piece, fullAsl: boolean): number =>
+  isStandIn(p) && typeof p.tags['counters'] === 'number' ? Math.max(0, (p.tags['counters'] as number) - (fullAsl && p.tags['concealed'] === true && !isUninspectedStandIn(p) ? 1 : 0)) : 0;
+
 /** The piece standing in the Location a piece is in: itself, or the unit holding or guarding it. */
 function rootOf(view: GameState, p: Piece): Piece {
   let cur = p;

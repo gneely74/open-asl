@@ -9,6 +9,7 @@ import {
   gun,
   vehicle,
   shotOutlook,
+  smcGunHelpers,
   p2d6,
   type TargetType,
   hexPixel,
@@ -307,7 +308,15 @@ export function ordnanceCheck(base: QueryEnv, engine: { env(s: GameState): Query
   const types: TargetType[] = enemyVehicle ? ['VTT', 'ITT', 'ATT'] : ['ITT', 'ATT'];
   let last: ReturnType<typeof shotOutlook> | null = null;
   for (const targetType of types) {
-    const o = shotOutlook(env, { weapon: spec.weapon, target: spec.target, targetType }, spec.mode, side);
+    // A Gun a SMC holds is fired the way a player could: alone if he may, else with a second SMC of his Location as a
+    // non-qualified MMC (ASLRB A21.13).
+    const shot = { weapon: spec.weapon, target: spec.target, targetType };
+    let o = shotOutlook(env, shot, spec.mode, side);
+    const helper = o.illegal ? smcGunHelpers(env, spec.weapon, spec.mode, side)[0] : undefined;
+    if (helper) {
+      const pair = shotOutlook(env, { ...shot, helper }, spec.mode, side);
+      if (!pair.illegal) o = pair;
+    }
     last = o;
     if (o.th === null) continue;
     const drm = o.drm + (los.clear ? los.hindrance : 0);

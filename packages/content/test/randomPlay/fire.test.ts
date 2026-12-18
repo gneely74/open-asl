@@ -171,7 +171,8 @@ describe('Spraying Fire in random play (ASLRB A9.5, A9.52, A8.24)', () => {
 
 describe('MG rules in random play (ASLRB A9.21, A9.22-A9.223, A9.73, A9.8)', () => {
   /**
-   * T1 and T5, weighted toward Fire Lanes (declared with Defensive First Fire, every placement `legal()` lists), deliberate
+   * T1 and T5, weighted toward Fire Lanes (declared with Defensive First Fire, a spray's too, every placement `legal()` lists,
+   * the owner's order where lanes cross), deliberate
    * malfunctions and dm conversions, and toward moving stacks into the enemy's sight. Counts lanes laid, lane attacks, lane
    * cancellations, fixed arcs, malfunctions and conversions; every offered action must be accepted, every Player Turn boundary
    * clean (no Fire Lane record survives its MPh, every new tag listed in TAG_LIFECYCLE).
@@ -183,7 +184,7 @@ describe('MG rules in random play (ASLRB A9.21, A9.22-A9.223, A9.73, A9.8)', () 
       if (a.type === 'fort.place') return 400;
       if (a.type === 'rout.volBreak') return 0;
       if ((a['decl'] as { fireLane?: string[] } | undefined)?.fireLane) return 400;
-      if (a.type === 'fireLane.place' || a.type === 'fireLane.snap' || a.type === 'fireLane.inHex') return 10;
+      if (a.type === 'fireLane.place' || a.type === 'fireLane.snap' || a.type === 'fireLane.inHex' || a.type === 'fireLane.next') return 10;
       if (a.type === 'sw.malfunction') return 2;
       if (a.type.startsWith('dm.')) return 6;
       if (isSearchOption(a) || isSpray(a) || a.type === 'fire.opportunity') return 0;
@@ -221,6 +222,7 @@ describe('MG rules in random play (ASLRB A9.21, A9.22-A9.223, A9.73, A9.8)', () 
             for (const e of events) {
               if (e.type === 'asl.fireLane.placed') bump('lanePlaced');
               if (e.type === 'asl.fireLane.cancelled') bump('laneCancelled');
+              if (e.type === 'asl.fireLane.next') bump('laneOrder');
               if (e.type === 'sk1.fire.attack' && JSON.stringify(e.payload).includes('Fire Lane ')) bump('laneAttack');
               if (e.type === 'piece.tagged' && (e.payload as { tags: Record<string, unknown> }).tags['mgCa'] !== undefined && (e.payload as { tags: Record<string, unknown> }).tags['mgCa'] !== null) bump('mgCa');
             }

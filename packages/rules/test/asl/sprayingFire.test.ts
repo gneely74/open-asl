@@ -207,6 +207,16 @@ describe('A7.34 squad Spraying Fire', () => {
     expect(check(engine, state, fire([], ['lmg'], 'uH3', 'uI4'))).toBeNull();
   });
 
+  it('a squad without the underlined Range and without a MG is refused with no word of a MG (A1.22, A7.34)', () => {
+    const { engine, state } = game([
+      { id: 'p', def: 'ge.447', side: 'ge', hex: 'uG5' },
+      { id: 'r1', def: 'ru.447', side: 'ru', hex: 'uH3' },
+    ]);
+    const why = check(engine, state, fire(['p'], [], 'uH3', 'uI4'));
+    expect(why).toMatch(/no underlined Range, ASLRB A1\.22, A7\.34\)$/);
+    expect(why).not.toMatch(/MG/);
+  });
+
   it('AFPh: halved, halved again, +1 Assault Fire within Normal Range only (A7.36; Q&A [K33-ARE]: a 6-6-6 sprays 3 FP per hex)', () => {
     const { engine, state } = game(
       [

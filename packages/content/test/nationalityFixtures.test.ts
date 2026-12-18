@@ -164,6 +164,32 @@ describe('T24 Full ASL Test Bed: Russians (ASLRB A25.11, A25.2-A25.234)', () => 
     }
   });
 
+  it('commissar-rally: a unit his Rally all eliminates beneath the DD4 top counter, out of every German LOS, is named to neither the German nor a spectator: no counter in the ledger, no eliminated piece, no event; its CVP are kept (A25.222, A12.16)', () => {
+    let eliminated = 0;
+    for (const seed of ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8']) {
+      const b = build(SC, 'commissar-rally', seed);
+      const before = b.s;
+      const com = unit(b.s, 'ru', 'ru.L90c');
+      const t = b.engine.submit(b.s, { type: 'commissar.rallyAll', leader: com, side: 'ru', decisionId: b.engine.currentDecision(b.s)!.id } as Action);
+      const gone = t.events.filter((e) => e.type === 'piece.eliminated').map((e) => (e.payload as { id: PieceId }).id).filter((id) => t.state.pieces[id]?.tags['lastHex'] === 'uDD4');
+      if (!gone.length) continue;
+      eliminated += gone.length;
+      for (const viewer of ['ge', null] as const) {
+        const v = redactState(b.engine, t.state, viewer);
+        for (const id of gone) expect(v.pieces[id], `${viewer}: ${id}`).toBeUndefined();
+        const rows = (v.ext['sk1.casualties'] ?? []) as { kind: string; defId: string; vp: number; unit?: string }[];
+        const full = (t.state.ext['sk1.casualties'] ?? []) as { kind: string; vp: number }[];
+        expect(rows.map((r) => r.vp)).toEqual(full.map((r) => r.vp));
+        for (const r of rows.filter((x) => x.kind === 'eliminated')) expect(r).toMatchObject({ defId: '?' });
+        const evs = JSON.stringify(b.engine.redactTransition(viewer, (x) => redactState(b.engine, x, viewer), before, t.events as LoggedEvent[]));
+        // A unit beneath the top counter is named nowhere; the top counter (the broken 8-0, shown, A12.16) its rally DR names.
+        const shownBefore = redactState(b.engine, before, viewer).pieces;
+        for (const id of gone.filter((x) => !(x in shownBefore))) expect(evs, `${viewer}: ${id}`).not.toContain(id);
+      }
+    }
+    expect(eliminated, 'some Commissar rally eliminated a unit').toBeGreaterThan(0);
+  });
+
   it('commissar-rally: his Rally all first, the 9-1 refused, no DM; a failure is Replaced, Reduced or eliminated; the broken 8+1 must Self-Rally (A25.221, A25.222)', () => {
     let replaced = 0;
     for (const seed of ['r1', 'r2', 'r3', 'r4', 'r5', 'r6']) {

@@ -16,6 +16,9 @@ import {
   locOf,
   massacreTargets,
   noQuarterBy,
+  edgeName,
+  friendlyEdges,
+  friendlyEdgesAt,
   pieceLabel,
   prisonersOf,
   prisonersState,
@@ -33,6 +36,12 @@ import {
  */
 
 const short = (env: QueryEnv, p: Piece | undefined) => (p ? pieceLabel(env, p).replace(/^\S+ /, '') : '?');
+/** Pieces named as the log names them, with their nationality, alike ones counted: "2 Russian Unarmed squads, Russian Unarmed HS". */
+export function countedNames(env: QueryEnv, ps: Piece[]): string {
+  const n = new Map<string, number>();
+  for (const p of ps) n.set(pieceLabel(env, p), (n.get(pieceLabel(env, p)) ?? 0) + 1);
+  return [...n].map(([label, k]) => (k === 1 ? label : `${k} ${/ HS$/.test(label) ? label : `${label}s`}`)).join(', ');
+}
 
 export interface SurrenderReceiver {
   unit: PieceId;
@@ -152,6 +161,20 @@ export function prisonerEntries(env: QueryEnv, d: Decision | null | undefined, o
       if (hs.length >= 2) out.push({ label: 'Combine two prisoner HS into an Unarmed squad', icon: '⊕', action: { type: 'prisoners.exchange', units: [hs[0]!.id, hs[1]!.id] }, hint: 'Automatic (A20.51)' });
       for (const sq of ps.filter((p) => p.defId === UNARMED_SQUAD)) out.push({ label: `Split ${short(env, sq)} into two HS`, icon: '⊖', action: { type: 'prisoners.exchange', units: [sq.id] }, hint: 'Automatic (A20.51)' });
       out.push({ label: `Deploy ${short(env, g)} (Guard: automatic)`, icon: '⑂', action: { type: 'prisoners.guardDeploy', guard: g.id }, hint: 'An unbroken Guard squad Deploys into HS at any time, no NTC (A20.5); the prisoners stay above the first HS while it has room' });
+    }
+  }
+  // A20.53: a Guard escorts its prisoners off its side's Friendly Board Edge in the MPh or APh, not eliminated for the VC;
+  // greyed elsewhere with the engine's reason (not on that edge, not moving yet, its MF spent).
+  if (phase === 'MPh' || phase === 'APh') {
+    for (const g of here.filter((p) => p.side === owner && prisonersOf(env, p.id).length)) {
+      const edges = friendlyEdgesAt(env, owner, hex);
+      const edge = (edges.length ? edges : friendlyEdges(env, owner)).map(edgeName).join(' or ');
+      out.push({
+        label: `Escort prisoners off${edge ? ` (${edge} edge)` : ''}${here.filter((p) => p.side === owner && prisonersOf(env, p.id).length).length > 1 ? `: ${short(env, g)}` : ''}`,
+        icon: '⇥',
+        action: { type: 'escort.off', unit: g.id },
+        hint: `${short(env, g)} leaves the map with ${countedNames(env, prisonersOf(env, g.id))}: not eliminated for the Victory Conditions, and they stay captured, their CVP doubled at the end (A20.53, A26.221, A20.1)`,
+      });
     }
   }
   if (phase === 'PFPh' || phase === 'DFPh' || phase === 'AFPh') {

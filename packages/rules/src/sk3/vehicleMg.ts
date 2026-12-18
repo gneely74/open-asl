@@ -9,7 +9,7 @@ import { fireMarker, pieceOf, setTags, sw, vehicleIfe } from '../sk1/status';
 import { isWoodsRoad, terrainOf } from '../sk1/terrain';
 import { SPINES, caChangeDrm, inCoveredArc, nearestSpine, spineChange } from '../sk2/arc';
 import { OP, woodsBuildingOrRubble, type OrdnanceFireFn, type ShotCtx } from '../sk2/ordnance';
-import { ACQ_CLEAR, T2, caTurnedIllegal, coveredArc, ordnanceOf } from '../sk2/status';
+import { ACQ_CLEAR, acqClearOf, T2, caTurnedIllegal, coveredArc, ordnanceOf } from '../sk2/status';
 import type { VehicleDef } from '../common/statics';
 import { BOW_TURN, FIRED_PHASE, T3, crewCanAct, firePhaseKeyOf, firedThisPhase, inMotion, isCe, isWreck, stunWord, tcaOf, vcaOf, vehicle, type VehicleMgKind } from './status';
 import { recallPrepRefusal } from './recall';
@@ -369,7 +369,7 @@ export const vehicleMgModule: RuleModule = {
         if (v && turreted(ctx, v) && ctx.state.pieces[v.id]?.loc.kind === 'hex') setTags(ctx, v.id, { [ifeOf(ctx, id) ? FIRED_PHASE.ma : FIRED_PHASE.rmg]: firePhaseKeyOf(ctx) });
       }
       if (decl.sw.some((id) => vehicleMgOf(ctx, id)))
-        for (const id of decl.sw) if (ifeOf(ctx, id)) setTags(ctx, id, { ...ACQ_CLEAR, [T2.firedNonSmoke]: true });
+        for (const id of decl.sw) if (ifeOf(ctx, id)) setTags(ctx, id, { ...acqClearOf(pieceOf(ctx, id)), [T2.firedNonSmoke]: true });
       // A CMG fired at a different hex loses its MA's Acquisition (SK4 6.10; ASLRB C6.5 "or its CMG"); the BMG, AAMG
       // and RMG are named in neither.
       for (const id of decl.sw) {

@@ -28,7 +28,23 @@ import {
   shotOutlook,
   shotWeaponOf,
   statics,
+  smcGunHelpers,
+  smcGunHolder,
+  smcGunShotIllegal,
+  heroChoice,
+  heroWayIllegal,
+  smallMortar,
+  isHeroLike,
   vehicle,
+  attackFp,
+  buildAttack,
+  firstFireView,
+  ifeDeclaration,
+  iftColumn,
+  moveState,
+  movingInfo,
+  shotContext,
+  withoutSecrets,
   type AmmoKind,
   type FireMode,
   type HexGridMap,
@@ -37,6 +53,7 @@ import {
   type TargetType,
 } from '@asl/rules';
 import { latwToHit } from './counterNotes';
+import { targetDrmRange, targetOwnDrms } from './targetDrm';
 
 /** What an original To Hit DR can cost a LATW: a BAZ/PSK is removed on its X# (SK4 4.4.1), a PIAT malfunctions on its B10 (4.4.5), a PF fires once (4.4.2). */
 function latwRemoval(d: { type: string; b?: number; latw?: { x?: number } }): string {
@@ -79,7 +96,7 @@ export function spineToward(env: QueryEnv, gunHex: HexId, target: HexId, current
 }
 
 /** The Covered Arc change a shot at `target` needs: the new spine, or null when the target is already covered. */
-export function caChangeFor(env: QueryEnv, gunId: PieceId, target: HexId): number | null {
+export function caChangeFor(env: QueryEnv, gunId: PieceId, target: HexId, helper?: PieceId): number | null {
   const map = statics(env).map;
   const at = gunHexOf(env, gunId);
   const g = env.state.pieces[gunId];
@@ -87,8 +104,8 @@ export function caChangeFor(env: QueryEnv, gunId: PieceId, target: HexId): numbe
   const from = at ? map.hex(hexOfLoc(at)) : undefined;
   const to = map.hex(hexOfLoc(target));
   if (!from || !g || !to) return null;
-  // A Light Mortar or other SW has no Covered Arc to turn (SK4 4.5).
-  if (shotWeaponOf(env, g)?.light) return null;
+  // A Light Mortar or other SW has no Covered Arc to turn (SK4 4.5); nor a mortar a lone SMC fires as a light mortar (C9.2).
+  if (shotWeaponOf(env, g)?.light || env.query('ordnance.asLightMortar', { weapon: gunId, ...(helper !== undefined ? { helper } : {}) }, false)) return null;
   if (inCoveredArc(from.cube, coveredArc(g), to.cube)) return null;
   return nearestSpine(from.cube, coveredArc(g), to.cube);
 }
@@ -277,3 +294,140 @@ export type ThPreview = ShotOutlook;
 
 /** What a shot would need: the To Hit number, the DRM the engine would apply (hindrance apart) and the DR to beat. */
 export const thPreview = (env: QueryEnv, shot: OrdnanceShot, mode: FireMode, side: SideId, moving?: PieceId[]): ThPreview => shotOutlook(env, shot, mode, side, moving);
+
+/**
+ * The hints of a lined-up Gun's "Fire at this hex" and "Preview shot" entries. An IFE shot makes no To Hit DR: it attacks on
+ * the IFT like a MG (C2.29), and a Covered Arc change is a DRM on that IFT DR.
+ */
+export function gunShotHints(targetType: TargetType, turns: boolean): { fire: string; preview: string } {
+  if (targetType === 'IFE')
+    return {
+      fire: turns ? 'The target is outside the Covered Arc: the Gun turns first (a DRM on the IFT)' : "Attack this hex on the IFT with the Gun's IFE: no To Hit DR",
+      preview: 'Show FP, column and DRM in the panel first',
+    };
+  return { fire: turns ? 'The target is outside the Covered Arc: the Gun turns first (To Hit DRM)' : 'Roll To Hit against this hex', preview: 'Show the To Hit number and DRM in the panel first' };
+}
+
+/** An IFE shot as the composer shows it: an attack on the IFT, so FP, column and DRM, as the fire preview shows them. */
+export interface IfePreview {
+  illegal: string | null;
+  fp: number;
+  column: number | null;
+  /** The attack's DRM, and the range over the targets with each one's own (A5.131, A22.4). */
+  drm: number;
+  drmRange: { lo: number; hi: number };
+  parts: string[];
+}
+
+/**
+ * What an IFE shot would do (ASLRB C2.29; SK4 6.8): it is resolved on the IFT like a MG, through the ordinary fire
+ * procedure, with the declaration the engine builds for it (`ifeDeclaration`: the Gun alone, its Covered Arc change, the
+ * second SMC firing it with its holder). The same attack the resolution reads, before the LOS is checked (A6.11).
+ */
+export function ifePreview(env: QueryEnv, shot: OrdnanceShot, mode: FireMode, side: SideId, moving?: PieceId[]): IfePreview {
+  const illegal = env.query('ordnance.illegal', { shot, mode, side, ...(moving ? { moving } : {}) }, null);
+  const ms = moving ? moveState(env) : null;
+  const view = ms ? firstFireView(env, ms, shot.target) : null;
+  const sc = shotContext(env, shot, mode, side, moving ? { moving, ...(view ? { movingInfo: movingInfo(env, view) } : {}) } : {});
+  const decl = ifeDeclaration(env, shot, sc);
+  const attack = { ...buildAttack(env, decl, mode, side, moving, view ? movingInfo(env, view) : undefined), hindrance: 0, losBlind: true };
+  const fp = attackFp(env, attack);
+  // A secret DRM (an unrevealed fortified building) is never previewed, as for any fire.
+  const drm = withoutSecrets(env.explain('fire.drm', { attack }, 0));
+  return {
+    illegal,
+    fp,
+    column: iftColumn(env, fp),
+    drm: drm.value,
+    drmRange: targetDrmRange(env, attack, drm.value),
+    parts: [...drm.trace.filter((t) => !t.suppressedBy && t.label).map((t) => t.label!), ...targetOwnDrms(env, attack, drm.value)],
+  };
+}
+
+/**
+ * How a SMC possessing a crew-served weapon may fire it (ASLRB A21.13, C9.2), for the Gun's wheel entries:
+ * - `pair`: with a second SMC of his Location as a non-qualified MMC, "Fire (9-1 + 8-1, Non-Qualified)". `helpers` are those
+ *   who may; with several the second is picked on the map ("+ …" until then). Greyed with the engine's reason when none may.
+ * - `light`: a mortar of 82mm or less fired alone as if a light mortar, "Fire (as a light mortar: no Multiple ROF)".
+ * - `hero`: a hero's mortar of 82mm or less fired by him as a hero, beside the light-mortar way (ASLRB A15.23): "Fire (as a
+ *   hero: Non-Qualified, ROF less one)".
+ * Empty when no SMC possesses it, or a hero possesses any other Gun (he fires it alone as any manning unit, A15.23).
+ */
+export interface SmcGunWay {
+  kind: 'pair' | 'light' | 'hero';
+  label: string;
+  helpers: PieceId[];
+  disabled: boolean;
+  hint: string;
+}
+export function smcGunWays(env: QueryEnv, gunId: PieceId, mode: FireMode, side: SideId, engineWhy: string | null): SmcGunWay[] {
+  const holder = smcGunHolder(env, gunId);
+  if (!holder) return [];
+  const why = engineWhy ? humanize(env, engineWhy) : null;
+  // "9-1": the SMC's ratings, as the entry names him.
+  const short = (id: PieceId) => pieceLabel(env, env.state.pieces[id]!).replace(/^\S+ /, '').split(' ')[0]!;
+  if (isHeroLike(env, holder)) {
+    // A hero has two ways with a mortar ≤ 82mm (ASLRB A15.23, A21.13 EXC); any other Gun he fires as its crew would.
+    if (!heroChoice(env, gunId)) return [];
+    // Fired as a light mortar it is a SW until its fire counter comes off: no Gun shot as a hero (ASLRB C5.6, A21.13, C9.2).
+    const heroWhy = heroWayIllegal(env, gunId);
+    return [
+      { kind: 'light', label: 'Fire (as a light mortar: no Multiple ROF)', helpers: [], disabled: !!why, hint: why ?? `${short(holder.id)} fires it as if a light mortar: no Non-Qualified Use penalty, no Covered Arc, a leader may direct it; no Multiple ROF (ASLRB A21.13, C9.2)` },
+      { kind: 'hero', label: 'Fire (as a hero: Non-Qualified, ROF less one)', helpers: [], disabled: !!(why ?? heroWhy), hint: why ?? heroWhy ?? `${short(holder.id)} fires it as a hero, as if captured and fired by an enemy crew: red TH#, +2 To Hit, B# -2, Multiple ROF less one, its Covered Arc; no heroic DRM and no leader directs it (ASLRB A15.23, A21.11)` },
+    ];
+  }
+  const helpers = smcGunHelpers(env, gunId, mode, side);
+  const out: SmcGunWay[] = [];
+  if (smallMortar(gun(env, env.state.pieces[gunId]!)!))
+    out.push({ kind: 'light', label: 'Fire (as a light mortar: no Multiple ROF)', helpers: [], disabled: !!why, hint: why ?? `${short(holder.id)} alone fires it as if a light mortar: no Covered Arc, normal leadership, no Multiple ROF (ASLRB C9.2, A21.13)` });
+  const second = helpers.length === 1 ? short(helpers[0]!) : '…';
+  const pairWhy = helpers.length ? why : (why ?? (out.length ? 'No other SMC here may fire it with him (ASLRB A21.13)' : null));
+  if (helpers.length || !out.length)
+    out.push({
+      kind: 'pair',
+      label: `Fire (${short(holder.id)} + ${second}, Non-Qualified)`,
+      helpers,
+      disabled: !!pairWhy || !helpers.length,
+      hint:
+        pairWhy ??
+        (helpers.length > 1
+          ? `Two SMC fire it as a non-qualified MMC (ASLRB A21.13): then pick the second on the map (right-click his counter in the stack: ${helpers.map(short).join(', ')})`
+          : `${short(holder.id)} and ${second} fire it as a non-qualified MMC: non-qualified and captured penalties, no leadership DRM; both have used a SW this phase (ASLRB A21.13, A21.11, A21.12)${gun(env, env.state.pieces[gunId]!)?.ife ? `; its IFE on the IFT too, B# -2 and ROF one less (C2.29)` : ''}`),
+    });
+  return out;
+}
+
+/**
+ * The shots of one way a SMC fires his crew-served Gun, for the entry's menu (ASLRB A21.13, A15.23, C9.2): a light mortar's
+ * each directed by each leader beside it (C9.2); the pair's and the hero's as the Gun's own, the pair's IFE among them
+ * (C2.29 sets no crew condition on IFE). IFE is never Intensive Fire, so `intensive` leaves it out.
+ */
+export function smcWayShots(env: QueryEnv, gunId: PieceId, w: SmcGunWay, mode: FireMode, intensive: boolean): ShotOption[] {
+  if (w.kind === 'light') return directedShotOptions(env, gunId, shotOptions(env, gunId, mode));
+  return shotOptions(env, gunId, mode).filter((t) => t.type !== 'IFE' || (w.kind === 'pair' && !intensive));
+}
+
+/**
+ * The label of the wheel entry that fires a weapon now, for hints that point to it: a SMC's Gun is fired by its first
+ * live way ("Fire (9-1 + 8-1, Non-Qualified)", "Fire (as a light mortar: no Multiple ROF)", ASLRB A21.13, C9.2), any other
+ * weapon by "Fire <weapon>"; null when nothing fires it now. `engineWhy` is the engine's refusal of the weapon in this phase.
+ */
+export function fireEntryLabel(env: QueryEnv, weapon: PieceId, mode: FireMode, side: SideId, engineWhy: string | null): string | null {
+  if (engineWhy) return null;
+  if (smcGunHolder(env, weapon)) return smcGunWays(env, weapon, mode, side, null).find((w) => !w.disabled)?.label ?? null;
+  return `Fire ${pieceLabel(env, env.state.pieces[weapon]!).replace(/^\S+ /, '')}`;
+}
+
+/**
+ * The leaders of a lined-up Gun shot's Location for its "Directed by" picker, each with the engine's reason he may not
+ * direct it (null if he may). A SMC's Gun fired by two SMC, or by a hero as a hero, takes no leadership DRM (ASLRB A7.531,
+ * A21.13, A15.23), so every leader is greyed with that reason; a light mortar may be directed (C9.2).
+ */
+export function gunShotDirectors(env: QueryEnv, hex: HexId, shot: { gun: PieceId; targetType: TargetType; helpers?: PieceId[]; asHero?: true }, mode: FireMode, side: SideId): { id: PieceId; label: string; why: string | null }[] {
+  const helper = shot.helpers?.length ? shot.helpers[0] : undefined;
+  const noDirector = (l: PieceId) =>
+    helper !== undefined || shot.asHero ? smcGunShotIllegal(env, { weapon: shot.gun, targetType: shot.targetType, director: l, ...(helper !== undefined ? { helper } : {}), ...(shot.asHero ? { asHero: true as const } : {}) }, mode, side) : null;
+  return personnelAt(env, hex, side)
+    .filter((p) => defOf(env, p).kind === 'leader')
+    .map((l) => ({ id: l.id, label: pieceLabel(env, l).replace(/^\S+ /, ''), why: noDirector(l.id) ?? ordnanceDirectorIllegal(env, shot.gun, l.id, side, shot.targetType) }));
+}

@@ -48,6 +48,8 @@ import { FixtureBuilder } from '../src/fixtures';
 import { LMA_4, LMA4_BUILDINGS, LMA4_PSW_HEXES, LMA4_TANK_HEXES } from '../src/scenarios/lma/lma4';
 import { entryAfterFireState } from '@asl/rules';
 import { slow } from '../../../testing/slow';
+import { ASSETS } from '../src';
+import type { MmcDef } from '@asl/rules';
 
 describe('VASL counter import', () => {
   it('matches the SK1 Nationality Chart ELR chains', () => {
@@ -93,6 +95,18 @@ describe('VASL counter import', () => {
       if ((d as { sprayingFire?: true }).sprayingFire) expect((d as { kind: string }).kind, d.id).toBe('squad');
     }
     expect(COUNTERS['ru.447']).not.toHaveProperty('sprayingFire');
+  });
+
+  it('gives every Infantry counter its broken side, the German Assault Engineers (their own image with a "b") included (ASLRB A25.11)', () => {
+    expect(ASSETS.counters['ge.468.ae']?.back).toBe('counters/ge468Saeb.webp');
+    expect(ASSETS.counters['ge.248h.ae']?.back).toBe('counters/ge248Haeb.webp');
+    expect((COUNTERS['ge.468.ae'] as MmcDef).brokenMorale).toBe(8);
+    expect((COUNTERS['ge.248h.ae'] as MmcDef).brokenMorale).toBe(7);
+    // Besides the Japanese with no broken side (SK4 8.1.1), only the Japanese 1-2-6 HS `ja126Hk` has no broken art in VASL.
+    const missing = Object.values(COUNTERS)
+      .filter((d) => ['squad', 'hs', 'crew', 'leader'].includes(d.kind) && !(d as { noBrokenSide?: true }).noBrokenSide && !ASSETS.counters[d.id]?.back)
+      .map((d) => d.id);
+    expect(missing).toEqual(['ja.126h.k']);
   });
 });
 
@@ -140,7 +154,7 @@ describe('SK3 vehicles (VASL import)', () => {
   });
   it('keeps every existing scenario on its SK1/SK2 ruleset', () => {
     // The free download cards with vehicles (S28) play under the SK3 rules too, as do the armor and jungle demos and the minefield, pillbox, vehicle and Battlefield Integrity test beds (German AFV).
-    const withVehicles = ['sk-s28', 'sk-s30', 'sk-s33', 'sk-s34', 'sk-s35', 'sk-s36', 'lma-10', 'lma-8', 'lma-5', 'lma-4', 'demo-armor', 'demo-jungle', 'asl-testbed-mines', 'asl-testbed-pillbox', 'asl-testbed-vehicles', 'asl-testbed-integrity', 'asl-testbed-concealment', 'asl-testbed-search', 'asl-testbed-concealment-vehicles', 'asl-testbed-flame', 'asl-testbed-demolition', 'asl-testbed-chapter-d', 'asl-testbed-chapters-ad', 'asl-testbed-chapters-efg', 'asl-testbed-russians', 'asl-testbed-late-war'];
+    const withVehicles = ['sk-s28', 'sk-s30', 'sk-s33', 'sk-s34', 'sk-s35', 'sk-s36', 'lma-10', 'lma-8', 'lma-5', 'lma-4', 'demo-armor', 'demo-jungle', 'asl-testbed-mines', 'asl-testbed-pillbox', 'asl-testbed-vehicles', 'asl-testbed-integrity', 'asl-testbed-concealment', 'asl-testbed-search', 'asl-testbed-concealment-vehicles', 'asl-testbed-flame', 'asl-testbed-demolition', 'asl-testbed-chapter-d', 'asl-testbed-chapters-ad', 'asl-testbed-chapters-efg', 'asl-testbed-russians', 'asl-testbed-late-war', 'asl-testbed-victory'];
     const commercial = new Set(COMMERCIAL_SCENARIOS.map((x) => x.id));
     for (const sc of ALL_SCENARIOS.filter((x) => !commercial.has(x.id) && !withVehicles.includes(x.id))) expect(needsSk3(sc), sc.id).toBe(false);
     for (const id of withVehicles) expect(needsSk3(ALL_SCENARIOS.find((x) => x.id === id)!), id).toBe(true);

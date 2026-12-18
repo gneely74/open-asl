@@ -81,6 +81,10 @@ describe('The trench +2 against Indirect Fire (B27.3; Q&A [K33] to B27.52, C1.55
     const res = x.engine.env(s).explain('fire.unitDrm', { attack: attack as never, unit: 't34' }, 0);
     expect(res.value).toBe(2);
     expect(res.trace.find((t) => t.id === 'asl.ent.tem' && !t.suppressedBy)).toBeDefined();
+    // The shot preview, before the declaration (no LOS yet, A6.11), names the same: the +2, no CE DRM.
+    const shown = x.engine.env(s).explain('fire.unitDrm', { attack: { ...attack, losBlind: true } as never, unit: 't34' }, 0);
+    expect(shown.value).toBe(2);
+    expect(shown.trace.some((t) => t.id === 'sk3.drm.ce' && !t.suppressedBy)).toBe(false);
   });
 });
 

@@ -14,8 +14,8 @@ import { isBroken, isPinned, pieceOf } from '../sk1/status';
  * took the TC, and of either side (the placing side's units only so). Infantry normally immune to a PTC (broken or pinned)
  * take it for the Booby Trap only. The Task Checks the engine rolls: the IFT PTC, the Leader Loss TC, the PAATC, a Kindling
  * NTC (B25.11), a vehicle crew's PTC and NTC (Q&A to B28.9: a CE crew's PTC triggers it, the crew itself is unaffected). A
- * MC, a Rally DR and a Clearance DR are no TC (Q&A to A10.1 & B28.9, to B24.7 & B28.9). Searching's Casualty dr (A12.154)
- * waits for Searching. The Starter Kit has no Booby Traps.
+ * MC, a Rally DR and a Clearance DR are no TC (Q&A to A10.1 & B28.9, to B24.7 & B28.9). Any Booby Trap capability lets the
+ * defender roll Searching's Casualty dr (A12.154, `asl/search.ts`). The Starter Kit has no Booby Traps.
  */
 
 export const BOOBY_TRAPS_MODULE = 'booby-traps';

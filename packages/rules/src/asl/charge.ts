@@ -8,7 +8,7 @@ import { CCP, type CcApplyOutcomeFn } from '../sk1/closeCombat';
 import { FP, type ResolveFireFn } from '../sk1/fire';
 import { knownEnemiesFrom, knownEnemyAt } from '../sk1/known';
 import { P as MP, eliminate, type FlushFn } from '../sk1/morale';
-import { MOVE_BEFORE_RESUME, MOVE_BYPASS, MOVE_ENTER, MOVE_FINISH, MOVE_STARTED, moveInternals, type BypassPos, type MoveBypassFn, type MoveEnterFn, type MoveFinishFn, type MoveHoldFn, type MoveStartOption, type MoveStartedFn, type MoveState } from '../sk1/movement';
+import { MOVE_BEFORE_RESUME, MOVE_BYPASS, MOVE_ENTER, MOVE_FINISH, MOVE_STARTED, mfCtx, moveInternals, type BypassPos, type MoveBypassFn, type MoveEnterFn, type MoveFinishFn, type MoveHoldFn, type MoveStartOption, type MoveStartedFn, type MoveState } from '../sk1/movement';
 import { moveLoc, moveState } from '../sk1/moveState';
 import { T, inMelee, mmc, pieceOf, ppOf, setTags, smc, sw, wounds } from '../sk1/status';
 import { inPlay, terrainOf } from '../sk1/terrain';
@@ -19,6 +19,9 @@ import { MASSACRE_EVENT, massacreConsequences, massacreTargets, type MassacreEve
 import { battleHarden, isBerserk } from './heatOfBattle';
 import { plan as bypassPlan } from './bypass';
 import { wireKnownTo } from './wire';
+
+/** Why a berserk unit with no Known enemy to charge Battle Hardens instead (A15.45, A15.44); its question says so too. */
+const NO_CHARGE_ROUTE = 'no route to any Known enemy unit in its LOS: Battle Hardening instead (ASLRB A15.45, A15.44)';
 
 /**
  * The berserk charge (ASLRB A15.43, A15.431, A15.432, A15.45, A15.46, A20.4, A4.1, A4.14, B23.922, B30.44).
@@ -487,6 +490,8 @@ interface Resume {
   spent: Record<PieceId, number>;
   allowance: Record<PieceId, number>;
   doubleTime: boolean;
+  /** The units that announced Double Time when only part of the stack did (SK1 3.3). */
+  dtUnits?: PieceId[];
   assault: boolean;
   hexesEntered: number;
 }
@@ -752,8 +757,8 @@ export const aslChargeModule: RuleModule = {
       resolve(ctx, a, d) {
         for (const u of [...a.units].sort()) {
           setTags(ctx, u, { [CHARGING]: null });
-          endBerserk(ctx, u, 'no route to any Known enemy unit in its LOS: Battle Hardening instead (ASLRB A15.45, A15.44)');
-          battleHarden(ctx, u);
+          endBerserk(ctx, u, NO_CHARGE_ROUTE);
+          battleHarden(ctx, u, { kind: 'other', why: NO_CHARGE_ROUTE });
         }
         ctx.popDecision(d.id);
         askPhaseOwner(ctx, ctx.state.attacker);
@@ -852,8 +857,8 @@ export const aslChargeModule: RuleModule = {
       // A15.45 "If there is no other Known enemy unit, 15.44 applies": Battle Hardening, its owner asked (A15.3).
       if (noChargeRoute(ctx, berserk, from)) {
         for (const u of berserk) {
-          endBerserk(ctx, u, 'no route to any Known enemy unit in its LOS: Battle Hardening instead (ASLRB A15.45, A15.44)');
-          battleHarden(ctx, u);
+          endBerserk(ctx, u, NO_CHARGE_ROUTE);
+          battleHarden(ctx, u, { kind: 'other', why: NO_CHARGE_ROUTE });
         }
         return;
       }
@@ -866,6 +871,7 @@ export const aslChargeModule: RuleModule = {
           spent: Object.fromEntries(others.map((u) => [u, ms.spent[u] ?? 0])),
           allowance: Object.fromEntries(others.map((u) => [u, ms.allowance[u] ?? 0])),
           doubleTime: ms.doubleTime,
+          ...(ms.dtUnits?.some((u) => others.includes(u)) ? { dtUnits: ms.dtUnits.filter((u) => others.includes(u)) } : {}),
           assault: ms.assault,
           hexesEntered: ms.hexesEntered,
         };
@@ -895,8 +901,9 @@ export const aslChargeModule: RuleModule = {
       apply(v, { units }, env): Partial<MoveState> {
         const r0 = resumeOf(env);
         if (!r0 || !units.length || !units.every((u) => r0.units.includes(u) && env.state.pieces[u] && locOf(env.state, pieceOf(env, u)) === r0.loc)) return v;
-        const allowance = Object.fromEntries(units.map((u) => [u, Math.min(r0.allowance[u] ?? 0, env.query('unit.mf', { unit: u, stack: units, doubleTime: r0.doubleTime }, 0))]));
-        return { ...v, spent: Object.fromEntries(units.map((u) => [u, r0.spent[u] ?? 0])), allowance, doubleTime: r0.doubleTime, assault: r0.assault, hexesEntered: r0.hexesEntered };
+        const dt = { doubleTime: r0.doubleTime, ...(r0.dtUnits?.some((u) => units.includes(u)) ? { dtUnits: r0.dtUnits.filter((u) => units.includes(u)) } : {}) };
+        const allowance = Object.fromEntries(units.map((u) => [u, Math.min(r0.allowance[u] ?? 0, env.query('unit.mf', mfCtx(dt, u, units), 0))]));
+        return { ...v, spent: Object.fromEntries(units.map((u) => [u, r0.spent[u] ?? 0])), allowance, ...dt, assault: r0.assault, hexesEntered: r0.hexesEntered };
       },
     });
     r.contribute({

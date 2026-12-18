@@ -3,7 +3,7 @@ import type { FireMode } from '../sk1/fire';
 import { withoutSecrets } from '../sk1/fire';
 import { firstFireView, moveState, movingInfo } from '../sk1/movement';
 import { ammoColumn, isSmokeAmmo } from '../sk2/ammo';
-import { shotContext, toHitNumber, type OrdnanceShot } from '../sk2/ordnance';
+import { caseKPerUnit, shotContext, toHitNumber, type OrdnanceShot } from '../sk2/ordnance';
 import { vehicle } from './status';
 import { toKillNumbers } from './toKill';
 import type { Facing } from './facing';
@@ -86,7 +86,7 @@ export function shotOutlook(env: QueryEnv, shot: OrdnanceShot, mode: FireMode, s
       ...(fp !== null ? { ift: { fp, ch: ammoColumn(env, sc.def, sc.ammo, shot.targetType as 'ITT' | 'ATT', true) } } : {}),
       ...(shot.targetType === 'VTT' ? { tk: tvd && tkn ? { target: tvd.name, tk: tkn.tk, hull: tkn.hull, turret: tkn.turret, turretType: tvd.turret } : null } : {}),
       ...(unseen ? { concealedTarget: true as const } : {}),
-      ...(caseK.present && thn ? { caseKHitOn: thn.th - drm.value - 2 } : {}),
+      ...(caseK.present && thn && caseKPerUnit(shot.targetType, sc.ammo) ? { caseKHitOn: thn.th - drm.value - 2 } : {}),
     };
   } catch (e) {
     return { ...none, illegal: illegal ?? (e as Error).message };

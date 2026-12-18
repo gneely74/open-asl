@@ -46,6 +46,11 @@ export const hexOf = (state: GameState, p: Piece): HexId | null => {
 };
 
 export const isOnMap = (p: Piece) => p.loc.kind === 'hex';
+/**
+ * Whether a piece has left the map for good: exited (for VP, by an SSR or under Recall), or a Guard that escorted its
+ * prisoners off a Friendly Board Edge (ASLRB A20.53, full ASL). Neither comes back, enters or counts as waiting offboard.
+ */
+export const hasLeftMap = (p: Pick<Piece, 'loc'>) => p.loc.kind === 'offboard' && (p.loc.edge === 'exited' || p.loc.edge === 'escorted');
 export const isAlive = (p: Piece) => p.loc.kind !== 'eliminated';
 
 /*

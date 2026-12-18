@@ -135,8 +135,11 @@ declare module '@asl/engine' {
     'unit.inexperienced': { ctx: { unit: PieceId }; value: boolean };
     /** Inherent Portage Capacity. */
     'unit.ipc': { ctx: { unit: PieceId }; value: number };
-    /** Effective breakdown number of a SW for a given user (B# or X#). */
-    'sw.breakdown': { ctx: { sw: PieceId; user?: PieceId }; value: number | null };
+    /**
+     * Effective breakdown number of a SW for a given user (B# or X#). `lightMortar`: a Gun fired by a lone SMC as if it were a
+     * light mortar, without the Non-Qualified Use penalty (full ASL, ASLRB A21.13 EXC, C9.2).
+     */
+    'sw.breakdown': { ctx: { sw: PieceId; user?: PieceId; lightMortar?: boolean }; value: number | null };
     /** Effective ROF of a SW. */
     'sw.rof': { ctx: { sw: PieceId; user?: PieceId }; value: number };
   }
@@ -367,6 +370,17 @@ export const lendsLeadershipTo = (env: QueryEnv, leader: Piece, to: Piece) =>
   (isGoodOrder(env, leader) || env.query('leadership.stillLends', { leader: leader.id }, false)) &&
   !env.query('leadership.moraleBarred', { leader: leader.id, unit: to.id }, false) &&
   (!smc(env, to) || env.query('unit.morale', { unit: leader.id }, smc(env, leader)?.morale ?? 0) > env.query('unit.morale', { unit: to.id }, smc(env, to)!.morale));
+
+/**
+ * The leadership DRM a unit's MC/TC takes from the leaders' `values` that may reach it: the best one. The Starter Kit lends
+ * only a DRM that helps (SK1 3.2.1); in full ASL "A player cannot decline use of a non-zero (whether positive or negative)
+ * leadership modifier ... when performing a MC/TC ... unless there is another leader present ... whose leadership modifier he
+ * can substitute" (ASLRB A10.72, `mc.leadershipMandatory`): a lone 6+1's +1 applies, beside a 7-0 the 0 is used instead.
+ */
+export function lentLeadership(env: QueryEnv, values: number[]): number {
+  if (!values.length) return 0;
+  return env.query('mc.leadershipMandatory', {}, false) ? Math.min(...values) : Math.min(0, ...values);
+}
 
 /** The best (most negative) leadership DRM among usable leaders, or 0. */
 export function bestLeadership(env: QueryEnv, leaders: Piece[]): { leader: Piece | null; drm: number } {

@@ -1,8 +1,9 @@
 import type { Piece, QueryEnv, SideId } from '@asl/engine';
-import { afvLeadTally, areaVp, hexName, mmcLost, victoryLeaves, vpTally, type VpTallyItem, type AreaVpUnit, casualties, losFirepower, type LosFirepowerUnit, cvpThresholds, exitVp, vehicleExitVp, exitVpCondition, exitedPieces, type Casualty, type ScenarioDef, type Statics, type VictoryCondition, clearAreasTally, squadEquivalentsLost, type ClearAreaState, integrityOf, tallyRows } from '@asl/rules';
+import { afvLeadTally, areaVp, hexName, mmcLost, victoryLeaves, vpTally, type VpTallyItem, type AreaVpUnit, casualties, losFirepower, type LosFirepowerUnit, cvpThresholds, exitVp, vehicleExitVp, exitVpCondition, exitedPieces, exitRows, type ExitRow, type Casualty, type ScenarioDef, type Statics, type VictoryCondition, clearAreasTally, squadEquivalentsLost, type ClearAreaState, integrityOf, tallyRows, cvpLedger, exitVpAtEnd, type CvpLedger, UNKNOWN_DEF_ID } from '@asl/rules';
 import { counterImage } from '../game/assets';
 import { defLabel, NATION } from '../game/describe';
 import { Modal } from '../ui/Modal';
+import type { ReactNode } from 'react';
 
 interface Props {
   env: QueryEnv;
@@ -16,8 +17,13 @@ interface Props {
 /** A side's victory point tally: exited VP, or casualty VP, with the goal its conditions set. */
 export type SideTally =
   /** `armor`: the part of the exit VP the card wants from AFV (S30), scored and required. */
-  | { kind: 'vp'; points: number; goal?: number; effect?: 'wins' | 'denies'; armor?: { points: number; goal: number } }
-  | { kind: 'cvp'; points: number; goal?: number; effect?: 'wins' | 'denies' }
+  /** `atEnd`: what the end of the scenario would add now (full ASL: prisoners' exit rows double, ASLRB A26.23). */
+  | { kind: 'vp'; points: number; goal?: number; effect?: 'wins' | 'denies'; armor?: { points: number; goal: number }; atEnd?: number }
+  /**
+   * `atEnd`: what the end of the scenario would add now (full ASL: prisoners still under guard and Guns still captured
+   * double, ASLRB A20.1, A26.222); `abandoned`: abandoned prisoners whose CVP count but do not double (A20.1, A20.53).
+   */
+  | { kind: 'cvp'; points: number; goal?: number; effect?: 'wins' | 'denies'; atEnd?: number; abandoned?: number }
   /** The AFV race of an `afvLead` condition (S21): enemy AFV eliminated plus own AFV exited, against own AFV lost. */
   | { kind: 'afv'; points: number; eliminated: number; exited: number; lost: number; countsExits: boolean }
   /**
@@ -45,14 +51,36 @@ export type SideTally =
 export const goalText = (goal: number): string => (Number.isFinite(goal) ? String(goal) : '?');
 
 /** A side's casualty victory points: the enemy losses it has amassed, as a total and goal. */
-export function cvpTally(env: QueryEnv, scenario: ScenarioDef, side: SideId): { points: number; goal?: number; effect?: 'wins' | 'denies' } {
+export function cvpTally(env: QueryEnv, scenario: ScenarioDef, side: SideId): { points: number; goal?: number; effect?: 'wins' | 'denies'; atEnd?: number; abandoned?: number } {
   const enemy = scenario.sides.find((s) => s.side !== side)?.side ?? side;
   const points = casualties(env, enemy).reduce((a, c) => a + c.vp, 0);
   // The lowest threshold is the one that matters first.
   const goal = cvpThresholds(scenario, env)
     .filter((t) => t.side === side)
     .sort((a, b) => a.cvp - b.cvp)[0];
-  return goal ? { points, goal: goal.cvp, effect: goal.effect } : { points };
+  const l = cvpLedger(env, enemy);
+  const abandoned = l.captured.filter((c) => c.abandoned).length;
+  const extra = { ...(l.atEnd ? { atEnd: l.atEnd } : {}), ...(abandoned ? { abandoned } : {}) };
+  return goal ? { points, goal: goal.cvp, effect: goal.effect, ...extra } : { points, ...extra };
+}
+
+/** A ledger value with its sign: "+2", "−2", "0". */
+export const signedVp = (vp: number): string => (vp > 0 ? `+${vp}` : vp < 0 ? `−${-vp}` : '0');
+
+/** The chip's muted suffix: what the end of the scenario would add now (ASLRB A26.222, A20.1, A26.23). */
+export const atEndText = (n: number | undefined): string => (n ? `(+${n} at end)` : '');
+
+/** Why the chip has the suffix, for its tooltip. */
+export function atEndTip(t: { kind: 'cvp' | 'vp'; atEnd?: number; abandoned?: number }): string {
+  const parts: string[] = [];
+  if (t.atEnd)
+    parts.push(
+      t.kind === 'vp'
+        ? `${t.atEnd} Exit VP of prisoners who left the map with their Guard count again at the end of the scenario (ASLRB A26.23)`
+        : `${t.atEnd} CVP of prisoners and captured Guns double at the end of the scenario (ASLRB A26.222, A20.1)`,
+    );
+  if (t.kind === 'cvp' && t.abandoned) parts.push(`${t.abandoned === 1 ? 'an abandoned prisoner keeps its' : `${t.abandoned} abandoned prisoners keep their`} CVP but ${t.abandoned === 1 ? 'is' : 'are'} not doubled: no longer under guard (ASLRB A20.1, A20.53)`);
+  return parts.join('; ');
 }
 
 /**
@@ -62,7 +90,7 @@ export function cvpTally(env: QueryEnv, scenario: ScenarioDef, side: SideId): { 
 export function sideTally(env: QueryEnv, scenario: ScenarioDef, side: SideId): SideTally | null {
   const exit = exitVpCondition(scenario, side);
   if (exit)
-    return { kind: 'vp', points: exitVp(env, side), goal: exit.vp, effect: 'wins', ...(exit.afvVpAtLeast !== undefined ? { armor: { points: vehicleExitVp(env, side), goal: exit.afvVpAtLeast } } : {}) };
+    return { kind: 'vp', points: exitVp(env, side), goal: exit.vp, effect: 'wins', ...(exit.afvVpAtLeast !== undefined ? { armor: { points: vehicleExitVp(env, side), goal: exit.afvVpAtLeast } } : {}), ...(exitVpAtEnd(env, side) ? { atEnd: exitVpAtEnd(env, side) } : {}) };
   const afv = scenario.victory.find((v): v is Extract<VictoryCondition, { kind: 'afvLead' }> => v.kind === 'afvLead' && v.side === side);
   if (afv) {
     const t = afvLeadTally(env, afv);
@@ -128,21 +156,49 @@ export const integrityLossesText = (losses: number): string =>
 export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Props) {
   const counters = (env.statics as Statics).counters;
   const sides = [...scenario.sides].sort((a, b) => Number(b.side === first) - Number(a.side === first));
-  const row = (c: Casualty, i: number) => {
-    const d = counters[c.defId];
-    const img = counterImage(c.defId, false);
-    const what = c.kind === 'reduced' ? `${d ? defLabel(d) : c.defId} Casualty Reduced to a half-squad` : d ? defLabel(d) : c.defId;
+  /** A ledger row; `struck`: a capture taken back, crossed out with the release's turn and reason. */
+  const row = (c: Casualty, i: number, opt: { struck?: Casualty; note?: string; key?: string } = {}) => {
+    // A unit the viewer may not see, or beneath a stack he may not inspect: its CVP, not its counter (ASLRB A12.16).
+    const unseen = c.defId === UNKNOWN_DEF_ID;
+    const d = unseen ? undefined : counters[c.defId];
+    const img = unseen ? null : counterImage(c.defId, false);
+    const base = unseen ? 'a unit not shown to you' : d ? defLabel(d) : c.defId;
+    const what = c.kind === 'reduced' ? `${base} Casualty Reduced to a half-squad` : c.kind === 'captured' && !c.double && d?.kind !== 'gun' ? `${base} (prisoner)` : base;
+    const by = opt.struck ?? c;
     return (
-      <li key={`${c.unit}-${i}`} className={`ledger-row side-${c.side}`}>
+      <li key={opt.key ?? `${c.unit}-${i}`} className={`ledger-row side-${c.side}${opt.struck ? ' struck' : ''}`}>
         {img ? <img src={img} alt="" width={36} height={36} draggable={false} /> : <span className="noimg" />}
         <span className="what">
-          <span className={`nat nat-${d?.nationality ?? c.side}`}>{NATION[d?.nationality ?? c.side] ?? c.side}</span> {what}
+          <span className={`nat nat-${d?.nationality ?? c.side}`}>{NATION[d?.nationality ?? c.side] ?? c.side}</span> <span className="name">{what}</span>
           <span className="meta">
-            Turn {c.turn} {c.phase} · {c.reason}
+            Turn {by.turn} {by.phase} · {by.reason}
+            {opt.note ? ` · ${opt.note}` : ''}
           </span>
         </span>
-        <span className="vp">+{c.vp}</span>
+        <span className="vp">{signedVp(c.vp)}</span>
       </li>
+    );
+  };
+  /** A side's losses in the ledger's groups (ASLRB A26.22, A26.222, A20.1); one list when nothing was ever captured. */
+  const cvpGroups = (l: CvpLedger, all: Casualty[]) => {
+    if (!l.captured.length && !l.released.length && !l.doubled.length) return all.length === 0 ? <p className="ledger-empty">No casualties yet.</p> : <ul className="ledger-rows">{all.map((c, i) => row(c, i))}</ul>;
+    const group = (title: string, items: ReactNode[]) =>
+      items.length ? (
+        <>
+          <h4 className="ledger-group">{title}</h4>
+          <ul className="ledger-rows">{items}</ul>
+        </>
+      ) : null;
+    return (
+      <>
+        {group('Eliminated', l.eliminated.map((c, i) => row(c, i, { key: `el-${i}` })))}
+        {group(
+          'Captured (doubled at game end)',
+          l.captured.map((c, i) => row(c.row, i, { key: `cap-${i}`, ...(c.abandoned ? { note: 'abandoned: keeps its CVP, not doubled at the end (ASLRB A20.1, A20.53)' } : {}) })),
+        )}
+        {group('Released', l.released.map((r, i) => (r.of ? row(r.of, i, { key: `rel-${i}`, struck: r.row }) : row(r.row, i, { key: `rel-${i}` }))))}
+        {group('Doubled at game end', l.doubled.map((c, i) => row(c, i, { key: `dbl-${i}` })))}
+      </>
     );
   };
   /** An exited unit and the victory points it took off the map. */
@@ -161,6 +217,27 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
       </li>
     );
   };
+  /** A prisoner taken off the map by its Guard (A26.23): the captor's Exit VP, indented under its Guard's row; again at the end. */
+  const prisonerExitRow = (r: ExitRow, i: number) => {
+    const p = env.state.pieces[r.unit];
+    const def = p ? counters[(p.tags['wasDef'] as string | undefined) ?? p.defId] : undefined;
+    const img = p ? counterImage(p.defId, false) : null;
+    const g = r.guard ? env.state.pieces[r.guard] : undefined;
+    const gd = g ? counters[g.defId] : undefined;
+    // Named as the log names it: its side's nationality and its Unarmed counter, then the unit it was (ASLRB A20.5).
+    const now = p ? counters[p.defId] : undefined;
+    const nat = p ? (scenario.sides.find((x) => x.side === p.side)?.nationality ?? p.side) : '';
+    return (
+      <li key={`pw-${r.unit}-${r.double ? 'end' : 'now'}-${i}`} className="ledger-row" style={r.double ? undefined : { paddingLeft: '1.5em' }}>
+        {img ? <img src={img} alt="" width={36} height={36} draggable={false} /> : <span className="noimg" />}
+        <span className="what">
+          {p && <span className={`nat nat-${nat}`}>{NATION[nat] ?? nat}</span>} {now ? defLabel(now) : r.unit}
+          {def && def !== now ? ` (was ${defLabel(def)})` : ''} <span className="meta">{r.double ? 'prisoner exited: counts again at the end (A26.23)' : `prisoner, exited with ${gd ? defLabel(gd) : 'its Guard'}${env.state.result ? '' : ': double at game end'} (A26.23)`}</span>
+        </span>
+        <span className="vp">+{r.vp}</span>
+      </li>
+    );
+  };
   const shown = sides.map((s) => ({ side: s.side, tally: sideTally(env, scenario, s.side) })).filter((x): x is { side: SideId; tally: SideTally } => !!x.tally);
   const anyVp = shown.some((x) => x.tally.kind === 'vp');
   const anyAfv = shown.some((x) => x.tally.kind === 'afv');
@@ -174,6 +251,7 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
         {shown.map(({ side, tally }) => {
           if (tally.kind === 'vp') {
             const out = exitedPieces(env, side);
+            const pw = exitRows(env, side).filter((r) => r.prisoner || r.double);
             return (
               <section key={side} className={`ledger-side side-${side}`}>
                 <h3>
@@ -181,10 +259,12 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                 </h3>
                 <div className="total">
                   <b>{tally.points}</b> VP
+                  {tally.atEnd ? <span className="at-end">{atEndText(tally.atEnd)}</span> : null}
                   {tally.goal !== undefined && <span className={`goal ${tally.points >= tally.goal ? 'reached' : ''}`}>wins at {tally.goal}</span>}
                 </div>
                 <p className="muted small">Victory points exited off the map by the {sideName(side)} side.</p>
-                {out.length === 0 ? <p className="ledger-empty">Nothing has exited yet.</p> : <ul className="ledger-rows">{out.map(exitRow)}</ul>}
+                {tally.atEnd ? <p className="muted small ledger-at-end">{atEndTip(tally)}.</p> : null}
+                {out.length === 0 && pw.length === 0 ? <p className="ledger-empty">Nothing has exited yet.</p> : <ul className="ledger-rows">{out.flatMap((p) => [exitRow(p), ...pw.filter((r) => !r.double && r.guard === p.id).map(prisonerExitRow)])}{pw.filter((r) => r.double || !out.some((p) => p.id === r.guard)).map(prisonerExitRow)}</ul>}
               </section>
             );
           }
@@ -200,7 +280,7 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                   {tally.wins && <span className={`goal ${tally.points < tally.other ? 'reached' : ''}`}>must stay under the other side's {tally.other}</span>}
                 </div>
                 <p className="muted small">{sideName(side)} squads, half-squads and crews eliminated (a Casualty Reduction to a half-squad is not an MMC lost).</p>
-                {lost.length === 0 ? <p className="ledger-empty">No MMC lost yet.</p> : <ul className="ledger-rows">{lost.map(row)}</ul>}
+                {lost.length === 0 ? <p className="ledger-empty">No MMC lost yet.</p> : <ul className="ledger-rows">{lost.map((c, i) => row(c, i))}</ul>}
               </section>
             );
           }
@@ -371,7 +451,7 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                 <p className="muted small">
                   {sideName(enemy)} AFV eliminated by the {sideName(s.side)} side{tally.countsExits ? `, and ${sideName(s.side)} AFV exited (each counts as an eliminated enemy AFV)` : ''}.
                 </p>
-                {lost.length === 0 && out.length === 0 ? <p className="ledger-empty">No losses yet.</p> : <ul className="ledger-rows">{[...lost.map(row), ...out.map(exitRow)]}</ul>}
+                {lost.length === 0 && out.length === 0 ? <p className="ledger-empty">No losses yet.</p> : <ul className="ledger-rows">{[...lost.map((c, i) => row(c, i)), ...out.map(exitRow)]}</ul>}
               </section>
             );
           }
@@ -389,7 +469,8 @@ export function CasualtyLedger({ env, scenario, first, sideName, onClose }: Prop
                 )}
               </div>
               <p className="muted small">{sideName(enemy)} losses, scored by the {sideName(s.side)} side.</p>
-              {lost.length === 0 ? <p className="ledger-empty">No casualties yet.</p> : <ul className="ledger-rows">{lost.map(row)}</ul>}
+              {tally.atEnd || tally.abandoned ? <p className="muted small ledger-at-end">{atEndTip(tally)}.</p> : null}
+              {cvpGroups(cvpLedger(env, enemy), lost)}
             </section>
           );
         })}

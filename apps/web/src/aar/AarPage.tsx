@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { Link, useLocation, useParams } from 'react-router';
-import { COL, COMPUTER_NAME, type AarCasualty, type AarDoc, type AarFire, type AarRollKind, type AarHighlight, type AarSide, type MatchDoc } from '@asl/platform';
+import { COL, COMPUTER_NAME, type AarCasualty, type AarDoc, type AarExit, type AarFire, type AarRollKind, type AarHighlight, type AarSide, type MatchDoc } from '@asl/platform';
 import { useAuth } from '../auth/AuthProvider';
 import { db } from '../firebase';
 import { Emblem as NationEmblem } from '../fx/TurnChit';
@@ -239,6 +239,15 @@ function Report({ report }: { report: AarDoc }) {
         </div>
       </section>
 
+      {report.exits?.length ? (
+        <section className="aar-card">
+          <div className="card-head"><h2>Exits</h2><span className="muted">Units off the exit area, and the Exit VP they scored</span></div>
+          <div className="two">
+            {report.sides.filter((s) => report.exits!.some((r) => r.side === s.side)).map((s) => <ExitTable key={s.side} side={s} rows={report.exits!.filter((r) => r.side === s.side)} />)}
+          </div>
+        </section>
+      ) : null}
+
       {highlights.length > 0 && (
         <section className="aar-card">
           <div className="card-head"><h2>Highlights</h2><span className="muted">Moments worth telling the story around</span></div>
@@ -382,23 +391,69 @@ function CounterImage({ c }: { c: AarCasualty }) {
   return <img src={src} alt="" width={30} height={30} onError={() => setBroken(true)} />;
 }
 
+/** The head line of a side's casualties: eliminated and reduced, and in full ASL the captures (ASLRB A26.222). */
+export function casualtyCounts(rows: AarCasualty[]): string {
+  const n = (k: AarCasualty['kind']) => rows.filter((c) => c.kind === k && !c.double).length;
+  const captured = n('captured');
+  return [`${n('eliminated')} eliminated`, `${n('reduced')} reduced`, ...(captured ? [`${captured} captured`] : []), ...(n('released') ? [`${n('released')} released`] : [])].join(' · ');
+}
+
+/** What kind of CVP row a casualty is, beyond an elimination: a capture, its release, a doubling (ASLRB A26.222, A20.1, A20.54). */
+export function casualtyTag(c: AarCasualty): string {
+  if (c.double === 'end') return 'doubled at the end';
+  if (c.double === 'ownFire') return 'doubled: killed by its own side';
+  if (c.kind === 'captured') return c.gun ? 'Gun captured' : 'prisoner';
+  if (c.kind === 'released') return c.gun ? 'capture lost' : 'released';
+  return '';
+}
+
+/** Exit VP rows (ASLRB A26.23): each unit off the exit area, its prisoners indented, the end's doubles last. */
+function ExitTable({ side, rows }: { side: AarSide; rows: AarExit[] }) {
+  const total = rows.reduce((a, r) => a + r.vp, 0);
+  return (
+    <div>
+      <div className="cas-head"><SideMark side={side} /><span className="muted">{rows.filter((r) => !r.prisoner && !r.double).length} exited{rows.some((r) => r.prisoner && !r.double) ? ` · ${rows.filter((r) => r.prisoner && !r.double).length} prisoners with their Guard` : ''}</span></div>
+      <div className="table-wrap">
+        <table className="cas-table">
+          <thead><tr><th>When</th><th>Unit</th><th>How</th><th className="cvp">VP</th></tr></thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className={`exit ${r.prisoner ? 'prisoner' : ''} ${r.double ? 'double' : ''}`}>
+                <td className="when">T{r.turn} {(PHASE_NAME[r.phase] ?? r.phase).replace(/ Phase$/, '')}</td>
+                <td className="unit" style={r.prisoner && !r.double ? { paddingLeft: '1.5em' } : undefined}><b>{r.label}</b></td>
+                <td>{exitHow(r)}</td>
+                <td className="cvp">{r.vp}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr><td colSpan={3}>{side.name} Exit VP</td><td className="cvp">{total}</td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** An exit row in words (ASLRB A26.23). */
+export const exitHow = (r: AarExit): string =>
+  r.double ? 'Prisoner exited: double Exit VP at the end (A26.23)' : r.prisoner ? `Prisoner, exited with ${r.guard ?? 'its Guard'} (A26.23)` : 'Exited';
+
 function CasualtyTable({ side, rows }: { side: AarSide; rows: AarCasualty[] }) {
   const total = rows.reduce((a, c) => a + c.cvp, 0);
   return (
     <div>
-      <div className="cas-head"><SideMark side={side} /><span className="muted">{rows.filter((c) => c.kind === 'eliminated').length} eliminated · {rows.filter((c) => c.kind === 'reduced').length} reduced</span></div>
+      <div className="cas-head"><SideMark side={side} /><span className="muted">{casualtyCounts(rows)}</span></div>
       <div className="table-wrap">
         <table className="cas-table">
           <thead><tr><th>When</th><th>Unit</th><th>Where</th><th>How</th><th className="cvp">CVP</th></tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={5} className="muted">No losses.</td></tr>}
             {rows.map((c, i) => (
-              <tr key={i} className={`${c.kind} ${c.leader ? 'leader' : ''} ${c.vehicle ? 'vehicle' : ''}`}>
+              <tr key={i} className={`${c.kind} ${c.leader ? 'leader' : ''} ${c.vehicle ? 'vehicle' : ''} ${c.gun ? 'gun' : ''} ${c.double ? 'double' : ''}`}>
                 <td className="when">T{c.turn} {(PHASE_NAME[c.phase] ?? c.phase).replace(/ Phase$/, '')}</td>
-                <td className="unit"><CounterImage c={c} /><b>{c.label}</b>{c.sw ? <span className="muted"> + {c.sw}</span> : null}</td>
+                <td className="unit"><CounterImage c={c} /><b>{c.label}</b>{c.sw ? <span className="muted"> + {c.sw}</span> : null}{casualtyTag(c) ? <span className="muted"> · {casualtyTag(c)}</span> : null}</td>
                 <td className="mono">{c.hex ?? '—'}</td>
                 <td>{c.cause}</td>
-                <td className="cvp">{c.cvp}</td>
+                <td className="cvp">{c.cvp < 0 ? `−${-c.cvp}` : c.cvp}</td>
               </tr>
             ))}
           </tbody>

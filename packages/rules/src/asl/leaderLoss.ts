@@ -15,17 +15,23 @@ import { inMelee, pieceOf, smc } from '../sk1/status';
  * - The LLTC of a leader broken and Replaced uses his Morale and DRM after the Replacement: the Replacement comes first.
  * - A LLMC is not an IFT MC: passing it by exactly its Morale does not pin (A7.8 "an IFT MC that is passed by rolling the
  *   highest DR possible").
+ * Mandatory leadership (A10.72): "A player cannot decline use of a non-zero (whether positive or negative) leadership
+ * modifier in the same Location or moving stack when performing a MC/TC ... unless there is another leader present ... whose
+ * leadership modifier he can substitute": a +1 leader who passed his own check lends his +1 to the MC/TC of the units with
+ * him, unless a better leader lends too (`mc.leadershipMandatory`, read by `lentLeadership`: the group MC, the shot odds, the
+ * Infantry OVR NTC, the berserk TC). Applying it costs a concealed leader his "?" as a negative DRM does (A12.141).
  * A Commissar is exempt from the checks and causes them to every unit of his Location, whatever its Morale (A25.221:
  * `asl/commissar.ts`, through `leaderLoss.exempt` and `leaderLoss.anyMorale`).
  * Not in play: Riders, Passengers, Climbers, Allied Troops' leadership (A10.7).
  */
 export const aslLeaderLossModule: RuleModule = {
   id: 'asl.leaderLoss',
-  ref: 'ASLRB A10.2, A10.21, A10.22, A7.8',
-  summary: 'Leader Loss: leaders check by Morale, Melee units immune, only the routing stack, LLTC after Replacement, no pin on a LLMC.',
+  ref: 'ASLRB A10.2, A10.21, A10.22, A10.72, A7.8',
+  summary: 'Leader Loss: leaders check by Morale, Melee units immune, only the routing stack, LLTC after Replacement, no pin on a LLMC; a +1 leadership DRM applies to a MC/TC too.',
   requires: ['sk1.morale', 'sk1.rout'],
   install(r) {
     r.contribute({ id: 'asl.leaderLoss.byMorale', query: 'mc.leadersByMorale', ref: 'ASLRB A10.2', apply: () => true });
+    r.contribute({ id: 'asl.leadership.mandatory', query: 'mc.leadershipMandatory', ref: 'ASLRB A10.72', apply: () => true });
     r.contribute({
       id: 'asl.leaderLoss.melee',
       query: 'leaderLoss.inCc',

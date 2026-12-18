@@ -643,7 +643,8 @@
       "back": "counters/geh7b.webp"
     },
     "ge.248h.ae": {
-      "front": "counters/ge248Hae.webp"
+      "front": "counters/ge248Hae.webp",
+      "back": "counters/ge248Haeb.webp"
     },
     "ge.248h.s": {
       "front": "counters/ge248Hs.webp",
@@ -694,7 +695,8 @@
       "back": "counters/ges8b.webp"
     },
     "ge.468.ae": {
-      "front": "counters/ge468Sae.webp"
+      "front": "counters/ge468Sae.webp",
+      "back": "counters/ge468Saeb.webp"
     },
     "ge.548": {
       "front": "counters/ge548S.webp",

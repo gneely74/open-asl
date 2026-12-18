@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Action, Engine, GameEvent, GameState, RuleModule } from '@asl/engine';
-import { aslCoreModules, fireLanes, laneGrains, laneState, piecesModule, turnModule, type ScenarioDef } from '../../src';
+import { aslCoreModules, fireLanes, laneGrains, laneState, moveState, piecesModule, turnModule, type ScenarioDef } from '../../src';
 import { sk1CoreModules } from '../../src/sk1';
 import { sk2CoreModules } from '../../src/sk2';
 import { sk3CoreModules } from '../../src/sk3';
@@ -250,5 +250,236 @@ describe('the Alternate Hex Grain Snap Shot (ASLRB A9.221)', () => {
     const a = attacks(snap.events)[0]!;
     expect(a.fp).toBe(4);
     expect(a.explain.map((x) => x.label).join(' ')).not.toMatch(/FFMO|FFNAM/);
+  });
+});
+
+describe('a Fire Lane laid by a spraying MG (ASLRB A9.22, A9.5; Q&A [K33] to A8.15, A9.22 & A9.5)', () => {
+  const sprayed = (dice: number[]) => {
+    const { engine, state } = game(german(), dice);
+    let s = act(engine, state, { type: 'move.start', units: ['r1'] }).state;
+    s = act(engine, s, { type: 'move.step', to: 'uK8' }).state;
+    return { engine, s };
+  };
+  const SPRAY = { units: [], sw: ['mmg'], target: 'uK8', spray: 'uL8', fireLane: ['mmg'] };
+
+  it('offered and taken: the lane runs along a grain through the Location holding the moving unit, never through the other alone', () => {
+    const { engine, s } = sprayed(Array(20).fill([6, 4]).flat());
+    expect(engine.legalActions(s, 'ge').some((a) => a.type === 'defFire' && (a['decl'] as { spray?: string; fireLane?: string[] }).spray === 'uL8' && !!(a['decl'] as { fireLane?: string[] }).fireLane)).toBe(true);
+    const r = act(engine, s, { type: 'defFire', decl: SPRAY });
+    expect(attacks(r.events).map((a) => a.attack.target)).toEqual(['uK8', 'uL8']);
+    expect(engine.currentDecision(r.state)).toMatchObject({ kind: 'fireLane', owner: 'ge', data: { mg: 'mmg', target: 'uK8' } });
+    // The placement hex must hold a target unit: the grain goes through K8, never through L8 alone.
+    expect(new Set(engine.legalActions(r.state, 'ge').filter((a) => a.type === 'fireLane.place').map((a) => a['to']))).toEqual(new Set(['uK8', 'uK9', 'uK10']));
+    const t = act(engine, r.state, { type: 'fireLane.place', mg: 'mmg', grain: 'hex', to: 'uK10' }).state;
+    expect(fireLanes(engine.env(t))[0]).toMatchObject({ id: 'A', mg: 'mmg', fp: 2 });
+    expect(fireLanes(engine.env(t))[0]!.locs.map((l) => l.loc)).toEqual(['uK6', 'uK7', 'uK8', 'uK9', 'uK10']);
+    expect(t.pieces['mmg']!.tags['fire']).toBe('first');
+  });
+
+  it('refused when the second Location lies beyond the MG\'s Normal Range ("is firing within its Normal Range", A9.22)', () => {
+    const { engine, state } = game([
+      { id: 'g', def: 'ge.467', side: 'ge', hex: 'uK1' },
+      { id: 'lmg', def: 'ge.LMG', side: 'ge', heldBy: 'g' },
+      { id: 'r1', def: 'ru.447', side: 'ru', hex: 'uK10' },
+    ]);
+    let s = act(engine, state, { type: 'move.start', units: ['r1'] }).state;
+    s = act(engine, s, { type: 'move.step', to: 'uK9' }).state;
+    const env = engine.env(s);
+    expect(env.query('fire.laneIllegal', { decl: { units: [], sw: ['lmg'], target: 'uK9', spray: 'uK10', fireLane: ['lmg'] }, mode: 'first', side: 'ge' }, null)).toMatch(/both Locations lie within its Normal Range \(8\)/);
+    expect(check(engine, s, { type: 'defFire', decl: { units: [], sw: ['lmg'], target: 'uK9', spray: 'uK10' } })).toBeNull();
+  });
+
+  it('across turns: the spray\'s lane and Residual FP go at the end of the MPh; next German Player Turn the MMG Prep Fires and its squad moves', () => {
+    const { engine, s } = sprayed(Array(40).fill([6, 4]).flat());
+    let t = act(engine, s, { type: 'defFire', decl: SPRAY }).state;
+    t = act(engine, t, { type: 'fireLane.place', mg: 'mmg', grain: 'hex', to: 'uK10' }).state;
+    for (let i = 0; i < 200 && !(t.attacker === 'ge' && t.phase === 'PFPh'); i++) {
+      const d = engine.currentDecision(t)!;
+      const legal = engine.legalActions(t, d.owner);
+      const pick = legal.find((x) => x.type === 'defPass') ?? legal.find((x) => x.type === 'move.end') ?? legal.find((x) => x.type === 'endPhase') ?? legal.find((x) => x.type === 'rally.done' || x.type === 'rout.pass' || x.type === 'advance.done') ?? legal[0]!;
+      t = act(engine, t, pick).state;
+    }
+    expect(t.phase).toBe('PFPh');
+    expect(t.ext['asl.fireLanes']).toBeUndefined();
+    expect(Object.values(t.hexMarkers).some((m) => m['residualFp'] !== undefined)).toBe(false);
+    expect(t.pieces['mmg']!.tags['fire']).toBeUndefined();
+    const at = (t.pieces['r1']!.loc as { hex: string }).hex;
+    expect(check(engine, t, { type: 'fire', decl: { units: [], sw: ['mmg'], target: at } })).toBeNull();
+    t = act(engine, t, { type: 'endPhase' }).state;
+    expect(t.phase).toBe('MPh');
+    expect(check(engine, t, { type: 'move.start', units: ['g'] })).toBeNull();
+  });
+});
+
+/** Two lanes cross in K8: A from the MMG in K5 down column K, B from the LMG in N9 along N9-M9-L8-K8-J7; r3 then enters K8. */
+function crossing(dice: number[], extra: PieceSpec[] = [], modules = ASL) {
+  const { engine, state } = game([
+    { id: 'g', def: 'ge.467', side: 'ge', hex: 'uK5' },
+    { id: 'mmg', def: 'ge.MMG', side: 'ge', heldBy: 'g' },
+    { id: 'g2', def: 'ge.467', side: 'ge', hex: 'uN9' },
+    { id: 'lmg', def: 'ge.LMG', side: 'ge', heldBy: 'g2' },
+    { id: 'r1', def: 'ru.447', side: 'ru', hex: 'uK10' },
+    { id: 'r2', def: 'ru.447', side: 'ru', hex: 'uL9' },
+    { id: 'r3', def: 'ru.447', side: 'ru', hex: 'uJ8' },
+    ...extra,
+  ], dice, modules);
+  let s = act(engine, state, { type: 'move.start', units: ['r1'] }).state;
+  s = act(engine, s, { type: 'move.step', to: 'uK9' }).state;
+  s = act(engine, s, { type: 'defFire', decl: { units: [], sw: ['mmg'], target: 'uK9', fireLane: ['mmg'] } }).state;
+  s = act(engine, s, { type: 'fireLane.place', mg: 'mmg', grain: 'hex', to: 'uK10' }).state;
+  s = passAll(engine, s);
+  s = act(engine, s, { type: 'move.end' }).state;
+  s = passAll(engine, s);
+  s = act(engine, s, { type: 'move.start', units: ['r2'] }).state;
+  s = act(engine, s, { type: 'move.step', to: 'uL8' }).state;
+  s = act(engine, s, { type: 'defFire', decl: { units: [], sw: ['lmg'], target: 'uL8', fireLane: ['lmg'] } }).state;
+  s = act(engine, s, { type: 'fireLane.place', mg: 'lmg', grain: 'hex', to: 'uJ7' }).state;
+  s = passAll(engine, s);
+  s = act(engine, s, { type: 'move.end' }).state;
+  s = passAll(engine, s);
+  s = act(engine, s, { type: 'move.start', units: ['r3'] }).state;
+  return { engine, s };
+}
+const NO_EFFECT = Array(60).fill([6, 4]).flat();
+
+describe('intersecting Fire Lanes: the firer orders their attacks (ASLRB A9.222)', () => {
+  it('two lanes in the Location entered: their owner picks the first on the map, the other then attacks without asking', () => {
+    const { engine, s } = crossing(NO_EFFECT);
+    expect(fireLanes(engine.env(s)).map((l) => [l.id, l.locs.some((x) => x.loc === 'uK8')])).toEqual([['A', true], ['B', true]]);
+    const step = act(engine, s, { type: 'move.step', to: 'uK8' });
+    // No lane has attacked yet: the choice is the owner's.
+    expect(attacks(step.events)).toHaveLength(0);
+    expect(engine.currentDecision(step.state)).toMatchObject({ kind: 'fireLaneOrder', owner: 'ge', data: { loc: 'uK8', lanes: ['A', 'B'] } });
+    expect(engine.legalActions(step.state, 'ge').map((a) => [a.type, a['lane']])).toEqual([['fireLane.next', 'A'], ['fireLane.next', 'B']]);
+    expect(check(engine, step.state, { type: 'fireLane.next', lane: 'C' })).toMatch(/does not attack here/);
+    const b = act(engine, step.state, { type: 'fireLane.next', lane: 'B' });
+    expect(attacks(b.events).map((a) => a.explain[0]!.label!.slice(0, 11))).toEqual(['Fire Lane B', 'Fire Lane A']);
+    expect(b.events.find((e) => e.type === 'asl.fireLane.next')?.payload).toEqual({ lane: 'B', loc: 'uK8', lanes: ['A', 'B'] });
+    // Then the DEFENDER's First Fire, as after any lane attack; the pass record is gone.
+    expect(engine.currentDecision(b.state)?.kind).toBe('firstFire');
+    expect(laneState(engine.env(b.state)).order).toBeUndefined();
+    // More MF there at no worse DRM: neither lane attacks again, and nothing is asked.
+    const t = passAll(engine, b.state);
+    expect(engine.currentDecision(t)?.kind).toBe('phase');
+  });
+
+  it('one lane in the Location entered: no question, it attacks at once', () => {
+    const { engine, s } = crossing(NO_EFFECT);
+    const step = act(engine, s, { type: 'move.step', to: 'uJ7' });
+    expect(attacks(step.events).map((a) => a.explain[0]!.label!.slice(0, 11))).toEqual(['Fire Lane B']);
+    expect(engine.currentDecision(step.state)?.kind).not.toBe('fireLaneOrder');
+  });
+
+  it('a clock running out takes them in letter order', () => {
+    const { engine, s } = crossing(NO_EFFECT);
+    const step = act(engine, s, { type: 'move.step', to: 'uK8' });
+    const out = engine.timeout(step.state)!;
+    expect(attacks(out.events).map((a) => a.explain[0]!.label!.slice(0, 11))).toEqual(['Fire Lane A', 'Fire Lane B']);
+  });
+
+  it('the MPh end clears the lanes and any order record; the next Player Turn moves and fires normally', () => {
+    const { engine, s } = crossing(NO_EFFECT);
+    let t = act(engine, s, { type: 'move.step', to: 'uK8' }).state;
+    t = act(engine, t, { type: 'fireLane.next', lane: 'A' }).state;
+    for (let i = 0; i < 200 && !(t.attacker === 'ge' && t.phase === 'PFPh'); i++) {
+      const d = engine.currentDecision(t)!;
+      const legal = engine.legalActions(t, d.owner);
+      const pick = legal.find((x) => x.type === 'defPass') ?? legal.find((x) => x.type === 'move.end') ?? legal.find((x) => x.type === 'endPhase') ?? legal.find((x) => x.type === 'rally.done' || x.type === 'rout.pass' || x.type === 'advance.done') ?? legal[0]!;
+      t = act(engine, t, pick).state;
+    }
+    expect(t.ext['asl.fireLanes']).toBeUndefined();
+    for (const mg of ['mmg', 'lmg']) expect(t.pieces[mg]!.tags['fire']).toBeUndefined();
+    expect(check(engine, t, { type: 'fire', decl: { units: [], sw: ['lmg'], target: 'uK8' } })).toBeNull();
+  });
+});
+
+describe('a Fire Lane and a unit in Bypass (ASLRB A9.222, A4.3, A4.34; Q&A [K33] to A9.22 & A9.221)', () => {
+  // The Russian MMG in R8 lays a lane up column R against the German entering R6; R4 and R3 are woods: R4's centre dot is in
+  // the crew's LOS (a lane Location), R3's is behind R4 (a gap).
+  const WOODS = { uR4: { terrain: 'woods' }, uR3: { terrain: 'woods' } };
+  const bed = (dice: number[], modules = ASL) =>
+    makeEngine({
+      board: 'u',
+      terrain: WOODS,
+      scenario: { ...RU_GE, firstSide: 'ge' },
+      modules,
+      startPhase: 'MPh',
+      dice,
+      pieces: [
+        { id: 'r', def: 'ru.447', side: 'ru', hex: 'uR8' },
+        { id: 'mmg', def: 'ru.MMG', side: 'ru', heldBy: 'r' },
+        { id: 'g1', def: 'ge.467', side: 'ge', hex: 'uR5' },
+        { id: 'g2', def: 'ge.467', side: 'ge', hex: 'uQ4' },
+      ],
+    });
+  const lay = (engine: Engine, s0: GameState, place = true) => {
+    let s = act(engine, s0, { type: 'move.start', units: ['g1'] }).state;
+    s = act(engine, s, { type: 'move.step', to: 'uR6' }).state;
+    s = act(engine, s, { type: 'defFire', decl: { units: [], sw: ['mmg'], target: 'uR6', fireLane: ['mmg'] } }).state;
+    if (!place) return s;
+    s = act(engine, s, { type: 'fireLane.place', mg: 'mmg', grain: 'hex', to: 'uR2' }).state;
+    s = passAll(engine, s);
+    s = act(engine, s, { type: 'move.end' }).state;
+    s = passAll(engine, s);
+    return act(engine, s, { type: 'move.start', units: ['g2'] }).state;
+  };
+  const passRu = (engine: Engine, s0: GameState) => {
+    let s = s0;
+    while (engine.currentDecision(s)?.owner === 'ru') s = act(engine, s, { type: 'defPass' }).state;
+    return s;
+  };
+
+  it('a stack Bypassing a lane hex whose centre dot the crew sees is attacked, with the obstacle\'s TEM, though its own corner is out of that LOS', () => {
+    const { engine, state } = bed(NO_EFFECT);
+    const s = lay(engine, state);
+    const lane = fireLanes(engine.env(s))[0]!;
+    expect(lane.locs.map((l) => l.loc)).toEqual(['uR7', 'uR6', 'uR5', 'uR4']);
+    // Round R4 on its far side from the MG, along the hexsides it shares with Q3/Q4 (west of the obstacle).
+    const options = engine.legalActions(s, 'ge').filter((a) => a.type === 'move.step' && a['to'] === 'uR4' && Array.isArray(a['bypass']));
+    // The corner the stack reaches, seen or not from the MG's crew.
+    const cornerSeen = (x: GameState) => {
+      const b = moveState(engine.env(x))!.bypass!;
+      return engine.env(x).query('los.trace', { from: 'uR8', to: 'uR4', toAt: { vertex: b.at } }, { clear: true, hindrance: 0, parts: [] }).clear;
+    };
+    const hidden = options.find((o) => !cornerSeen(act(engine, s, { type: 'move.step', to: 'uR4', bypass: o['bypass'] }).state));
+    expect(hidden).toBeDefined();
+    const r = act(engine, s, hidden!);
+    const a = attacks(r.events).filter((x) => /Fire Lane A/.test(x.explain[0]!.label!));
+    expect(a).toHaveLength(1);
+    expect(a[0]!.attack.target).toBe('uR4');
+    expect(a[0]!.explain.map((x) => x.label).join(' ')).toMatch(/woods|TEM/i);
+    expect(a[0]!.explain.map((x) => x.label).join(' ')).not.toMatch(/FFMO/);
+  });
+
+  it('a stack Bypassing a hex of the grain whose centre dot is out of the crew\'s LOS is not attacked by the lane', () => {
+    const { engine, state } = bed(NO_EFFECT);
+    let s = lay(engine, state);
+    expect(fireLanes(engine.env(s))[0]!.path).toContain('uR3');
+    s = passRu(engine, act(engine, s, { type: 'move.step', to: 'uQ3' }).state);
+    const options = engine.legalActions(s, 'ge').filter((a) => a.type === 'move.step' && a['to'] === 'uR3' && Array.isArray(a['bypass']));
+    expect(options.length).toBeGreaterThan(0);
+    const r = act(engine, s, options[0]!);
+    expect(attacks(r.events).filter((x) => /Fire Lane/.test(x.explain[0]!.label!))).toEqual([]);
+  });
+
+  it('no lane from a shot whose crew has no LOS to the centre dot of the target hex (traced to a corner of a stack in Bypass)', () => {
+    // A test LOS: the centre dot of R6 hidden from R8, its corners seen.
+    const blind: RuleModule = {
+      id: 'test.blind',
+      install(r) {
+        r.contribute({ id: 'test.blind.los', query: 'los.trace', layer: 999, apply: (v, c) => ((c as { to: string; toAt?: unknown }).to === 'uR6' && !(c as { toAt?: unknown }).toAt ? { clear: false, hindrance: 0, parts: [], blockedBy: 'test' } : v) });
+        r.contribute({ id: 'test.blind.fire', query: 'fire.los', layer: 999, apply: (v, c) => ((c as { decl: { target: string } }).decl.target === 'uR6' ? { clear: true, hindrance: 0, parts: [] } : v) });
+      },
+    };
+    const { engine, state } = bed(NO_EFFECT, [...ASL, blind]);
+    const s = lay(engine, state, false);
+    expect(fireLanes(engine.env(s))).toEqual([]);
+    expect(engine.currentDecision(s)?.kind).not.toBe('fireLane');
+    const t = act(engine, state, { type: 'move.start', units: ['g1'] });
+    const u = act(engine, t.state, { type: 'move.step', to: 'uR6' });
+    const r = act(engine, u.state, { type: 'defFire', decl: { units: [], sw: ['mmg'], target: 'uR6', fireLane: ['mmg'] } });
+    expect(r.events.find((e) => e.type === 'asl.fireLane.none')?.payload).toMatchObject({ mg: 'mmg', reason: expect.stringMatching(/no LOS to the centre dot/) });
+    expect(attacks(r.events)).toHaveLength(1);
+    expect(r.state.pieces['mmg']!.tags['fire']).toBe('first');
   });
 });

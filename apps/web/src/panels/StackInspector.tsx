@@ -1,6 +1,7 @@
 import { CounterPortrait } from '../game/CounterPortrait';
 import { useState, type CSSProperties } from 'react';
 import { woundedHeroFace } from '../game/heatOfBattle';
+import { controlLine } from '../game/victory';
 import type { HexId, Piece, PieceId, QueryEnv } from '@asl/engine';
 import { isCz, leaderName, czAt, entrenchmentAt, entrenchmentName, entrenchmentRoom, hexName, isEntrenched, locKey, realConcealedAt, stunLabel } from '@asl/rules';
 import { AMMO_NAME, haltedUnits, hexOfLoc, isCaveLoc, ppOf, terrainOf, acquisitionsAt, ammoOut, coveredArc, defOf, fireMarker, gunIdent, isWeaponDef, levelOfLoc, locOf, locationsOf, moveState, shownFireMarker, smokeDrm, smokeGrenades, stackOrder, swHeldBy, unitsInHex, unpossessedWeaponsAt, unpossessedWeaponsInHex, type Statics } from '@asl/rules';
@@ -219,6 +220,10 @@ export function StackInspector({ env, hex, selected, onToggle, actingSide, swWit
               const nat = d.nationality === 'x' ? ((env.statics as Statics).scenario.sides.find((x) => x.side === p.side)?.nationality ?? d.nationality) : d.nationality;
               return <span className={`nat nat-${nat}`}>{nationName(env, nat)}</span>;
             })()} {defLabel(d)}{leaderName(env, p) && ` (${leaderName(env, p)})`}
+            {/* A weapon lies above the unit holding it (A4.43); where its side has several units here, the holder is named. */}
+            {nested && p.loc.kind === 'held' && units.filter((u) => u.side === p.side && u.loc.kind !== 'guarded').length > 1 && env.state.pieces[p.loc.by] && (
+              <span className="muted small held-by"> · held by the {defLabel(defOf(env, env.state.pieces[p.loc.by]!))}{leaderName(env, env.state.pieces[p.loc.by]!) ? ` (${leaderName(env, env.state.pieces[p.loc.by]!)})` : ''} below</span>
+            )}
             {d.kind === 'sw' && <span className="muted small"> {d.fp}-{d.range}{swUse(p, d.rof)} {ppOf(env, p)}PP{p.tags['disassembled'] ? ' · disassembled' : ''}{d.latw ? ` · ${latwToHit(d.latw.th)}` : ''}</span>}
             {d.kind === 'vehicle' && (
               <span className="muted small">
@@ -304,6 +309,7 @@ export function StackInspector({ env, hex, selected, onToggle, actingSide, swWit
       <h3>
         {hexName(env, hex)} <span className="muted">{off ? 'offboard' : h ? terrainOf(env, h.id).name : ''}{h?.features.length ? ` · ${h.features.join(', ')}` : ''}{h?.elevation ? ` · level ${h.elevation}` : ''}{locs.some(isCaveLoc) ? ' · Cave hex' : locs.length > 1 ? (h?.building?.upper === 2 ? ' · Multi-Story Building' : ' · Two Story House') : ''}</span>
       </h3>
+      {!off && controlLine(env, hex) && <p className="muted small hex-control">{controlLine(env, hex)}</p>}
       {!!h && fortified.some((f) => hexOfLoc(f.loc) === h.id) && (
         <div className="hexmarkers">
           {fortified

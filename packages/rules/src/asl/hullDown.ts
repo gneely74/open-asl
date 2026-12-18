@@ -18,7 +18,8 @@ import { hasWaOver } from './wallAdvantage';
  * or A-T Ditch (B27.52 "is considered HD") and one fired on through a roadblock (wall) hexside whose TEM it is subject to
  * (B9.36, D4.21). Nothing is recorded: the status is worked out from the board for each firer.
  * - Only Direct Fire ordnance (D4.2 "making that portion of the target incapable of being hit by Direct Fire ordnance"):
- *   never Indirect Fire (D4.2, B9.34), never small arms or MG fire (B9.36: a non-ordnance attack meets the wall TEM).
+ *   never Indirect Fire (D4.2, B9.34), never an IFT attack by small arms or a MG (B9.36: a non-ordnance attack meets the
+ *   wall TEM, `asl/roadblocks.ts`). A MG's To Kill attack secures a hit on the To Hit Table first, so it is ordnance (A9.61).
  * - A hit counts only on the turret/upper superstructure (D4.2): the colored dr of the Original To Hit DR less than the
  *   white dr (C3.9); a CH is always a turret hit (C3.9 EXC, C3.7). On the Vehicle Target Type a hull hit is a miss; on a
  *   Direct Fire Area Target Type hit the HD vehicle is spared a hull hit, the other units of the hex attacked as hit

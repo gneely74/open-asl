@@ -7,7 +7,7 @@ import { T, gun, gunHeldBy, mmc, pieceOf, setTags } from '../sk1/status';
 import { terrainOf } from '../sk1/terrain';
 import { SPINES, spineChange } from './arc';
 import { revealGun } from './guns';
-import { T2, coveredArc, isHidden, ACQ_CLEAR } from './status';
+import { T2, coveredArc, isHidden, acqClearOf } from './status';
 
 /*
  * Gun movement (SK4 6.5): a Quick Set Up Gun is manhandled by the MMC possessing it, hex by hex,
@@ -153,7 +153,7 @@ export const manhandleModule: RuleModule = {
         }
         for (const id of ms.units) ctx.emit('piece.moved', { id, loc: { kind: 'hex', hex: a.to } });
         // The Gun is no longer Emplaced and loses its acquisition (SK4 6.3, 6.10); it may face a new way (6.5).
-        setTags(ctx, gunId, { [T2.emplaced]: null, ...ACQ_CLEAR, portaged: true });
+        setTags(ctx, gunId, { [T2.emplaced]: null, ...acqClearOf(g), portaged: true });
         if (a.ca !== undefined && a.ca !== coveredArc(g)) ctx.emit('sk2.gun.ca', { gun: gunId, from: coveredArc(g), to: a.ca, spines: spineChange(coveredArc(g), a.ca), reason: 'manhandle' });
         const next: MoveState = {
           ...ms,

@@ -60,7 +60,14 @@ export interface HardenQuestion {
   unit: PieceId;
   from: string;
   to: string;
+  /**
+   * What brought the question, shown with it: the resolution that asks is suspended, so nothing of it (the attack, the
+   * Original 2, the Heat of Battle DR) has reached the log yet. A Heat of Battle DR (A15.1) gives what called it (the
+   * MC's reason or the rally) and the DR; a berserk charge with no route to any Known enemy gives its reason (A15.45).
+   */
+  cause?: HardenCause;
 }
+export type HardenCause = { kind: 'hob'; source: string; dr: number; drm: number; final: number } | { kind: 'other'; why: string };
 export type HardenAction = Action & { type: 'hob.harden'; accept: boolean };
 
 export const isBerserk = (p: Piece) => p.tags[BERSERK] === true;
@@ -143,11 +150,12 @@ function hardenChanges(env: QueryEnv, p: Piece, to: string): boolean {
  * resolution waits (`ctx.suspend`); the timeout accepts. The unit keeps what rides the piece (its fire and move status,
  * A19.13's Unit Substitution; Fanatic, A15.3); a broken unit is rallied (no DM, not Disrupted).
  */
-export function battleHarden(ctx: Ctx, unit: PieceId) {
+export function battleHarden(ctx: Ctx, unit: PieceId, cause?: HardenCause) {
   const p = pieceOf(ctx, unit);
   const to = hardenTo(ctx, p);
   if (!to || !hardenChanges(ctx, p, to)) return;
-  const answer = (ctx.answer() ?? ctx.suspend({ kind: HARDEN_DECISION, owner: p.side, deadlineClass: 'interrupt', data: { unit, from: p.defId, to } satisfies HardenQuestion as unknown as Record<string, unknown> })) as HardenAction;
+  const question: HardenQuestion = { unit, from: p.defId, to, ...(cause ? { cause } : {}) };
+  const answer = (ctx.answer() ?? ctx.suspend({ kind: HARDEN_DECISION, owner: p.side, deadlineClass: 'interrupt', data: question as unknown as Record<string, unknown> })) as HardenAction;
   const accepted = answer.accept !== false;
   ctx.emit(HARDENED_EVENT, { unit, from: p.defId, to, accepted } satisfies HardenedEvent);
   if (!accepted) return;
@@ -263,8 +271,8 @@ export const aslHeatOfBattleModule: RuleModule = {
       apply: (v, { unit }, env) => v && hasKnownEnemyInLos(env, pieceOf(env, unit)),
     });
     r.procedure<HardenedFn>(HOB_HARDENED, () => () => {});
-    r.procedure<HobEffectFn>(HOB_EFFECT, () => (ctx, unit, result) => {
-      if (result === 'harden') battleHarden(ctx, unit);
+    r.procedure<HobEffectFn>(HOB_EFFECT, () => (ctx, unit, result, ev) => {
+      if (result === 'harden') battleHarden(ctx, unit, { kind: 'hob', source: ev.source, dr: ev.dr, drm: ev.drm, final: ev.final });
       if (result === 'surrender') hobSurrender(ctx, unit);
     });
 

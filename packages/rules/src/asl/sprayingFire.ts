@@ -1,6 +1,6 @@
 import type { PieceId, QueryEnv, RuleModule, SideId } from '@asl/engine';
 import { hexOfLoc, locationsOf, locOf, parseLoc, type LocId } from '../common/location';
-import { defOf, isVehicleDef, statics } from '../common/pieces';
+import { defOf, isVehicleDef, statics, swHeldBy } from '../common/pieces';
 import { firedAt, isRofShot, type FireDeclaration, type FireMode } from '../sk1/fire';
 import { fireTargets } from '../sk1/firePhases';
 import { finalFireMarker, gun, mmc, pieceOf, sw, vehicleIfe } from '../sk1/status';
@@ -34,8 +34,8 @@ import { vehicleMgOf } from '../sk3/vehicleMg';
  * - Mandatory Fire Group (A7.55; Q&A [K33] to A7.55 & A9.52): a spray is an attack on each of its Locations, whichever fires
  *   first; the fire log keys both.
  * - Vehicles (A9.51): no effect on an AFV, its CE crew attacked as by Small Arms (the IFT's vehicle rules).
- * Not here: Fire Lanes from a spraying MG (A9.22), a MMG/HMG's Field of Fire (A9.21), Bore Sighting (C6.44), Encirclement
- * (A7.7), descending paratroops, Cavalry, huts and caves (not in play).
+ * A MMG/HMG's Field of Fire with a spray is `asl/fieldOfFire.ts`'s (A9.21), a Fire Lane laid by a spraying MG
+ * `asl/fireLanes.ts`'s (A9.22; Q&A [K33] to A8.15, A9.22 & A9.5). Not here: Bore Sighting (C6.44), Encirclement (A7.7), descending paratroops, Cavalry, huts and caves (not in play).
  */
 
 /** Squad Spraying Fire "is limited to a maximum range of three hexes" (A7.34). */
@@ -71,7 +71,11 @@ export function unitSprayIllegal(env: QueryEnv, id: PieceId): string | null {
   const d = mmc(env, pieceOf(env, id));
   if (!d) return `${id} has no inherent FP to spray`;
   if (d.kind !== 'squad') return `A ${d.kind === 'hs' ? 'half-squad' : 'crew'} never uses Spraying Fire: it is limited to squads (ASLRB A7.34)`;
-  if (!env.query('unit.sprayingFire', { unit: id }, false)) return `${id} cannot use Spraying Fire (no underlined Range, ASLRB A1.22, A7.34): fire its MG alone`;
+  if (!env.query('unit.sprayingFire', { unit: id }, false)) {
+    // Its MG may still spray (A9.5), so a squad holding one is pointed to it; one with none is simply refused.
+    const mg = swHeldBy(env.state, id).some((w) => ['LMG', 'MMG', 'HMG'].includes(sw(env, w)?.type ?? ''));
+    return `${id} cannot use Spraying Fire (no underlined Range, ASLRB A1.22, A7.34)${mg ? ': fire its MG alone' : ''}`;
+  }
   return null;
 }
 
@@ -144,8 +148,9 @@ export function sprayIllegal(env: QueryEnv, decl: FireDeclaration, mode: FireMod
       }
     }
   }
-  // Every rule for an attack on the second Location, as for the first (range, own-hex, markers, the Mandatory Fire Group).
-  const { spray: _s, at: _at, snap: _snap, ...rest } = decl;
+  // Every rule for an attack on the second Location, as for the first (range, own-hex, markers, the Mandatory Fire Group). A
+  // Fire Lane is the first Location's: its grain runs through the Location holding a target unit (Q&A [K33] to A9.5).
+  const { spray: _s, at: _at, snap: _snap, fireLane: _lane, ...rest } = decl;
   return env.query('fire.illegal', { decl: { ...rest, target: spray }, mode, side, ...(moving ? { moving } : {}) }, null);
 }
 

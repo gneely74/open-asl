@@ -18,7 +18,8 @@ export const aslLocationsModule: RuleModule = {
   requires: ['common.pieces'],
   install(r) {
     // A7.212: a Known enemy unit in its Location confines a unit's fire there "unless the only known enemy unit in its
-    // Location is an unarmed, unarmored vehicle" (SK4 3.2.2.1 has no exception). "Known" waits for concealment (A12).
+    // Location is an unarmed, unarmored vehicle" (SK4 3.2.2.1 has no exception). "Known": `confiningEnemies` counts only
+    // the enemy units the firer's side knows (A12.11: a unit beneath a "?" is not Known; a hidden one is not seen).
     r.contribute({
       id: 'asl.locations.unarmed-unarmored',
       query: 'fire.confinesFire',

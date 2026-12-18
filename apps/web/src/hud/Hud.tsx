@@ -7,7 +7,7 @@ import type { FxLevel } from '../fx/settings';
 import { DiceIcon } from '../ui/DiceIcon';
 import { MapDisplayMenu } from './MapDisplayMenu';
 import { GearIcon } from '../ui/GearIcon';
-import { fmtSe, goalText, type SideTally } from '../panels/CasualtyLedger';
+import { atEndText, atEndTip, fmtSe, goalText, type SideTally } from '../panels/CasualtyLedger';
 import { WeatherChip, type AslWindView } from './WeatherChip';
 import { Emblem, chitStock } from '../fx/TurnChit';
 
@@ -95,7 +95,13 @@ function tallyReached(t: SideTally): boolean {
   return t.goal !== undefined && t.points >= t.goal && (t.kind !== 'vp' || !t.armor || t.armor.points >= t.armor.goal);
 }
 
-function tallyTitle(t: SideTally, side: string): string {
+export function tallyTitle(t: SideTally, side: string): string {
+  const base = tallyBaseTitle(t, side);
+  if ((t.kind !== 'cvp' && t.kind !== 'vp') || (!t.atEnd && !(t.kind === 'cvp' && t.abandoned))) return base;
+  return `${base}\n${atEndTip(t)}`;
+}
+
+function tallyBaseTitle(t: SideTally, side: string): string {
   if (t.kind === 'areas')
     return `${t.groups.map((g) => `${g.clear} of ${g.areas.length} ${g.label} clear (${g.need} needed)`).join('; ')}${t.lost ? `; squad equivalents lost: ${side} ${fmtSe(t.lost.mine)}, enemy ${fmtSe(t.lost.theirs)} (must be fewer)` : ''} · click for the details`;
   if (t.kind === 'vp') return `Victory points the ${side} side has exited${t.armor ? ` (${t.armor.points} of them by AFV; at least ${t.armor.goal} must be)` : ''} · click for the units behind the total`;
@@ -109,7 +115,7 @@ function tallyTitle(t: SideTally, side: string): string {
   return `${got}, against ${t.lost} AFV lost · the ${side} side wins with more · click for the ledger`;
 }
 
-function TallyChip({ t, side, onClick }: { t: SideTally; side: string; onClick(): void }) {
+export function TallyChip({ t, side, onClick }: { t: SideTally; side: string; onClick(): void }) {
   return (
     <button className={`cvp ${tallyReached(t) ? 'reached' : ''}`} onClick={onClick} title={tallyTitle(t, side)}>
       {t.kind === 'areas' ? (
@@ -151,6 +157,7 @@ function TallyChip({ t, side, onClick }: { t: SideTally; side: string; onClick()
         <>
           {t.kind === 'vp' ? 'VP' : 'CVP'} <b>{t.points}</b>
           {t.goal !== undefined && <span className="goal">/{goalText(t.goal)}</span>}
+          {t.atEnd ? <span className="goal at-end"> {atEndText(t.atEnd)}</span> : null}
           {t.kind === 'vp' && t.armor && (
             <>
               {' '}AFV <b>{t.armor.points}</b>

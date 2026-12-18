@@ -3,7 +3,7 @@ import { Layer } from '@asl/engine';
 import { byId, personnelAt } from '../common/pieces';
 import { locOf, type LocId } from '../common/location';
 import { P as MP, eliminate, type CasualtyFn, type FailMcFn, type FlushFn, type UnitFn } from '../sk1/morale';
-import { T, pieceOf, setTags, smc } from '../sk1/status';
+import { T, lentLeadership, pieceOf, setTags, smc } from '../sk1/status';
 import { DISRUPTED } from './disruption';
 import { revealUnit } from '../sk2/hip';
 import { isHidden } from '../sk2/status';
@@ -106,7 +106,7 @@ function berserkTcs(ctx: Ctx) {
         // A leader whose DRM may not reach this TC (a Commissar's Location, A25.221) lends none.
         const berserkLeaders = personnelAt(ctx, loc, side).filter((x) => smc(ctx, x) && isBerserk(x) && !ctx.query('leadership.moraleBarred', { leader: x.id, unit: u.id }, false));
         // His own leadership DRM (wounded +1, A17.3); after the TCs he forfeits it (`asl.berserk.leadership`).
-        return Math.min(0, ...berserkLeaders.map((l) => smc(ctx, l)!.leadership + ((l.tags[T.wounds] as number | undefined) ? 1 : 0)));
+        return lentLeadership(ctx, berserkLeaders.map((l) => smc(ctx, l)!.leadership + ((l.tags[T.wounds] as number | undefined) ? 1 : 0)));
       };
       const others = personnelAt(ctx, loc, side).filter((x) => !isBerserk(x) && !hobExempt(ctx, x));
       const morale = (x: Piece) => ctx.query('unit.morale', { unit: x.id }, 0);

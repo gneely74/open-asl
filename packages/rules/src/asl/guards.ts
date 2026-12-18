@@ -1,6 +1,6 @@
 import type { Action, Ctx, Decision, HexId, Piece, PieceId, QueryEnv, RuleModule, SideId } from '@asl/engine';
 import { freshId } from './freshId';
-import { byId, defOf, otherSide, personnelAt, statics } from '../common/pieces';
+import { byId, defOf, hasLeftMap, otherSide, personnelAt, statics } from '../common/pieces';
 import { locOf, type LocId } from '../common/location';
 import { PHASE_DECISION, askPhaseOwner } from '../common/turn';
 import { FP, type ApplyResultFn, type FireAttackCtx } from '../sk1/fire';
@@ -13,6 +13,7 @@ import { T, inMelee, isBroken, mmc, pieceOf, setTags, smc } from '../sk1/status'
 import { splitSquad } from '../sk1/setupDeploy';
 import { pieceLabel } from '../labels';
 import { isSsUnit } from './nationality';
+import { isNonCombatantPrisoner } from './escape';
 import type { IftResult } from '../common/statics';
 import {
   ABANDONED_BY,
@@ -115,6 +116,9 @@ function guardPhaseSide(env: QueryEnv, d: Decision): SideId | null {
   return null;
 }
 
+/** Prisoners that left the map with their Guard are out of play: none of the Guard actions reaches them (A20.53, A26.23). */
+const OFF_MAP = 'They have left the map with their Guard (ASLRB A20.53, A26.23)';
+
 /** Why `units` (prisoners above one Guard) may not be transferred above `to` now, or null (A20.5, A4.431). */
 export function transferIllegal(env: QueryEnv, side: SideId | null, units: PieceId[], to: PieceId): string | null {
   if (!side) return 'Only in a friendly RPh or at the start of the APh (ASLRB A20.5)';
@@ -123,6 +127,7 @@ export function transferIllegal(env: QueryEnv, side: SideId | null, units: Piece
   const g = guardOf(env, ps[0]!)!;
   if (ps.some((p) => guardOf(env, p!)?.id !== g.id)) return 'Not prisoners of one Guard';
   if (g.side !== side) return 'Not your prisoners';
+  if (hasLeftMap(g)) return OFF_MAP;
   const t = env.state.pieces[to];
   if (!t || t.id === g.id || t.side !== side || locOf(env.state, t) !== locOf(env.state, g)) return 'Only to another unit in the same Location (ASLRB A4.431)';
   if (inMelee(env, locOf(env.state, g))) return 'In Melee with its Guard (ASLRB A20.5)';
@@ -136,6 +141,7 @@ export function abandonIllegal(env: QueryEnv, side: SideId | null, units: PieceI
   if (!side) return 'Only in a friendly RPh or at the start of the APh (ASLRB A20.5)';
   const ps = units.map((u) => env.state.pieces[u]);
   if (!ps.length || ps.some((p) => !p || p.loc.kind !== 'guarded' || guardOf(env, p)?.side !== side)) return 'Not your prisoners';
+  if (hasLeftMap(guardOf(env, ps[0]!)!)) return OFF_MAP;
   if (inMelee(env, locOf(env.state, guardOf(env, ps[0]!)!))) return 'In Melee with its Guard (ASLRB A20.5)';
   return null;
 }
@@ -145,6 +151,7 @@ export function exchangeIllegal(env: QueryEnv, side: SideId | null, units: Piece
   if (!side) return 'Only in a friendly RPh or at the start of the APh (ASLRB A20.5)';
   const ps = units.map((u) => env.state.pieces[u]);
   if (ps.some((p) => !p || p.loc.kind !== 'guarded' || guardOf(env, p)?.side !== side || !isUnarmedDef(env, p))) return 'Not your prisoners';
+  if (hasLeftMap(guardOf(env, ps[0]!)!)) return OFF_MAP;
   if (ps.length === 2) {
     if (ps.some((p) => p!.defId !== UNARMED_HS)) return 'Two prisoner HS combine (ASLRB A20.51)';
     if (guardOf(env, ps[0]!)!.id !== guardOf(env, ps[1]!)!.id) return 'Not prisoners of one Guard';
@@ -161,6 +168,7 @@ export function guardDeployIllegal(env: QueryEnv, side: SideId | null, guard: Pi
   const g = env.state.pieces[guard];
   if (!side || !g || g.side !== side) return 'Not your Guard';
   if (!prisonersOf(env, guard).length) return 'Not a Guard';
+  if (hasLeftMap(g)) return OFF_MAP;
   const m = mmc(env, g);
   if (m?.kind !== 'squad' || !m.reducesTo) return 'Only a squad Deploys';
   if (isBroken(g)) return 'Only an unbroken Guard squad (ASLRB A20.5)';
@@ -443,7 +451,7 @@ export const aslGuardsModule: RuleModule = {
         // A20.54: eliminated by its own side's fire, it counts double at once.
         if (w.side === firer) {
           const vp = w.vp;
-          if (vp) ctx.emit('sk1.casualty', { unit: id, side: w.side, kind: 'captured', defId: pieceOf(ctx, id).defId, vp, turn: ctx.state.turn, phase: ctx.state.phase, reason: 'eliminated by its own side\'s fire: double (ASLRB A20.54)' });
+          if (vp) ctx.emit('sk1.casualty', { unit: id, side: w.side, kind: 'captured', defId: pieceOf(ctx, id).defId, vp, turn: ctx.state.turn, phase: ctx.state.phase, reason: 'eliminated by its own side\'s fire: double (ASLRB A20.54)', double: 'ownFire' });
         }
         // A20.53: an abandoned prisoner eliminated by the side that abandoned it: Massacre at once.
         if (w.abandonedBy === firer) {
@@ -567,6 +575,27 @@ export const aslGuardsModule: RuleModule = {
       query: 'fire.illegal',
       ref: 'ASLRB A20.5',
       apply: (v, { decl }, env) => v ?? (decl.units.some((u) => env.state.pieces[u] && isUnarmedDef(env, env.state.pieces[u]!)) ? 'An Unarmed unit\'s (1) FP is usable only in CC (ASLRB A20.5)' : null),
+    });
+    // A prisoner is no CC combatant: "A CC attack against a Guard does not affect its prisoners" (A20.54), and an abandoned
+    // one stays a prisoner while an enemy is in its Location (A20.5); only in the act of escape does it attack and can be
+    // attacked (A20.55). So a prisoner beside its former Guard makes no CC Location, and no Melee (`asl.cc.meleeHolds`).
+    r.contribute({
+      id: 'asl.guards.prisonerNoCc',
+      query: 'cc.units',
+      layer: 900,
+      ref: 'ASLRB A20.5, A20.54, A20.55',
+      apply: (v, _c, env) => {
+        const out = (id: PieceId) => !!env.state.pieces[id] && isNonCombatantPrisoner(env, env.state.pieces[id]!);
+        return v.some(out) ? v.filter((id) => !out(id)) : v;
+      },
+    });
+    // A7.212 confines a unit's fire to its Location only while "occupied by a Known enemy unit", and a Known Enemy Unit is
+    // a "non-prisoner" one (Index): a prisoner abandoned beside its former Guard (A20.53) leaves it free to fire elsewhere.
+    r.contribute({
+      id: 'asl.guards.prisonerConfinesNoFire',
+      query: 'fire.confinesFire',
+      ref: 'ASLRB A7.212, A20.5',
+      apply: (v, { unit }, env) => v && !(env.state.pieces[unit] && isPrisoner(env.state.pieces[unit]!)),
     });
     // The Unarmed units make no attack in that CC.
     r.contribute({

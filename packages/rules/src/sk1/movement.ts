@@ -1,5 +1,5 @@
 import type { Action, Ctx, HexId, Piece, PieceId, QueryEnv, RuleModule, Scalar, SideId } from '@asl/engine';
-import { byId, defOf, hexOf, isFixedWeapon, isVehicleDef, otherSide, personnelAt, statics, swHeldBy, unpossessedSwAt } from '../common/pieces';
+import { hasLeftMap, byId, defOf, hexOf, isFixedWeapon, isVehicleDef, otherSide, personnelAt, statics, swHeldBy, unpossessedSwAt } from '../common/pieces';
 import { AP, type PaatcFn } from './advance';
 import { isVisibleTo, knownEnemyAt, knownEnemyUnits, visibleEnemyAt } from './known';
 import { PHASE_DECISION, askPhaseOwner } from '../common/turn';
@@ -38,11 +38,15 @@ declare module '@asl/engine' {
   interface QueryCatalog {
     /** Whether a leader may give an MMC moving with him the leader MF bonus (SK1 3.3: any leader; ASLRB A4.12 adds the same nationality). */
     'move.leaderBonusFrom': { ctx: { leader: PieceId; unit: PieceId }; value: boolean };
-    /** MF allowance for a unit at the start of its move. */
-    'unit.mf': { ctx: { unit: PieceId; stack: PieceId[]; doubleTime: boolean; czLeader?: true }; value: number };
+    /**
+     * MF allowance for a unit at the start of its move. `doubleTime`: this unit Double Times; `dtUnits`: when only part of the
+     * stack does, which units (a leader lends his IPC as his own Double Time leaves it, SK1 3.3, 4.0).
+     */
+    'unit.mf': { ctx: { unit: PieceId; stack: PieceId[]; doubleTime: boolean; dtUnits?: PieceId[]; czLeader?: true }; value: number };
     /** Reason the stack cannot begin moving, or null. */
     /** `charge`: a full ASL berserk charge's chosen target (ASLRB A15.43); never set in the Starter Kit. */
-    'move.cannotStart': { ctx: { units: PieceId[]; doubleTime: boolean; assault: boolean; manhandle?: PieceId; charge?: LocId }; value: string | null };
+    /** `doubleTime`: some unit Double Times; `dtUnits`: which, when not all of them (SK1 3.3: each unit announces it). */
+    'move.cannotStart': { ctx: { units: PieceId[]; doubleTime: boolean; dtUnits?: PieceId[]; assault: boolean; manhandle?: PieceId; charge?: LocId }; value: string | null };
     /**
      * The `move.start` actions `legal()` offers, as each module would have them: full ASL adds a berserk stack's charge starts
      * (ASLRB A15.43). The Starter Kit leaves the list as built.
@@ -66,6 +70,11 @@ declare module '@asl/engine' {
     'move.startState': { ctx: { units: PieceId[] }; value: Partial<MoveState> };
     /** Full ASL: why a unit may not Recover a weapon (ASLRB B27.13: not across a foxhole's rim); null in the Starter Kit. */
     'recover.illegal': { ctx: { unit: PieceId; sw: PieceId }; value: string | null };
+    /**
+     * Whether `unit`'s side cannot see the unpossessed weapon `sw` it would Recover, so Recovery is refused as for a weapon that
+     * is not there (full ASL: an enemy Gun left hidden by its crew, ASLRB A12.34, A12.1). Never in the Starter Kit.
+     */
+    'recover.unseen': { ctx: { unit: PieceId; sw: PieceId }; value: boolean };
     /** Full ASL: why `from` may not Transfer `sw` to `to` (ASLRB B26.4: not from on top of Wire to beneath it); null in the Starter Kit. */
     'transfer.illegal': { ctx: { sw: PieceId; from: PieceId; to: PieceId }; value: string | null };
     /**
@@ -178,6 +187,16 @@ declare module '@asl/engine' {
 /** State of the stack currently moving (ext slice). */
 import { recoverDrm } from './rally';
 
+/**
+ * Roll labels that name a unit's need once that unit is shown to the viewer as "?", each kept to the part before its need:
+ * a grenade attempt (its Smoke exponent), a MOL Check (its drm: a HS, crew or SMC, CX) and a Motion attempt (the MP the
+ * mover spent in its LOS) would each tell what lies under the "?" (ASLRB A12.1 footnote 18, A12.16, A22.611, D2.401).
+ */
+const UNSEEN_NEED = [
+  /^((?:Smoke|WP) grenades by \? into \S+) \(dr ≤ -?\d+\)$/,
+  /^(MOL Check \?(?: \(Kindling\))?): dr ≤ -?\d+$/,
+  /^(Motion attempt by \?) \(needs ≤ -?\d+\)$/,
+];
 export interface MoveState {
   /**
    * Full ASL: the vehicle type a 5/8" Dummy stack moves as (ASLRB A12.11; Q&A [K33] to A9.8 & A12.11): its owner's, never
@@ -251,7 +270,10 @@ export interface MoveState {
   off?: HexId | null;
   allowance: Record<PieceId, number>;
   spent: Record<PieceId, number>;
+  /** The whole stack Double Times (SK1 3.3). */
   doubleTime: boolean;
+  /** Only these units of the stack Double Time, announced as the move began (SK1 3.3: "at the beginning of that unit's MPh"). */
+  dtUnits?: PieceId[];
   assault: boolean;
   hexesEntered: number;
   /** Every hexside crossed so far was a road hexside. */
@@ -451,6 +473,8 @@ export type MoveStartOption = {
   type: 'move.start';
   units: PieceId[];
   doubleTime?: boolean;
+  /** With `doubleTime`: only these units Double Time, the rest of the stack moving with its own MF (SK1 3.3). */
+  dtUnits?: PieceId[];
   assault?: boolean;
   manhandle?: PieceId;
   charge?: LocId;
@@ -517,17 +541,30 @@ const moveIpc = (env: QueryEnv, unit: PieceId, doubleTime: boolean) => Math.max(
  * that of one Good Order MMC" (SK1 4.0). What he lends is his own IPC for the move: none while CX (by Double Time
  * too, SK1 3.3) or wounded.
  */
-function ipcFor(env: QueryEnv, unit: PieceId, stack: PieceId[], doubleTime: boolean): number {
+function ipcFor(env: QueryEnv, unit: PieceId, stack: PieceId[], doubleTime: boolean, dtUnits?: PieceId[]): number {
+  // Each unit's own Double Time: the whole stack's, or its own when only some Double Time.
+  const dt = (id: PieceId) => (dtUnits ? dtUnits.includes(id) : doubleTime);
   const base = moveIpc(env, unit, doubleTime);
   if (isLeader(env, unit)) return base;
   // The MMC carrying the most excess PP borrows the best lender's IPC.
-  const lent = Math.max(0, ...stack.filter((id) => isLeader(env, id) && isGoodOrder(env, pieceOf(env, id)) && ppCarried(env, id) === 0).map((id) => moveIpc(env, id, doubleTime)));
+  const lent = Math.max(0, ...stack.filter((id) => isLeader(env, id) && isGoodOrder(env, pieceOf(env, id)) && ppCarried(env, id) === 0).map((id) => moveIpc(env, id, dt(id))));
   if (lent === 0) return base;
   const mmcs = stack
     .filter((id) => mmc(env, pieceOf(env, id)))
-    .sort((a, b) => ppCarried(env, b) - moveIpc(env, b, doubleTime) - (ppCarried(env, a) - moveIpc(env, a, doubleTime)) || (a < b ? -1 : 1));
+    .sort((a, b) => ppCarried(env, b) - moveIpc(env, b, dt(b)) - (ppCarried(env, a) - moveIpc(env, a, dt(a))) || (a < b ? -1 : 1));
   return mmcs[0] === unit ? base + lent : base;
 }
+
+/** Whether `unit` of the moving stack Double Times: the whole stack does, or it alone announced it (SK1 3.3). */
+export const doubleTiming = (ms: Pick<MoveState, 'doubleTime' | 'dtUnits'>, unit: PieceId): boolean => ms.doubleTime || !!ms.dtUnits?.includes(unit);
+
+/** The `unit.mf` query context for `unit` of the moving stack, its own Double Time included. */
+export const mfCtx = (ms: Pick<MoveState, 'doubleTime' | 'dtUnits'>, unit: PieceId, stack: PieceId[]) => ({
+  unit,
+  stack,
+  doubleTime: doubleTiming(ms, unit),
+  ...(ms.dtUnits ? { dtUnits: ms.dtUnits } : {}),
+});
 
 export const movementModule: RuleModule = {
   id: 'sk1.movement',
@@ -574,6 +611,21 @@ export const movementModule: RuleModule = {
       id: 'sk1.move.waiting.private',
       ext: WAITING_MOVERS,
       redactExt: (slice, viewer, env) => viewer === env.state.attacker ? slice : undefined,
+    });
+    // A roll by a unit the viewer may not see: its id is already shown as "?" (the engine's view of a roll), and the dr it
+    // needs goes too, since a unit's Smoke exponent, MOL Check drm or a mover's MP name what it is (SK1 3.3; ASLRB A24.1,
+    // A24.3, A22.611, A12.1 footnote 18). One redactor serves every roll label (the engine keeps one per event type).
+    r.redact({
+      id: 'sk1.move.smoke.unseenThrower',
+      events: ['dice.rolled'],
+      redactEvent: (ev) => {
+        const p = ev.payload as { label: string };
+        for (const re of UNSEEN_NEED) {
+          const m = re.exec(p.label);
+          if (m) return { ...ev, payload: { ...p, label: m[1]! } };
+        }
+        return ev;
+      },
     });
     r.procedure<MoveLeftInBypassFn>(MOVE_LEFT_IN_BYPASS, () => () => {});
     r.procedure<MoveSpentFn>(MOVE_SPENT, () => () => {});
@@ -637,8 +689,8 @@ export const movementModule: RuleModule = {
       layer: 170,
       ref: 'SK1 4.0',
       label: '-1 MF per PP over IPC',
-      apply(v, { unit, stack, doubleTime }, env) {
-        return v - Math.max(0, ppCarried(env, unit) - ipcFor(env, unit, stack, doubleTime));
+      apply(v, { unit, stack, doubleTime, dtUnits }, env) {
+        return v - Math.max(0, ppCarried(env, unit) - ipcFor(env, unit, stack, doubleTime, dtUnits));
       },
     });
 
@@ -656,7 +708,7 @@ export const movementModule: RuleModule = {
         const smoke = ms.units.some((u) => !ms.smokeTriedBy?.includes(u) && env.query('unit.smoke', { unit: u }, 0) > 0 && canSpend(u, 1));
         const loose = ms.bypass ? [] : unpossessedSwAt(env, loc).filter((w) => !w.tags[PORTAGED]);
         // Only a weapon some unit may try to Recover (full ASL: never a Set DC, ASLRB A23.72, nor one hidden from the mover).
-        const recover = loose.some((w) => ms.units.some((u) => !w.tags[RECOVER_TRIED + u] && canSpend(u, 1) && !env.query('recover.illegal', { unit: u, sw: w.id }, null)));
+        const recover = loose.some((w) => ms.units.some((u) => !w.tags[RECOVER_TRIED + u] && canSpend(u, 1) && !env.query('recover.unseen', { unit: u, sw: w.id }, false) && !env.query('recover.illegal', { unit: u, sw: w.id }, null)));
         const dc =
           !ms.dcPending &&
           ms.units.some((u) =>
@@ -677,9 +729,10 @@ export const movementModule: RuleModule = {
       id: 'sk1.move.can-start',
       query: 'move.cannotStart',
       layer: 0,
-      apply(v, { units, doubleTime, assault }, env) {
+      apply(v, { units, doubleTime, dtUnits, assault }, env) {
         if (v) return v;
         if (units.length === 0) return 'Select units to move';
+        if (dtUnits && (!doubleTime || dtUnits.length === 0 || new Set(dtUnits).size !== dtUnits.length || dtUnits.some((u) => !units.includes(u)))) return 'Choose which of the moving units Double Time';
         // An order naming a piece the side cannot have (none, or one its view never held) is refused like any other's.
         for (const id of units) if (!env.state.pieces[id]) return `${id} is not yours`;
         const halted = actionIllegal(env, units);
@@ -701,16 +754,17 @@ export const movementModule: RuleModule = {
           if (!isGoodOrder(env, p) && p.tags['berserk'] !== true) return `${id} is in Melee`;
           if (p.tags[T.moved]) return `${id} has already moved this phase`;
           if (p.loc.kind === 'offboard' && (p.tags['entryTurn'] as number | undefined ?? 0) > env.state.turn) return `${id} enters on turn ${p.tags['entryTurn']}`;
-          if (p.loc.kind === 'offboard' && (p.loc.edge === 'setup' || p.loc.edge === 'exited')) return `${id} cannot move`;
+          if (p.loc.kind === 'offboard' && (p.loc.edge === 'setup' || hasLeftMap(p))) return `${id} cannot move`;
           if (p.loc.kind === 'offboard' && !p.loc.hex) return `${id} has not been set up offboard`;
           // An Opportunity Firer may not move in the MPh (ASLRB A7.25, A4.1).
           if (fireMarker(p) === 'opp') return `${id} is designated Opportunity Fire: it may not move (ASLRB A7.25)`;
           if (fireMarker(p) || p.tags[T.firedSw]) return `${id} fired in the PFPh`;
           // No Double Time while wounded or CX, nor in the MPh that took the CX counter off (SK1 3.3: the
           // counter "does not affect that unit during that MPh other than prohibiting its use of Double Time").
-          if (doubleTime && wounds(p) > 0) return `${id} cannot Double Time: it is wounded (SK1 3.3)`;
-          if (doubleTime && isCx(p)) return `${id} cannot Double Time: it is already CX (SK1 3.3)`;
-          if (doubleTime && p.tags['cxPrev'] !== undefined) return `${id} cannot Double Time: it was CX when this MPh began, which bars Double Time this MPh (SK1 3.3)`;
+          const dt = doubleTime && (!dtUnits || dtUnits.includes(id));
+          if (dt && wounds(p) > 0) return `${id} cannot Double Time: it is wounded (SK1 3.3)`;
+          if (dt && isCx(p)) return `${id} cannot Double Time: it is already CX (SK1 3.3)`;
+          if (dt && p.tags['cxPrev'] !== undefined) return `${id} cannot Double Time: it was CX when this MPh began, which bars Double Time this MPh (SK1 3.3)`;
           if (smc(env, p) && ppCarried(env, id) > 2) return `${id}: a SMC may never carry more than 2 PP`;
         }
         if (doubleTime && assault) return 'Assault Movement and Double Time are exclusive';
@@ -815,16 +869,19 @@ export const movementModule: RuleModule = {
           ? 'Not the Movement Phase'
           : moveState(env)
             ? 'Finish moving the current stack first'
-            : env.query('move.cannotStart', { units: a.units, doubleTime: !!a.doubleTime, assault: !!a.assault, ...(a.manhandle ? { manhandle: a.manhandle } : {}), ...(a.charge ? { charge: a.charge } : {}) }, null),
+            : env.query('move.cannotStart', { units: a.units, doubleTime: !!a.doubleTime, ...(a.dtUnits ? { dtUnits: a.dtUnits } : {}), assault: !!a.assault, ...(a.manhandle ? { manhandle: a.manhandle } : {}), ...(a.charge ? { charge: a.charge } : {}) }, null),
       resolve(ctx, a) {
         const units = [...a.units].sort();
         const before = ctx.state.pieces;
+        // Each unit announces its own Double Time (SK1 3.3): the whole stack, or only the units named.
+        const dtUnits = a.doubleTime && a.dtUnits && units.some((u) => !a.dtUnits!.includes(u)) ? [...a.dtUnits].sort() : undefined;
+        const dt = { doubleTime: !!a.doubleTime && !dtUnits, ...(dtUnits ? { dtUnits } : {}) };
         const allowance: Record<PieceId, number> = {};
         for (const id of units) {
-          allowance[id] = ctx.query('unit.mf', { unit: id, stack: units, doubleTime: !!a.doubleTime, ...(a.czLeader ? { czLeader: true as const } : {}) }, 0);
+          allowance[id] = ctx.query('unit.mf', { ...mfCtx(dt, id, units), ...(a.czLeader ? { czLeader: true as const } : {}) }, 0);
         }
         const leaderBonus = units.filter((id) => mmc(ctx, pieceOf(ctx, id)) && units.some((l) => bonusLeader(ctx, l, id)));
-        if (a.doubleTime) for (const id of units) setTags(ctx, id, { [T.cx]: true });
+        for (const id of units) if (doubleTiming(dt, id)) setTags(ctx, id, { [T.cx]: true });
         restack(ctx, units);
         const tagsBefore = changedTagsSince(before, ctx.state.pieces);
         // A force that enters "having already expended" MF starts its entry move with them spent.
@@ -847,7 +904,7 @@ export const movementModule: RuleModule = {
             allowance,
                 spent,
             started: units,
-            doubleTime: !!a.doubleTime,
+            ...dt,
             assault: !!a.assault,
             hexesEntered: 0,
             // No road bonus where a rule treats roads as Open Ground (SSR).
@@ -1070,12 +1127,12 @@ export const movementModule: RuleModule = {
         if (!ms.units.includes(a.unit)) return 'Unit is not moving';
         // ASLRB A4.44: Recovery only by a non-Bypassing unit.
         if (ms.bypass) return 'A unit in Bypass may not Recover a SW (ASLRB A4.44)';
-        if (!unpossessedSwAt(env, moveLoc(ms)!).some((s) => s.id === a.sw)) return 'No such unpossessed SW here';
+        if (!unpossessedSwAt(env, moveLoc(ms)!).some((s) => s.id === a.sw) || env.query('recover.unseen', { unit: a.unit, sw: a.sw }, false)) return 'No such unpossessed SW here';
         const s = pieceOf(env, a.sw);
         if (s.tags[RECOVER_TRIED + a.unit]) return 'Already attempted';
         if (s.tags[PORTAGED]) return 'No SW can be portaged more than once per MPh';
         const u = pieceOf(env, a.unit);
-        if (gun(env, s) && !isDismantled(s) && !mmc(env, u)) return 'Only a MMC may possess a Gun';
+        if (gun(env, s) && !isDismantled(s) && !mmc(env, u) && !env.query('gun.smcMans', { gun: s.id, unit: u.id }, false)) return 'Only a MMC may possess a Gun';
         if (smc(env, u) && ppCarried(env, a.unit) + ppOf(env, s) > 2) return 'A SMC may never carry more than 2 PP';
         if (remaining(env, ms, a.unit) < 1) return 'Not enough MF';
         const why = env.query('recover.illegal', { unit: a.unit, sw: a.sw }, null);
@@ -1092,7 +1149,7 @@ export const movementModule: RuleModule = {
           // PP now carried beyond the IPC cost one MF each of the MPh's allowance, the MF already spent included (SK4 4.0
           // "loses one MF for each PP carried in excess"; ASLRB A4.42 EX: "has only three MF left to expend in the MPh").
           // A unit that expends no further MF carries nothing (A4.44): it simply has none left to expend.
-          const mf = ctx.query('unit.mf', { unit: a.unit, stack: ms.units, doubleTime: ms.doubleTime }, 0);
+          const mf = ctx.query('unit.mf', mfCtx(ms, a.unit, ms.units), 0);
           if (mf < (ms.allowance[a.unit] ?? 0)) ctx.emit('sk1.move.state', { state: { ...ms, allowance: { ...ms.allowance, [a.unit]: mf } } });
         }
         // The MF is the Recovery's own: the weapon was not yet possessed while it was spent (ASLRB A4.41, A4.44).
@@ -1140,7 +1197,7 @@ export const movementModule: RuleModule = {
         // Dropping before expending MF means the SW wasn't portaged: recompute allowance.
         if ((ms.spent[holder] ?? 0) === 0) {
           ctx.emit('sk1.move.state', {
-            state: { ...ms, allowance: { ...ms.allowance, [holder]: ctx.query('unit.mf', { unit: holder, stack: ms.units, doubleTime: ms.doubleTime }, 0) } },
+            state: { ...ms, allowance: { ...ms.allowance, [holder]: ctx.query('unit.mf', mfCtx(ms, holder, ms.units), 0) } },
           });
         }
         reAskMover(ctx);
@@ -1221,8 +1278,8 @@ export const movementModule: RuleModule = {
             const snaps = snap ? [{ ...plain, snap }, ...(snapSw.length < plain.sw.length ? [{ ...plain, sw: snapSw, snap }] : [])] : [];
             // Full ASL Spraying Fire at the moving stack's Location and another (ASLRB A9.52); none in the Starter Kit.
             const sprays = env.query('fire.sprayOptions', { decl: plain, mode, side, moving: firstFireTargets(env, ms) }, [] as FireDeclaration[]);
-            // Full ASL Fire Lanes declared with the attack (ASLRB A9.22); none in the Starter Kit.
-            const lanes = [plain, ...snaps].flatMap((decl) => env.query('fire.laneOptions', { decl, mode, side }, [] as FireDeclaration[]));
+            // Full ASL Fire Lanes declared with the attack, a spray's too (ASLRB A9.22; Q&A to A9.5); none in the Starter Kit.
+            const lanes = [plain, ...snaps, ...sprays].flatMap((decl) => env.query('fire.laneOptions', { decl, mode, side }, [] as FireDeclaration[]));
             for (const decl of [plain, ...snaps, ...sprays, ...lanes]) {
               if (decl.units.length + decl.sw.length === 0 && decl.mol === undefined) continue;
               const key = JSON.stringify(decl);
@@ -2023,7 +2080,7 @@ function leaderBonusSplit(env: QueryEnv, ms: MoveState, units: PieceId[], allowa
   const strands = lacking.length > 0 && env.query('move.strandedStay', {}, false);
   const stopped: PieceId[] = [];
   for (const u of lacking) {
-    allowance[u] = env.query('unit.mf', { unit: u, stack: [u], doubleTime: ms.doubleTime }, 0);
+    allowance[u] = env.query('unit.mf', mfCtx(ms, u, [u]), 0);
     const spent = ms.spent[u] ?? 0;
     if (spent > allowance[u]! || (strands && spent === allowance[u]!)) stopped.push(u);
   }
@@ -2245,6 +2302,20 @@ export function shotRefusal(env: QueryEnv, ms: MoveState, id: PieceId): string |
   return `${id} cannot fire again at this location`;
 }
 
+/**
+ * What a shot at the moving stack by `weapon` counts against (`shotsLeft`): the weapon, and the unit holding it unless that
+ * is a squad. "The same unit or Weapon can never Defensive First Fire ... on a moving unit in the same location more times
+ * than the number of MF expended" (SK1 3.3.1): a squad's SW is a Weapon of its own beside the squad's inherent FP, so on
+ * one MF the squad may fire its SW and its own FP, in either order, or two SW (Q&A [K33] to A8.14: a squad "firing
+ * TH/FT/PSK/PF/Gun" may fire that weapon and its inherent FP "on the same one point MF/MP expenditure", or two PFs: "Yes to
+ * both"), as with its MG. A HS or crew firing its weapon is that unit firing (SK1 4.0: one Weapon or its own FP).
+ */
+export function weaponShotIds(env: QueryEnv, weapon: PieceId): PieceId[] {
+  const at = pieceOf(env, weapon).loc;
+  if (at.kind !== 'held') return [weapon];
+  return mmc(env, pieceOf(env, at.by))?.kind === 'squad' ? [weapon] : [weapon, at.by];
+}
+
 /** Mode implied by the firers' markers (any Final → FPF, any First → SFF). */
 export function firstFireMode(env: QueryEnv, decl: FireDeclaration): FireMode {
   // A HS or crew firing its weapon is that unit firing (SK1 4.0: it fires one Weapon or its own FP), so the weapon
@@ -2358,11 +2429,21 @@ export function firstFireIllegal(env: QueryEnv, ms: MoveState, decl: FireDeclara
   }
   // Units using Subsequent First Fire (marked First Fire, in a FPF group too) fire only within normal
   // range and no further than the closest Known Enemy Unit (SK1 3.3.1); units firing for the first
-  // time alongside them are not so limited.
+  // time alongside them are not so limited. Each firer is judged by the marker `firstFireMode` reads: a HS or crew
+  // that used its weapon wears that use's First Fire (`shownFireMarker`), so its own FP now is Subsequent First Fire,
+  // limited like any other (SK1 4.0, 3.3.1; Q&A to A7.353 & A8.31); a HS or crew's weapon fires under its holder's.
   if (mode === 'subsequentFirst' || mode === 'fpf') {
+    const usingSff = (id: PieceId): boolean => {
+      const p = pieceOf(env, id);
+      if (decl.units.includes(id)) return shownFireMarker(p) === 'first';
+      if (fireMarker(p) === 'first') return true;
+      if (p.loc.kind !== 'held') return false;
+      const kind = mmc(env, pieceOf(env, p.loc.by))?.kind;
+      return (kind === 'hs' || kind === 'crew') && shownFireMarker(pieceOf(env, p.loc.by)) === 'first';
+    };
     for (const id of firers) {
       const p = pieceOf(env, id);
-      if (fireMarker(p) !== 'first') continue;
+      if (!usingSff(id)) continue;
       const at = hexOf(env.state, p)!;
       // LOS from and to Locations (heights in full ASL); range between their hexes.
       const from = locOf(env.state, p)!;

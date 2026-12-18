@@ -13,8 +13,9 @@ import { isOrchardRoad, isWoodsRoad } from '../sk1/terrain';
 import { BYPASS_CZ, type BypassCzFn } from './bypass';
 import { WA_CONTEST, forfeitWa, hasWa, waUnseenAcross, type WaContestFn } from './wallAdvantage';
 import { gun, inMelee, isBroken, isGoodOrder, mmc, pieceOf, setTags, smc } from '../sk1/status';
-import { volBreakEnabler, volBreakStepPending } from './volBreak';
+import { VOL_BREAK_REFUSED_EVENT, volBreakEnabler, volBreakStepPending, type VolBreakRefusedEvent } from './volBreak';
 import { blazeAt } from './fire';
+import { adjacent } from './disruption';
 import { T2, isEmplaced, isHidden } from '../sk2/status';
 import { T3, inMotion, vehicle as vehicleDef } from '../sk3/status';
 import { T4, isConcealed, standInDoneTags } from '../sk4/status';
@@ -125,6 +126,23 @@ export function czAt(env: QueryEnv, loc: LocId, side: SideId): Piece[] {
     .filter((p) => isCz(p) && p.side === side && p.loc.kind === 'hex' && locKey(p.loc) === loc)
     .sort(byId);
 }
+/**
+ * The stand-in a seat's view shows for an enemy "?" stack in a Location (`piece.standIn`: one concealed piece of the unknown
+ * def standing for every "?" and concealed unit there). Never in the true state.
+ */
+const isCzStandIn = (p: Piece): boolean => p.defId === UNKNOWN_DEF_ID && p.tags[T4.concealed] === true && p.loc.kind === 'hex';
+/**
+ * The "?" of `side` in a Location as any seat sees them: its "?" pieces, or in a seat's view the stand-in for the enemy's
+ * stack. A public condition reads these (a "?" stands there, real or Dummy alike: A12.1 footnote 18), so it reads the same on
+ * the truth and in each seat's view.
+ */
+export function czShownAt(env: QueryEnv, loc: LocId, side: SideId): Piece[] {
+  const cz = czAt(env, loc, side);
+  if (cz.length) return cz;
+  return Object.values(env.state.pieces)
+    .filter((p) => p.side === side && isCzStandIn(p) && locKey(p.loc as never) === loc)
+    .sort(byId);
+}
 /** The concealed real units of `side` in a Location: Infantry and vehicles (A12.2). */
 export function realConcealedAt(env: QueryEnv, loc: LocId, side: SideId): Piece[] {
   return Object.values(env.state.pieces)
@@ -154,6 +172,9 @@ export function czHoldsBig(env: QueryEnv, loc: LocId, side: SideId): boolean {
  */
 export function czLook(env: QueryEnv, loc: LocId, side: SideId): { big: boolean; ca?: number } {
   const cz = czAt(env, loc, side);
+  // In a seat's view the enemy's stack is its stand-in, which carries what the seat sees: 5/8" and its Covered Arc.
+  const standIn = cz.length ? undefined : czShownAt(env, loc, side)[0];
+  if (standIn) return standIn.tags['big'] === true ? { big: true, ...(typeof standIn.tags[CZ_CA] === 'number' ? { ca: standIn.tags[CZ_CA] as number } : {}) } : { big: false };
   const big = cz.some(isCz5) || czHoldsBig(env, loc, side);
   if (!big) return { big };
   // The "?" a 5/8" Dummy stack moving as a vehicle carries along, a moment behind it in the Location it left, show no Covered
@@ -1153,7 +1174,7 @@ export const aslConcealmentModule: RuleModule = {
       layer: 900,
       apply(v, { hex, side }, env) {
         if (v || !concealmentActive(env)) return v;
-        return czLocs(env, side).some((loc) => czAt(env, loc, side).length > 0 && hasLos(env, loc, hex));
+        return czLocs(env, side).some((loc) => czShownAt(env, loc, side).length > 0 && hasLos(env, loc, hex));
       },
     });
 
@@ -1179,7 +1200,7 @@ export const aslConcealmentModule: RuleModule = {
 
     // Case K's +2 against a "?" stack is one DRM whatever is beneath it (A12.11, C6.2): a Dummy stack is not "a hex with no
     // known enemy" but a concealed target, as a real one is, so the shot reads alike.
-    r.contribute({ id: 'asl.cz.stackAt', query: 'concealment.stackAt', ref: 'ASLRB A12.11', apply: (v, { loc, side }, env) => v || czAt(env, loc, side).length > 0 });
+    r.contribute({ id: 'asl.cz.stackAt', query: 'concealment.stackAt', ref: 'ASLRB A12.11', apply: (v, { loc, side }, env) => v || czShownAt(env, loc, side).length > 0 });
     r.suppress<'ordnance.thDrm'>({
       id: 'asl.cz.noHipTarget',
       query: 'ordnance.thDrm',
@@ -1187,7 +1208,7 @@ export const aslConcealmentModule: RuleModule = {
       ref: 'ASLRB A12.11, C6.2',
       when: (sc, env) => {
         const enemy = otherSide(env.state, sc.side);
-        return !!enemy && czAt(env, sc.target, enemy).length > 0;
+        return !!enemy && czShownAt(env, sc.target, enemy).length > 0;
       },
     });
 
@@ -1204,7 +1225,7 @@ export const aslConcealmentModule: RuleModule = {
         if (v || !concealmentActive(env)) return v;
         const enemy = otherSide(env.state, sc.side);
         if (!enemy) return v;
-        return czAt(env, sc.target, enemy).length > 0 || Object.values(env.state.pieces).some((p) => p.side === enemy && !!gun(env, p) && (isConcealed(p) || isHidden(p)) && locOf(env.state, p) === sc.target);
+        return czShownAt(env, sc.target, enemy).length > 0 || Object.values(env.state.pieces).some((p) => p.side === enemy && !!gun(env, p) && (isConcealed(p) || isHidden(p)) && locOf(env.state, p) === sc.target);
       },
     });
 
@@ -1225,7 +1246,7 @@ export const aslConcealmentModule: RuleModule = {
         if (!enemy || !knownEnemyAt(env, sc.target, sc.side).length) return v;
         const unseen = (u: PieceId, hidden: boolean) => !!env.state.pieces[u] && (hidden ? isHidden(env.state.pieces[u]!) : isConcealed(env.state.pieces[u]!)) && !isVisibleTo(env, env.state.pieces[u]!, sc.side);
         const hidden = targets.filter((u) => unseen(u, true));
-        if (!czAt(env, sc.target, enemy).length) return hidden.length ? { present: v.present, units: [...v.units, ...hidden] } : v;
+        if (!czShownAt(env, sc.target, enemy).length) return hidden.length ? { present: v.present, units: [...v.units, ...hidden] } : v;
         return { present: true, units: [...targets.filter((u) => unseen(u, false)), ...hidden] };
       },
     });
@@ -1246,7 +1267,7 @@ export const aslConcealmentModule: RuleModule = {
         const enemy = otherSide(env.state, attack.side);
         // A "?" in a pillbox is attacked at full FP (B30.7), and these never halve for concealment (A12.13 EXC).
         if (!enemy || attack.ordnance || attack.residual || attack.mine || isPillboxLoc(attack.target)) return shown;
-        const cz = czAt(env, attack.target, enemy).map((p) => p.id);
+        const cz = czShownAt(env, attack.target, enemy).map((p) => p.id);
         return cz.length ? [...new Set([...shown, ...cz])] : shown;
       },
     });
@@ -1307,12 +1328,34 @@ export const aslConcealmentModule: RuleModule = {
     // the step's existence never tells that a unit is under the "?".
     // A hidden unit may break voluntarily too (beneath a "?" first: A12.31; Q&A [K33] to A12.14 & A12.3), so the step also
     // opens wherever the card lets the side hide a unit and a unit there could break (public: the card and the map).
+    // A10.41's ADJACENT clause as the breaking side sees it: every enemy "?" stack ADJACENT, real or Dummy (A12.1 footnote 18).
+    r.contribute({
+      id: 'asl.cz.volBreakCz',
+      query: 'rout.volBreakCz',
+      ref: 'ASLRB A10.41, A12.1',
+      apply(v, { unit }, env) {
+        const p = env.state.pieces[unit];
+        const loc = p && p.loc.kind === 'hex' ? locKey(p.loc) : null;
+        if (!concealmentActive(env) || !p || !loc) return v;
+        const enemy = otherSide(env.state, p.side);
+        const locs = czLocs(env, enemy).filter((l) => l !== loc && czShownAt(env, l, enemy).length > 0 && adjacent(env, loc, l));
+        return [...v, ...locs.map((l) => czShownAt(env, l, enemy)[0]!.id)];
+      },
+    });
+    // Declared beside Dummy stacks alone, a Voluntary Break is refused and they are revealed and removed (A10.41, A12.11).
+    r.on<VolBreakRefusedEvent>({
+      id: 'asl.cz.volBreakRefused',
+      event: VOL_BREAK_REFUSED_EVENT,
+      handler(ctx, ev) {
+        for (const loc of ev.payload.locs) if (isDummyStack(ctx, loc, ev.payload.side)) removeDummyStack(ctx, loc, ev.payload.side, 'volBreak');
+      },
+    });
     r.contribute({
       id: 'asl.cz.volBreakOpens',
       query: 'rout.volBreakOpens',
       ref: 'ASLRB A10.41, A12.1',
       apply: (v, { side }, env) =>
-        v || (concealmentActive(env) && (czLocs(env, side).some((loc) => czAt(env, loc, side).length > 0 && !inMelee(env, loc) && !blazeAt(env, loc) && !!volBreakEnabler(env, czAt(env, loc, side)[0]!)) || hiddenMayBreak(env, side))),
+        v || (concealmentActive(env) && (czLocs(env, side).some((loc) => czShownAt(env, loc, side).length > 0 && !inMelee(env, loc) && !blazeAt(env, loc) && !!volBreakEnabler(env, czShownAt(env, loc, side)[0]!)) || hiddenMayBreak(env, side))),
     });
     // B9.324: a claim of WA over a hexside a "?" stack may hold it over. The claimant proves a non-Dummy unit (shown, if all
     // are concealed); then the "?" side shows a non-Dummy unit or forfeits WA: the WA window, opened whenever a "?" stack is
@@ -2398,7 +2441,8 @@ function forceOut(ctx: Ctx, f: Forced, done: Set<PieceId>, side: SideId) {
 /** Every Location where `side` has a "?" or a concealed unit. */
 function czLocs(env: QueryEnv, side: SideId): LocId[] {
   const out = new Set<LocId>();
-  for (const p of Object.values(env.state.pieces)) if (p.side === side && p.loc.kind === 'hex' && (isCz(p) || (isConcealed(p) && isCzUnit(env, p)))) out.add(locKey(p.loc));
+  // A seat's view shows an enemy stack as its stand-in (`czShownAt`).
+  for (const p of Object.values(env.state.pieces)) if (p.side === side && p.loc.kind === 'hex' && (isCz(p) || isCzStandIn(p) || (isConcealed(p) && isCzUnit(env, p)))) out.add(locKey(p.loc));
   return [...out].sort();
 }
 
@@ -2536,7 +2580,7 @@ function hiddenPaatcUnits(env: QueryEnv, loc: LocId, side: SideId): Piece[] {
  * that side stands there, or the card lets that side hold a hidden unit or Gun there (`hiddenSpotAmong`), whether one is
  * there or not (A12.1 footnote 18).
  */
-const paatcWindowOpens = (env: QueryEnv, loc: LocId, side: SideId): boolean => czAt(env, loc, side).length > 0 || hiddenSpotAmong(env, side, [loc]);
+const paatcWindowOpens = (env: QueryEnv, loc: LocId, side: SideId): boolean => czShownAt(env, loc, side).length > 0 || hiddenSpotAmong(env, side, [loc]);
 
 /** A vehicle counts as "unbroken" for "?" loss unless it has no crew left to see with (A12.1). */
 const unbrokenVehicle = (env: QueryEnv, ms: MoveState) =>

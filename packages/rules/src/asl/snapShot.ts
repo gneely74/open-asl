@@ -39,7 +39,7 @@ import { humanWaveState, hwWindowFrom } from './humanWave';
  *   hexsides or hexspines on its way to the target hexside (A8.15 "a wall/hedge/SMOKE/rubble hexside/spine of a hex being
  *   entered/exited"): the firer looks across the rubble (from above it, a half-level obstacle, B24.2) at the hexside.
  *   A Fire Group takes the kindest trace for the target, as with a Woods-Road (B13.31).
- * Not here: Fire Lane Snap Shots (A9.221, with Fire Lanes); wall/hedge hexside TEM (none on the boards); a stack
+ * Fire Lane Snap Shots (A9.221) are `asl/fireLanes.ts`'s. Not here: wall/hedge hexside TEM (none on the boards); a stack
  * forced back by a concealed unit (A12.15, with concealment).
  */
 

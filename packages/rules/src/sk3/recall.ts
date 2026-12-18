@@ -21,13 +21,35 @@ import { allMpOpen, vehicleEntryCost, vehicleTurnCost } from './vehicleMove';
  *   until it has moved. A bogged Recalled AFV still tries to free itself (SK4 has no Abandonment, ASLRB D5.341).
  */
 
+declare module '@asl/engine' {
+  interface QueryCatalog {
+    /**
+     * The Friendly Board Edges of a side that set up on the board, from the setup areas (`edges`): full ASL leaves out those
+     * "through which ... enemy units have entered" (ASLRB A20.53), a game-state test; the Starter Kit keeps them.
+     */
+    'edges.friendly': { ctx: { side: SideId; edges: string[] }; value: string[] };
+  }
+}
+
 /** The friendly board edges of `side` (SK4 7.10; ASLRB A20.53). */
 export function friendlyEdges(env: QueryEnv, side: SideId): string[] {
   const sc = statics(env).scenario;
-  const map = statics(env).map;
   const entered = new Set<string>();
   for (const f of sc.forces) if (f.side === side && f.setup.kind === 'enter') entered.add(f.setup.edge);
   if (entered.size) return [...entered].sort();
+  const bySide = setupCache.get(sc) ?? new Map<SideId, string[]>();
+  setupCache.set(sc, bySide);
+  const edges = bySide.get(side) ?? setupEdges(env, side);
+  bySide.set(side, edges);
+  return edges.length ? env.query('edges.friendly', { side, edges }, edges) : edges;
+}
+
+const setupCache = new WeakMap<object, Map<SideId, string[]>>();
+
+/** The friendly board edges of a side that set up on the board, as its setup areas give them (SK4 7.10; ASLRB A20.53). */
+function setupEdges(env: QueryEnv, side: SideId): string[] {
+  const sc = statics(env).scenario;
+  const map = statics(env).map;
   const touches = (hexes: HexId[], edge: string) => {
     const along = new Set(map.edge(edge));
     return hexes.some((h) => along.has(h));

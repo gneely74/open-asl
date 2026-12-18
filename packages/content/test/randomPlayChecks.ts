@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import type { Action, Engine, GameState } from '@asl/engine';
-import { moveState, overstackEntryMf, pieceOf, playerTurnLeftovers, statics, unlistedTags, vehiclesAt } from '@asl/rules';
+import { hasLeftMap, moveState, overstackEntryMf, pieceOf, playerTurnLeftovers, statics, unlistedTags, vehiclesAt } from '@asl/rules';
 import { weightedPicker } from '../src';
 
 /**
@@ -59,7 +59,8 @@ export function turnBoundaryCheck(id: string) {
     for (const p of Object.values(state.pieces)) {
       if (p.loc.kind !== 'guarded') continue;
       const g = state.pieces[p.loc.by];
-      expect(g?.loc.kind, `${id}: ${p.id}'s Guard ${p.loc.by} is not on the map`).toBe('hex');
+      // A Guard that left the map with them (exit or escort, ASLRB A26.23, A20.53) keeps them: they are still captured.
+      expect(g && (g.loc.kind === 'hex' || hasLeftMap(g)), `${id}: ${p.id}'s Guard ${p.loc.by} is neither on the map nor gone off it with them: ${JSON.stringify(g?.loc)}`).toBe(true);
       expect(g?.side, `${id}: ${p.id} guarded by its own side`).not.toBe(p.side);
     }
     // Heat of Battle (ASLRB A15.1, A15.41): the Berserk TCs an attack queues are made before its Leader Loss checks, so no

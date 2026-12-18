@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { achieved, controlChits, controlMatters, controlState, controlledHexes, statics, type ScenarioForce, type VictoryCondition } from '../src';
+import { achieved, controlChits, controlMatters, controlState, controlledHexes, piecesModule, statics, turnModule, type ScenarioForce, type VictoryCondition } from '../src';
+import { sk1CoreModules } from '../src/sk1';
+import { sk2CoreModules } from '../src/sk2';
+import { sk3CoreModules } from '../src/sk3';
 import { RU_VS_GE, act as submit, makeEngine } from './fixtures';
 
 describe('Control (SK1 2.0)', () => {
@@ -266,5 +269,37 @@ describe('Control at scenario start (SK4 Definitions "Control"; ASLRB A26.11)', 
     const turn = s.turn;
     while (s.turn === turn || s.phase !== 'RPh') s = submit(engine, s, { type: 'endPhase' }).state;
     expect(controlledHexes(engine.env(s))).toMatchObject({ yJ4: 'ru', yK5: 'ge', yK6: 'ge' });
+  });
+});
+
+describe('Control beside vehicles (SK1 2.0; SK4 Definitions "Control")', () => {
+  const SK_VEHICLES = [piecesModule, turnModule, ...sk1CoreModules, ...sk2CoreModules, ...sk3CoreModules];
+  const K5 = { zK5: { terrain: 'building-stone' as const, buildingId: 'K5' }, zK6: { terrain: 'building-stone' as const, buildingId: 'K5' } };
+  const setup = (pieces: Parameters<typeof makeEngine>[0]['pieces']) => makeEngine({ board: 'z', scenario: RU_VS_GE, modules: SK_VEHICLES, startPhase: 'MPh', terrain: K5, pieces });
+
+  it('an enemy vehicle is an enemy unit: Infantry take neither its hex nor the building it is in', () => {
+    const { engine, state } = setup([
+      // Set up in this order: the T-34 is in K6 before the German squads arrive (Control, once gained, stays until taken).
+      { id: 't', def: 'ru.T34M41', side: 'ru', hex: 'zK6', tags: { vca: 0, ca: 0 } },
+      { id: 'g1', def: 'ge.467', side: 'ge', hex: 'zK5' },
+      { id: 'g2', def: 'ge.467', side: 'ge', hex: 'zK6' },
+      { id: 'r', def: 'ru.447', side: 'ru', hex: 'zO3' },
+    ]);
+    const ctl = controlState(engine.env(state));
+    expect(ctl.hexes['zK5']).toBe('ge');
+    expect(ctl.hexes['zK6']).not.toBe('ge');
+    expect(ctl.buildings['K5']).toBeUndefined();
+  });
+
+  it('an AFV is kept from its hex by a Good Order enemy unit only: a broken one does not, and Infantry Control outranks it', () => {
+    const { engine, state } = setup([
+      { id: 't', def: 'ru.T34M41', side: 'ru', hex: 'zM5', tags: { vca: 0, ca: 0 } },
+      { id: 'b', def: 'ge.467', side: 'ge', hex: 'zM5', tags: { broken: true, dm: true } },
+      { id: 't2', def: 'ru.T34M41', side: 'ru', hex: 'zM7', tags: { vca: 0, ca: 0 } },
+      { id: 'g', def: 'ge.467', side: 'ge', hex: 'zM7' },
+    ]);
+    const ctl = controlState(engine.env(state));
+    expect(ctl.hexes['zM5']).toBe('ru');
+    expect(ctl.hexes['zM7']).not.toBe('ru');
   });
 });

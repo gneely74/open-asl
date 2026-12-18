@@ -14,6 +14,7 @@ import { activeRout } from '../sk1/rout';
 import { gainConcealment } from './concealment';
 import type { SetupAction } from '../sk1/scenario';
 import { levelOf } from '../sk2/elevation';
+import { terrainOf, type LosTrace } from '../sk1/terrain';
 
 /*
  * Caves (S70 SSR 2; full ASL G11 where the card is silent).
@@ -33,6 +34,8 @@ import { levelOf } from '../sk2/elevation';
  */
 
 export const CAVES_MODULE = 'caves';
+/** The Starter Kit base LOS of a cave, from its hex at ground level (full ASL suppresses it: it traces by heights). */
+export const CAVES_LOS_GROUND = 'ssr.caves.los-ground';
 /** Hex marker: this hex's Cave Location has been eliminated (the counter flipped to its Open Ground side). Lasting. */
 export const CAVE_GONE = 'caveGone';
 
@@ -353,6 +356,38 @@ export const cavesModule: RuleModule = {
       },
     });
 
+    // The base of a LOS to or from a cave (S70 SSR 2: "treated as being at ground level for LOS purposes"): traced from
+    // its hex centre at ground level, with the terrain Hindrances of that thread. It replaces the Starter Kit's trace from
+    // the cave's hill hex at the hill's level, so the Smoke, vehicle and other Hindrances added after it (and the +6 that
+    // blocks, SK1 3.2) are judged along the thread the cave really has. Full ASL traces it by heights already.
+    r.contribute({
+      id: CAVES_LOS_GROUND,
+      query: 'los.trace',
+      ref: 'S70 SSR 2',
+      layer: 1,
+      apply(v, { from, to }, env): LosTrace {
+        const q = cavesParams(env);
+        if (!q || from === to) return v;
+        const [cave, other] = isCaveLoc(from) ? [from, to] : isCaveLoc(to) ? [to, from] : [null, null];
+        if (!cave || !other || isCaveLoc(other) || other === q.connection) return v;
+        const map = statics(env).map;
+        const otherHex = hexOfLoc(other);
+        if (!map.losAt || !map.hex(otherHex) || levelOf(env, otherHex) >= 1) return v;
+        const caveHex = hexOfLoc(cave);
+        const res = map.losAt({ hex: caveHex, height: 0 }, { hex: otherHex, height: 0 });
+        if (!res.clear) return { clear: false, hindrance: 0, parts: [], blockedBy: res.obstacle ? `${res.obstacle.terrain} in ${res.obstacle.hex}` : 'Blocked' };
+        const parts: LosTrace['parts'] = [];
+        const seen = new Set<HexId>();
+        for (const x of res.crossed) {
+          if (seen.has(x.hex) || x.hex === caveHex || x.hex === otherHex) continue;
+          const hind = statics(env).terrain[x.terrain] ?? terrainOf(env, x.hex);
+          if (hind.los !== 'hindrance') continue;
+          seen.add(x.hex);
+          parts.push({ label: `+1 ${hind.name} hindrance`, hex: x.hex, drm: 1, terrain: hind.id });
+        }
+        return { clear: true, hindrance: parts.length, parts };
+      },
+    });
     // LOS (card): none between a hill hex and a cave, none to or from the Connection; otherwise traced from the cave's hex
     // centre at ground level. A full ASL Covered Arc, when given, limits it further.
     r.contribute({
@@ -378,7 +413,9 @@ export const cavesModule: RuleModule = {
         const map = statics(env).map;
         if (!map.losAt) return v;
         const res = map.losAt({ hex: caveHex, height: 0 }, { hex: otherHex, height: levelOf(env, otherHex) });
-        return res.clear ? { ...v, clear: true } : blocked(res.obstacle ? `${res.obstacle.terrain} in ${res.obstacle.hex}` : 'Blocked');
+        // The base trace is already from the cave at ground level (above; full ASL by heights): what it found, Hindrances that
+        // add up to +6 included, stands.
+        return res.clear ? v : blocked(res.obstacle ? `${res.obstacle.terrain} in ${res.obstacle.hex}` : 'Blocked');
       },
     });
   },

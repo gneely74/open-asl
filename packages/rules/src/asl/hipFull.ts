@@ -127,6 +127,14 @@ export const aslHipFullModule: RuleModule = {
   summary: 'Full HIP: a hidden unit acts beneath a "?" and the Concealment Table decides; it may come out beneath a "?" at will; HIP only in Concealment Terrain.',
   requires: ['sk2.hip', 'asl.concealment'],
   install(r) {
+    // An enemy weapon left hidden (a Gun whose crew is gone, A12.34) is not there for a unit that cannot see it: Recovery is
+    // refused as for nothing, so neither the offer nor the refusal tells it is there (A12.1).
+    r.contribute({
+      id: 'asl.hip.recoverUnseen',
+      query: 'recover.unseen',
+      ref: 'ASLRB A12.34, A12.1',
+      apply: (v, { unit, sw: w }, env) => v || (!!env.state.pieces[w] && isHidden(env.state.pieces[w]!) && env.state.pieces[w]!.side !== env.state.pieces[unit]?.side),
+    });
     r.procedure<HipActFn>(HIP_ACT, (next) => (ctx: Ctx, unit, reason) => {
       const p = ctx.state.pieces[unit];
       const act = HIDDEN_ACTS.has(reason) || HIDDEN_LOSSES.has(reason) || (!!p && isVehicle(ctx, p) && HIDDEN_VEHICLE_ACTS.has(reason));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Action, GameState, LoggedEvent } from '@asl/engine';
-import { fortifiedState, knownEnemiesFrom, statics } from '@asl/rules';
-import { ASL_SCENARIOS, fixtureActions, fixturesFor, newGame, scenarioById } from '../src';
+import { encirclementState, fortifiedState, isEncircled, knownEnemiesFrom, statics } from '@asl/rules';
+import { ASL_SCENARIOS, FixtureBuilder, fixtureActions, fixturesFor, newGame, scenarioById } from '../src';
 import { turnBoundaryCheck } from './randomPlayChecks';
 
 /*
@@ -76,6 +76,7 @@ describe('T13 Heat of Battle test bed', () => {
       'hob-berserk-charge',
       'hob-berserk-ovr',
       'hob-berserk-fortified',
+      'encircled-berserk',
       'hob-hero',
       'hob-heroic',
       'hob-carry',
@@ -233,6 +234,34 @@ describe('T13 Heat of Battle fixtures', () => {
     });
     expect(knownEnemiesFrom(env, 'ge', 'uQ4').map((p) => p.id)).toContain(r);
     expect(b.engine.currentDecision(b.s)?.owner).toBe('ge');
+  }, 60_000);
+
+  it('encircled-berserk: P1 and P7 seal Q4; the Good Order 4-4-7 is Encircled into the next Player Turn, the berserk one never (A7.7)', () => {
+    const b = build('encircled-berserk', 'hob-1');
+    expect([b.s.turn, b.s.attacker, b.s.phase]).toEqual([1, 'ru', 'PFPh']);
+    const mad = unit(b.s, 'ge', 'ge.447', 1);
+    const sane = unit(b.s, 'ge', 'ge.447', 2);
+    expect(b.s.pieces[mad]).toMatchObject({ loc: { kind: 'hex', hex: 'uQ4' }, tags: { berserk: true } });
+    expect(b.s.pieces[sane]!.loc).toMatchObject({ kind: 'hex', hex: 'uQ4' });
+    expect(b.s.pieces[sane]!.tags['berserk']).toBeUndefined();
+    const f = new FixtureBuilder(b.engine, b.s);
+    for (const n of [1, 2]) {
+      f.act({ type: 'fire', decl: { units: [unit(f.state, 'ru', 'ru.447', n)], sw: [], target: 'uQ4' } });
+      f.settle('ru');
+    }
+    expect(f.events.find((e) => e.type === 'asl.encircled')?.payload).toMatchObject({ loc: 'uQ4', side: 'ge', kind: 'fire' });
+    let env = f.engine.env(f.state);
+    expect(isEncircled(env, sane)).toBe(true);
+    expect(isEncircled(env, mad)).toBe(false);
+    expect(env.query('unit.morale', { unit: mad, check: 'IFT NMC' }, 7)).toBe(env.query('unit.morale', { unit: mad }, 7));
+    // The German Player Turn: the counter stays while the Good Order squad does; its fire takes +1, the berserk squad's not.
+    f.until('PFPh', { turn: 2, attacker: 'ge' });
+    env = f.engine.env(f.state);
+    expect(encirclementState(env).fire['uQ4']).toMatchObject({ side: 'ge' });
+    const drm = (firer: string) =>
+      env.explain('fire.drm', { attack: { mode: 'prep', side: 'ge', target: 'uP3', parts: [{ piece: firer, firer, kind: 'inherent', hex: 'uQ4', range: 4, dist: 1 }], targets: [], hindrance: 0 } }, 0);
+    expect(drm(sane).trace.some((x) => x.id === 'asl.encircle.firer' && !x.suppressedBy)).toBe(true);
+    expect(drm(mad).trace.some((x) => x.id === 'asl.encircle.firer' && !x.suppressedBy)).toBe(false);
   }, 60_000);
 
   it('hob-hero: the hero with the LMG in Q6 beside the 4-6-7 and the 8-1; a FG with him takes his -1, the 8-1 does not direct him (A15.23, A15.24)', () => {

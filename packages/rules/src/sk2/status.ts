@@ -235,6 +235,13 @@ export const allOrdnanceHeldBy = (env: QueryEnv, unit: PieceId): Piece[] => swHe
 /** Tag changes that take a Gun's acquisition away. */
 export const ACQ_CLEAR = { [T2.acq]: null, [T2.acqHex]: null, [T2.acqUnits]: null, [T2.acqLevel]: null } as const;
 
+/**
+ * The tag changes that take away the acquisition a weapon holds, or none when it holds none: a weapon without an Acquired
+ * Target counter has nothing to lose (SK4 6.10; ASLRB C6.5), so no clearing is recorded for it.
+ */
+export const acqClearOf = (p: Piece): Partial<typeof ACQ_CLEAR> =>
+  p.tags[T2.acq] !== undefined || p.tags[T2.acqHex] !== undefined ? ACQ_CLEAR : {};
+
 /** A Gun's Acquired Target counter, if it has one. */
 export function acquisitionOf(g: Piece): { type: 'ITT' | 'ATT'; hex: HexId; units: PieceId[]; level: number } | null {
   const type = g.tags[T2.acq] as 'ITT' | 'ATT' | undefined;

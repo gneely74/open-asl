@@ -125,7 +125,8 @@ export const elevationModule: RuleModule = {
       query: 'los.trace',
       ref: 'SK4 1.1.1, 3.2.1',
       apply(v, { from, to }, env): LosTrace {
-        if (!v.clear || levelOf(env, hexOfLoc(from)) === levelOf(env, hexOfLoc(to))) return v;
+        // By each end's height: a Location below its hex's ground (a cave, S70 SSR 2) is at ground level for LOS.
+        if (!v.clear || heightOf(env, from) === heightOf(env, to)) return v;
         const parts: LosTrace['parts'] = [];
         for (const p of v.parts) {
           if (!p.terrain) {

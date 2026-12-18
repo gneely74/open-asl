@@ -49,3 +49,39 @@ describe('stack views list a SW above the unit carrying it', () => {
     expect(list[list.length - 1]).toBe('467');
   });
 });
+
+/*
+ * A Gun Recovered by one of two leaders (ASLRB A4.43, A21.13): listed above its holder, the 9-1, and named as his, so the
+ * 8-1 above it is not read as its holder.
+ */
+describe('a SMC-held Gun in a stack of two leaders', () => {
+  const { engine, state } = makeEngine({
+    scenario: GE_VS_BR,
+    pieces: [
+      { id: 'l9', def: 'ge.L91', side: 'ge', hex: 'yK5' },
+      { id: 'l8', def: 'ge.L81', side: 'ge', hex: 'yK5' },
+      { id: 'gun', def: 'ge.AT75L', side: 'ge', heldBy: 'l9', tags: { ca: 0 } },
+    ],
+  });
+  const env = engine.env(state);
+
+  it('in the Stack panel: the Gun directly above the 9-1 and named as held by him', () => {
+    const list = rows(createElement(StackInspector, { env, hex: 'yK5', selected: new Set(), onToggle: () => {} }), '.pieces > li');
+    const at = list.findIndex((n) => /75L AT Gun/.test(n));
+    expect(list[at + 1]).toMatch(/9-1 leader/);
+    expect(list[at]).toMatch(/held by the 9-1 leader.* below/);
+  });
+
+  it('in the hover card: the Gun\'s row names the SMC holding it (A21.13)', () => {
+    const list = rows(createElement(StackPeek, { env, hex: 'yK5', at: { x: 10, y: 10 }, bounds: { w: 800, h: 600 } }), '.peek-row');
+    const at = list.findIndex((n) => /75L AT Gun/.test(n));
+    expect(list[at]).toMatch(/held by German 9-1 leader.*\(A21\.13\)/);
+    expect(list[at + 1]).toMatch(/9-1 leader/);
+  });
+
+  it('a lone holder needs no name', () => {
+    const one = makeEngine({ scenario: GE_VS_BR, pieces: [{ id: 'g1', def: 'ge.467', side: 'ge', hex: 'yK5' }, { id: 'lmg', def: 'ge.LMG', side: 'ge', heldBy: 'g1' }] });
+    const list = rows(createElement(StackInspector, { env: one.engine.env(one.state), hex: 'yK5', selected: new Set(), onToggle: () => {} }), '.pieces > li');
+    expect(list.some((n) => /held by/.test(n))).toBe(false);
+  });
+});

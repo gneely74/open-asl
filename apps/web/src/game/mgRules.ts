@@ -306,7 +306,7 @@ export function lanePills(env: QueryEnv, hex: HexId): string[] {
   );
 }
 
-/** StackPeek's lines for the lanes in a hex, in the order they attack (A9.222), and the counter if it lies there. */
+/** StackPeek's lines for the lanes in a hex (where two or more cross, their owner picks the order, A9.222), and the counter if it lies there. */
 export function lanePeekLines(env: QueryEnv, hex: HexId, name: (id: PieceId) => string, label: (hex: HexId) => string): { id: string; text: string }[] {
   return fireLanes(env).flatMap((l) => {
     const fp = l.locs.filter((x) => hexOfLoc(x.loc) === hex);
@@ -334,6 +334,54 @@ export function laneSnapChoices(env: QueryEnv, label: (loc: string) => string): 
       ...(o.inHex ? [{ type: 'fireLane.inHex' as const, lane: o.lane, label: `Fire Lane ${o.lane}: in ${label(o.inHex)} (${inHexFp} FP)`, hint: 'The lane\'s attack in the Location entered, with its TEM, FFNAM and FFMO; taken if you pass (ASLRB A9.221, A9.222)' }] : []),
     ];
   });
+}
+
+/**
+ * The `fireLaneOrder` step (A9.222: where Fire Lanes intersect "each Fire Lane Residual FP attack must be resolved separately
+ * (in an order chosen by the firer)"): the lanes in place with those the owner may pick next lit, for the board.
+ */
+export function orderDrawings(env: QueryEnv, lanes: readonly string[]): LaneDrawing[] {
+  return laneDrawings(env).map((d) => (lanes.includes(d.id) ? { ...d, lit: true } : d));
+}
+
+export interface OrderHandle {
+  lane: string;
+  /** Screen angle (degrees clockwise from up, the map turned by `rotation`) about the Location's hex: back along the lane. */
+  angle: number;
+  hint: string;
+}
+
+/**
+ * The on-map handles of the `fireLaneOrder` step: one per lane the owner may pick next, on the Location's hex, pointing back
+ * along that lane toward its MG; two lanes from the same direction are spread 30° apart.
+ */
+export function orderHandles(env: QueryEnv, loc: string, lanes: readonly string[], rotation: number, name: (id: PieceId) => string, label: (hex: HexId) => string): OrderHandle[] {
+  const map = staticsOf(env).map;
+  const px = (h: HexId) => hexPixel(map.hex(h)!.cube);
+  const at = hexOfLoc(loc);
+  const b = px(at);
+  const used: number[] = [];
+  const out: OrderHandle[] = [];
+  for (const l of fireLanes(env).filter((x) => lanes.includes(x.id))) {
+    const a = px(hexOfLoc(l.from));
+    let deg = ((((Math.atan2(a.x - b.x, -(a.y - b.y)) * 180) / Math.PI + rotation) % 360) + 360) % 360;
+    for (let k = 1; used.some((u) => Math.abs(((u - deg + 540) % 360) - 180) < 20) && k < 12; k++) deg = (deg + (k % 2 ? 30 * k : -30 * k) + 360) % 360;
+    used.push(deg);
+    const fp = l.locs.find((x) => x.loc === loc)?.fp ?? 0;
+    out.push({ lane: l.id, angle: deg, hint: `Fire Lane ${l.id} (the ${name(l.mg)} in ${label(hexOfLoc(l.from))}) attacks next here with ${fp} FP; the others follow in the order you pick (ASLRB A9.222)` });
+  }
+  return out;
+}
+
+/**
+ * The spray's Fire Lane entries of the wheel (full ASL, Defensive First Fire): "Spray K8 and L8 + Fire Lane (MMG)" for each SW
+ * MG of the group (A9.22; Q&A [K33] to A8.15, A9.22 & A9.5), each greyed with the engine's reason for that very declaration.
+ */
+export function sprayLaneEntries(env: QueryEnv, decl: FireDeclaration, side: SideId, name: (id: PieceId) => string, label: (loc: string) => string, refuse: (d: FireDeclaration) => string | null): MgWheelEntry[] {
+  if (decl.spray === undefined) return [];
+  return mgWheelEntries(env, decl, 'first', side, true, name, refuse)
+    .filter((e) => e.kind === 'lane')
+    .map((e) => ({ ...e, label: e.label.replace(/^Fire \+ /, `Spray ${label(decl.target)} and ${label(decl.spray!)} + `), hint: e.disabled ? e.hint : `${e.hint}. The lane's grain runs through the Location of the moving unit, not the other alone (Q&A to A9.5)` }));
 }
 
 /** The weapon's fixed arc this phase (A9.21), worded for its counter and the wheel: "CA hexspine 2" or "CA up the stairs". */

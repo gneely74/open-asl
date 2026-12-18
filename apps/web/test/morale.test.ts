@@ -52,11 +52,13 @@ describe('the greyed wheel entries give the engine\'s reasons', () => {
 });
 
 describe('the log (ASLRB A10.41, A19.12, A19.13, A19.131)', () => {
-  it('names the Voluntary Break, the Disruption, the surrender, the split and the shortage', () => {
+  it('names the Voluntary Break (and one refused beside Dummies), the Disruption, the surrender, the split and the shortage', () => {
     const { engine, state } = load('vol-break');
     const r = unit(state, 'ru', 'ru.447', 3);
     const g = unit(state, 'ge', 'ge.467', 3);
     expect(lines(engine, state, 'asl.volBreak', { unit: r, by: g, clause: 'range' })).toEqual([expect.stringMatching(/^Russian 4-4-7 breaks voluntarily \(A10\.41\): in the LOS and Normal Range of German 4\S*-6-7; DM, it may rout$/)]);
+    expect(lines(engine, state, 'asl.volBreak.refused', { unit: r, side: 'ge', locs: ['uS5'] })).toEqual([expect.stringMatching(/^Russian 4-4-7 may not break voluntarily: the "\?" ADJACENT in S5 held no unit, only Dummies, and a Dummy permits no Voluntary Break \(ASLRB A10\.41, A12\.11\); it stays as it was$/)]);
+    expect(lines(engine, state, 'asl.cz.dummyRemoved', { loc: 'uS5', side: 'ge', reason: 'volBreak', n: 2 })).toEqual(['  ? S5: 2 Dummy "?" (a Dummy stack) removed: an enemy unit ADJACENT declared a Voluntary Break on its account, and it held no unit (ASLRB A10.41, A12.11)']);
     expect(lines(engine, state, 'asl.disrupted', { unit: unit(state, 'ru', 'ru.426', 1), failedBy: 3, elr: 1 })).toEqual(['  ↓ Russian 4-2-6 Disrupted (failed by 3, ELR 1; no lower unit to Replace it, A19.12): no Self-Rally, surrenders to an ADJACENT Good Order enemy']);
     expect(lines(engine, state, 'asl.surrender', { side: 'ru', units: [unit(state, 'ru', 'ru.426', 1)], at: 'uS5', why: 'disrupted', receivers: [g] })).toEqual([expect.stringMatching(/^Russian 4-2-6 in S5 surrenders: Disrupted, it surrenders despite any rout path \(A19\.12, A20\.21\)$/)]);
     expect(lines(engine, state, 'asl.elr.split', { unit: unit(state, 'ge', 'ge.838'), second: 'x', from: 'ge.838', to: 'ge.338h', failedBy: 6, elr: 5 })[0]).toMatch(/^ {2}↓ ELR: German 8\S*-3-8 failed by 6 > ELR 5 \(underscored Morale, A1\.23\): two broken 3-3-8 HS \(A19\.13\)$/);

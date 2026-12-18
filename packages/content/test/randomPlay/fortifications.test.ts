@@ -341,8 +341,9 @@ describe('fortifications, minefields and Fire in weighted random play', () => {
       const moved = { ...a, counters };
       return engine.validate(state, moved as never) ? a : (moved as typeof a);
     };
-    // Seeds whose courses still take a stack into the pillbox and fire at it once Voluntary Break is weighed at zero (A10.41).
-    for (const seed of [41, 42, 43, 44, 51]) {
+    // Seeds whose courses still take a stack into the pillbox and fire at it once Voluntary Break is weighed at zero (A10.41),
+    // and with the Subsequent First Fire limits on a HS's own FP after its weapon (A8.31).
+    for (const seed of [41, 42, 43, 44, 46, 48, 51]) {
       const check = turnBoundaryCheck(`asl-testbed-pillbox seed ${seed}`);
       const { state, steps } = playRandom(scenario, `pillbox-${seed}`, {
         rand: mulberry(seed),

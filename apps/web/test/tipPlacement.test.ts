@@ -91,6 +91,19 @@ describe('a hex badge keeps clear of the handles about its hex and their tags', 
     expect(covers(badgeSpot(0, 180, 20, [ABOVE, BELOW], 0, boxes, 3), boxes)).toBe(false);
   });
 
+  it('two pills on one hex (the moving stack\'s MF above, a Fire Lane order banner below, A9.222): neither covers the other, either order', () => {
+    const box = (y: number, w: number): PlaceBox => ({ x0: -w / 2, y0: y - 10, x1: w / 2, y1: y + 10 });
+    // The banner asks for the spot under the hex, the MF badge for the one above: each gets its own.
+    const banner = badgeSpot(0, 300, 20, [BELOW, ABOVE], 0, [], 3);
+    const mf = badgeSpot(0, 80, 20, [ABOVE, BELOW], 0, [box(banner, 300)], 3);
+    expect([banner, mf]).toEqual([BELOW, ABOVE]);
+    // Both asking for the same spot: the second steps to the other side.
+    const first = badgeSpot(0, 80, 20, [ABOVE, BELOW], 0, [], 3);
+    const second = badgeSpot(0, 300, 20, [ABOVE, BELOW], 0, [box(first, 80)], 3);
+    expect(first).toBe(ABOVE);
+    expect(covers(second, [box(first, 80)])).toBe(false);
+  });
+
   it('handles all round: it steps out past them, on its side of the hex', () => {
     const boxes = handles([0, 60, 120, 180, 240, 300]);
     const up = badgeSpot(0, 180, 20, [ABOVE, BELOW], 0, boxes, 3);

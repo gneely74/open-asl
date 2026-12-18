@@ -53,6 +53,18 @@ describe('A20.5, A20.51: Guard actions in a friendly RPh', () => {
     expect(abandoned.pieces['p1']).toMatchObject({ loc: { kind: 'hex', hex: 'uB2' }, tags: { prisoner: true, abandonedBy: 'ru' } });
   });
 
+  it('abandoned, then the Guard advances out: with no enemy unit left in its Location the prisoner is freed, an event the log reads, its CVP released (A20.5)', () => {
+    const { engine, state } = game([{ id: 'g', def: 'ru.447', side: 'ru', hex: 'uB2' }, { id: 'p1', def: 'ge.467', side: 'ge', hex: 'uB3' }], { phase: 'APh' });
+    let s = act(engine, take(engine, state, [['p1', 'g']]), { type: 'prisoners.abandon', units: ['p1'] }).state;
+    expect(s.pieces['p1']!.tags['prisoner']).toBe(true);
+    const t = act(engine, s, { type: 'advance', units: ['g'], to: 'uB1' });
+    s = t.state;
+    expect(ev(t.events, 'asl.prisoners.freed')).toEqual([{ unit: 'p1', at: 'uB2', why: 'noEnemy' }]);
+    expect(s.pieces['p1']).toMatchObject({ loc: { kind: 'hex', hex: 'uB2' } });
+    expect(s.pieces['p1']!.tags['prisoner']).toBeUndefined();
+    expect(heldCvp(engine.env(s), 'p1')).toBe(0);
+  });
+
   it('the Guard Deploys (A20.5): the prisoners stay above the first HS while it has room', () => {
     const { engine, s } = setup();
     const t = act(engine, s, { type: 'prisoners.guardDeploy', guard: 'g' }).state;
@@ -129,5 +141,38 @@ describe('A20.552: Scrounging', () => {
     }
     expect(s.pieces['u']!.defId).toBe('ru.426');
     expect(s.pieces['u']!.tags['wasDef']).toBeUndefined();
+  });
+});
+
+describe('Across turns: a Guard that abandoned its prisoner and stayed (A20.5, A20.53)', () => {
+  // The prisoner abandoned in the Guard's Location stays a prisoner while an enemy is there (A20.5), so it is no combatant:
+  // the Location is no Melee (A11.15 holds opposing combatants), and the Guard goes on as any unit in the next Player Turn.
+  const until = (engine: Engine, s0: GameState, phase: string, turn: number, attacker: string) => {
+    let s = s0;
+    for (let i = 0; i < 300 && !(s.phase === phase && s.turn === turn && s.attacker === attacker); i++) {
+      const d = engine.currentDecision(s)!;
+      const l = engine.legalActions(s, d.owner);
+      const a = ['defPass', 'move.end', 'rout.volBreakDone', 'escape.done', 'endPhase'].map((t) => l.find((x) => x.type === t)).find(Boolean) ?? l.find((x) => x.type === 'cc.declare' && (x['attacks'] as unknown[]).length === 0) ?? l[0]!;
+      s = act(engine, s, a).state;
+    }
+    expect([s.phase, s.turn, s.attacker]).toEqual([phase, turn, attacker]);
+    return s;
+  };
+
+  it('no Melee comes of it: in the next Player Turn the Guard is fired on, fires and moves normally; the prisoner stays a prisoner', () => {
+    const { engine, state } = game([{ id: 'g', def: 'ru.447', side: 'ru', hex: 'uB2' }, { id: 'p1', def: 'ge.247', side: 'ge', hex: 'uB3' }, { id: 'x', def: 'ge.467', side: 'ge', hex: 'uB6' }], { dice: new Array(400).fill(3) });
+    let s = act(engine, take(engine, state, [['p1', 'g']]), { type: 'prisoners.abandon', units: ['p1'] }).state;
+    expect(s.pieces['p1']).toMatchObject({ loc: { kind: 'hex', hex: 'uB2' }, tags: { prisoner: true, abandonedBy: 'ru' } });
+    s = until(engine, s, 'PFPh', 1, 'ge');
+    expect(s.hexMarkers['uB2']?.['melee']).toBeUndefined();
+    expect(check(engine, s, { type: 'fire', decl: { units: ['x'], sw: [], target: 'uB2' } })).toBeNull();
+    s = until(engine, s, 'PFPh', 2, 'ru');
+    expect(s.hexMarkers['uB2']?.['melee']).toBeUndefined();
+    expect(check(engine, s, { type: 'fire', decl: { units: ['g'], sw: [], target: 'uB6' } })).toBeNull();
+    s = act(engine, s, { type: 'endPhase' }).state;
+    expect(s.phase).toBe('MPh');
+    expect(check(engine, s, { type: 'move.start', units: ['g'] })).toBeNull();
+    expect(s.pieces['p1']!.tags['prisoner']).toBe(true);
+    for (const t of ['escaping', 'escapeFrom']) expect(s.pieces['p1']!.tags[t], t).toBeUndefined();
   });
 });

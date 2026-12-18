@@ -252,6 +252,36 @@
     "leadership": 1,
     "selfRally": true
   },
+  "ru.L100c": {
+    "id": "ru.L100c",
+    "nationality": "ru",
+    "kind": "leader",
+    "morale": 10,
+    "brokenMorale": 10,
+    "leadership": 0,
+    "selfRally": true,
+    "commissar": true
+  },
+  "ru.L90c": {
+    "id": "ru.L90c",
+    "nationality": "ru",
+    "kind": "leader",
+    "morale": 9,
+    "brokenMorale": 9,
+    "leadership": 0,
+    "selfRally": true,
+    "commissar": true
+  },
+  "ru.L8p1c": {
+    "id": "ru.L8p1c",
+    "nationality": "ru",
+    "kind": "leader",
+    "morale": 8,
+    "brokenMorale": 8,
+    "leadership": 1,
+    "selfRally": true,
+    "commissar": true
+  },
   "am.337h.ae": {
     "id": "am.337h.ae",
     "nationality": "am",
@@ -1146,6 +1176,65 @@
     "assaultFire": false,
     "elrExempt": false,
     "reducesTo": "al.227h"
+  },
+  "al.248h.po": {
+    "id": "al.248h.po",
+    "nationality": "al",
+    "kind": "hs",
+    "quality": "E",
+    "fp": 2,
+    "range": 4,
+    "morale": 8,
+    "brokenMorale": 7,
+    "selfRally": false,
+    "assaultFire": false,
+    "elrExempt": false,
+    "elrReplacement": "al.237h.po"
+  },
+  "al.237h.po": {
+    "id": "al.237h.po",
+    "nationality": "al",
+    "kind": "hs",
+    "quality": "1",
+    "fp": 2,
+    "range": 3,
+    "morale": 7,
+    "brokenMorale": 6,
+    "selfRally": false,
+    "assaultFire": false,
+    "elrExempt": false,
+    "elrReplacement": "al.227h"
+  },
+  "al.458.po": {
+    "id": "al.458.po",
+    "nationality": "al",
+    "kind": "squad",
+    "quality": "E",
+    "fp": 4,
+    "range": 5,
+    "morale": 8,
+    "brokenMorale": 8,
+    "selfRally": false,
+    "assaultFire": true,
+    "smoke": 1,
+    "elrExempt": false,
+    "reducesTo": "al.248h.po",
+    "elrReplacement": "al.457.po"
+  },
+  "al.457.po": {
+    "id": "al.457.po",
+    "nationality": "al",
+    "kind": "squad",
+    "quality": "1",
+    "fp": 4,
+    "range": 5,
+    "morale": 7,
+    "brokenMorale": 7,
+    "selfRally": false,
+    "assaultFire": true,
+    "elrExempt": false,
+    "reducesTo": "al.237h.po",
+    "elrReplacement": "al.437"
   },
   "al.L103": {
     "id": "al.L103",
@@ -2376,7 +2465,7 @@
     "fp": 2,
     "range": 4,
     "morale": 8,
-    "brokenMorale": 8,
+    "brokenMorale": 7,
     "selfRally": false,
     "assaultFire": false,
     "elrExempt": true
@@ -2497,6 +2586,19 @@
     "range": 2,
     "morale": 8,
     "brokenMorale": 7,
+    "selfRally": true,
+    "assaultFire": false,
+    "elrExempt": true
+  },
+  "al.228c.po": {
+    "id": "al.228c.po",
+    "nationality": "al",
+    "kind": "crew",
+    "quality": "E",
+    "fp": 2,
+    "range": 2,
+    "morale": 8,
+    "brokenMorale": 8,
     "selfRally": true,
     "assaultFire": false,
     "elrExempt": true
@@ -2657,57 +2759,6 @@
     "type": "AT",
     "caliber": 45,
     "barrel": "L",
-    "rof": 3,
-    "m": 11,
-    "targetSize": "small",
-    "mount": "NT",
-    "qsu": true,
-    "gunshield": true,
-    "ammo": {
-      "he": true,
-      "ap": true
-    },
-    "repair": 1,
-    "removeOnRepair6": true,
-    "specialAmmo": [
-      {
-        "kind": "APCR",
-        "steps": [
-          {
-            "n": 4,
-            "from": {
-              "year": 1942
-            }
-          },
-          {
-            "n": 5,
-            "from": {
-              "year": 1943
-            }
-          },
-          {
-            "n": 6,
-            "from": {
-              "year": 1944
-            }
-          },
-          {
-            "n": 7,
-            "from": {
-              "year": 1945
-            }
-          }
-        ]
-      }
-    ]
-  },
-  "ru.AT45LL": {
-    "id": "ru.AT45LL",
-    "nationality": "ru",
-    "kind": "gun",
-    "type": "AT",
-    "caliber": 45,
-    "barrel": "LL",
     "rof": 3,
     "m": 11,
     "targetSize": "small",
@@ -7584,6 +7635,102 @@
     "crewMorale": 7,
     "cvp": 0
   },
+  "ge.537": {
+    "id": "ge.537",
+    "nationality": "ge",
+    "kind": "squad",
+    "quality": "2",
+    "fp": 5,
+    "range": 3,
+    "morale": 7,
+    "brokenMorale": 7,
+    "selfRally": false,
+    "assaultFire": true,
+    "sprayingFire": true,
+    "smoke": 1,
+    "elrExempt": false,
+    "reducesTo": "ge.237h.vg"
+  },
+  "ge.237h.vg": {
+    "id": "ge.237h.vg",
+    "nationality": "ge",
+    "kind": "hs",
+    "quality": "2",
+    "fp": 2,
+    "range": 3,
+    "morale": 7,
+    "brokenMorale": 6,
+    "selfRally": false,
+    "assaultFire": false,
+    "elrExempt": false
+  },
+  "ge.468.s": {
+    "id": "ge.468.s",
+    "nationality": "ge",
+    "kind": "squad",
+    "quality": "1",
+    "fp": 4,
+    "range": 6,
+    "morale": 8,
+    "brokenMorale": 9,
+    "selfRally": false,
+    "assaultFire": false,
+    "sprayingFire": true,
+    "smoke": 2,
+    "elrExempt": true,
+    "reducesTo": "ge.248h.s"
+  },
+  "ru.AT45LL": {
+    "id": "ru.AT45LL",
+    "nationality": "ru",
+    "kind": "gun",
+    "type": "AT",
+    "caliber": 45,
+    "barrel": "LL",
+    "rof": 3,
+    "m": 11,
+    "targetSize": "small",
+    "mount": "NT",
+    "qsu": true,
+    "gunshield": true,
+    "ammo": {
+      "he": true,
+      "ap": true
+    },
+    "repair": 1,
+    "removeOnRepair6": true,
+    "specialAmmo": [
+      {
+        "kind": "APCR",
+        "steps": [
+          {
+            "n": 4,
+            "from": {
+              "year": 1942
+            }
+          },
+          {
+            "n": 5,
+            "from": {
+              "year": 1943
+            }
+          },
+          {
+            "n": 6,
+            "from": {
+              "year": 1944
+            }
+          },
+          {
+            "n": 7,
+            "from": {
+              "year": 1945
+            }
+          }
+        ]
+      }
+    ]
+  },
   "ge.stgiiib": {
     "id": "ge.stgiiib",
     "nationality": "ge",
@@ -8323,152 +8470,5 @@
     "ceDrm": 2,
     "crewMorale": 8,
     "cvp": 0
-  },
-  "ru.L100c": {
-    "id": "ru.L100c",
-    "nationality": "ru",
-    "kind": "leader",
-    "morale": 10,
-    "brokenMorale": 10,
-    "leadership": 0,
-    "selfRally": true,
-    "commissar": true
-  },
-  "ru.L90c": {
-    "id": "ru.L90c",
-    "nationality": "ru",
-    "kind": "leader",
-    "morale": 9,
-    "brokenMorale": 9,
-    "leadership": 0,
-    "selfRally": true,
-    "commissar": true
-  },
-  "ru.L8p1c": {
-    "id": "ru.L8p1c",
-    "nationality": "ru",
-    "kind": "leader",
-    "morale": 8,
-    "brokenMorale": 8,
-    "leadership": 1,
-    "selfRally": true,
-    "commissar": true
-  },
-  "al.248h.po": {
-    "id": "al.248h.po",
-    "nationality": "al",
-    "kind": "hs",
-    "quality": "E",
-    "fp": 2,
-    "range": 4,
-    "morale": 8,
-    "brokenMorale": 7,
-    "selfRally": false,
-    "assaultFire": false,
-    "elrExempt": false,
-    "elrReplacement": "al.237h.po"
-  },
-  "al.237h.po": {
-    "id": "al.237h.po",
-    "nationality": "al",
-    "kind": "hs",
-    "quality": "1",
-    "fp": 2,
-    "range": 3,
-    "morale": 7,
-    "brokenMorale": 6,
-    "selfRally": false,
-    "assaultFire": false,
-    "elrExempt": false,
-    "elrReplacement": "al.227h"
-  },
-  "al.458.po": {
-    "id": "al.458.po",
-    "nationality": "al",
-    "kind": "squad",
-    "quality": "E",
-    "fp": 4,
-    "range": 5,
-    "morale": 8,
-    "brokenMorale": 8,
-    "selfRally": false,
-    "assaultFire": true,
-    "smoke": 1,
-    "elrExempt": false,
-    "reducesTo": "al.248h.po",
-    "elrReplacement": "al.457.po"
-  },
-  "al.457.po": {
-    "id": "al.457.po",
-    "nationality": "al",
-    "kind": "squad",
-    "quality": "1",
-    "fp": 4,
-    "range": 5,
-    "morale": 7,
-    "brokenMorale": 7,
-    "selfRally": false,
-    "assaultFire": true,
-    "elrExempt": false,
-    "reducesTo": "al.237h.po",
-    "elrReplacement": "al.437"
-  },
-  "al.228c.po": {
-    "id": "al.228c.po",
-    "nationality": "al",
-    "kind": "crew",
-    "quality": "E",
-    "fp": 2,
-    "range": 2,
-    "morale": 8,
-    "brokenMorale": 8,
-    "selfRally": true,
-    "assaultFire": false,
-    "elrExempt": true
-  },
-  "ge.537": {
-    "id": "ge.537",
-    "nationality": "ge",
-    "kind": "squad",
-    "quality": "2",
-    "fp": 5,
-    "range": 3,
-    "morale": 7,
-    "brokenMorale": 7,
-    "selfRally": false,
-    "assaultFire": true,
-    "sprayingFire": true,
-    "smoke": 1,
-    "elrExempt": false,
-    "reducesTo": "ge.237h.vg"
-  },
-  "ge.237h.vg": {
-    "id": "ge.237h.vg",
-    "nationality": "ge",
-    "kind": "hs",
-    "quality": "2",
-    "fp": 2,
-    "range": 3,
-    "morale": 7,
-    "brokenMorale": 6,
-    "selfRally": false,
-    "assaultFire": false,
-    "elrExempt": false
-  },
-  "ge.468.s": {
-    "id": "ge.468.s",
-    "nationality": "ge",
-    "kind": "squad",
-    "quality": "1",
-    "fp": 4,
-    "range": 6,
-    "morale": 8,
-    "brokenMorale": 9,
-    "selfRally": false,
-    "assaultFire": false,
-    "sprayingFire": true,
-    "smoke": 2,
-    "elrExempt": true,
-    "reducesTo": "ge.248h.s"
   }
 }

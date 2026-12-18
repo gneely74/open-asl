@@ -1,5 +1,5 @@
 import type { Action, PieceId, QueryEnv } from '@asl/engine';
-import { moveState } from '@asl/rules';
+import { hasLeftMap, moveState } from '@asl/rules';
 import { unfiredOpportunityFirers } from './opportunityFire';
 import { commissarDuties } from './commissar';
 
@@ -127,7 +127,7 @@ export function endPhaseWarning(env: QueryEnv, legal: Omit<Action, 'side' | 'dec
   if (phase === 'APh') {
     // Units due this turn that are still offboard are eliminated when the APh ends (SK1 3.3).
     const units = Object.values(state.pieces)
-      .filter((p) => p.side === state.attacker && p.loc.kind === 'offboard' && p.loc.edge !== 'setup' && p.loc.edge !== 'exited' && p.tags['entryTurn'] === state.turn)
+      .filter((p) => p.side === state.attacker && p.loc.kind === 'offboard' && p.loc.edge !== 'setup' && !hasLeftMap(p) && p.tags['entryTurn'] === state.turn)
       .map((p) => p.id)
       .sort();
     if (units.length === 0) return noAdvance(env, legal);

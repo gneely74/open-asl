@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Engine, GameState, RuleModule } from '@asl/engine';
-import { CZ_DEF, CZ_DEF_ID, aslConcealmentModules, aslCoreModules, piecesModule, turnModule } from '../../src';
+import { CZ_DEF, CZ_DEF_ID, aslConcealmentModules, aslCoreModules, hiddenUnitsModule, piecesModule, statics, turnModule } from '../../src';
 import { sk1CoreModules } from '../../src/sk1';
 import { sk2CoreModules } from '../../src/sk2';
 import { sk3CoreModules } from '../../src/sk3';
@@ -261,6 +261,60 @@ describe('A22.612: no other non-armored unit in the AFV\'s Location, no IFT atta
     for (const x of [a, b]) expect(ev(x.r, 'asl.mol.noIft')).toEqual([]);
     const head = (x: typeof a) => JSON.stringify((JSON.parse(seatStream(x.engine, x.state, x.r.events as never, 'ru')) as { type: string; payload: Record<string, unknown> }[]).filter((e) => e.type === 'sk1.fire.attack').map((e) => [e.payload['fp'], e.payload['fpExplain'], e.payload['cowered']]));
     expect(head(a)).toBe(head(b));
+  });
+});
+
+describe('A22.612 with A7.9: a hidden unit beside an AFV every seat sees alone takes the normal IFT attack, cowering on doubles', () => {
+  // Two 4-4-7 in yM7 (16 FP at Point Blank Range), one throwing a MOL at the PzKpfw IVF2 in yM6; a hidden German 4-6-7 there,
+  // or none. The firer does not see the hidden unit: it is attacked as Area Fire (half FP), as any hidden unit is.
+  const make = (hidden: boolean, dice = [1, 2, 2]) => {
+    const g = game({ pieces: [sq(), sq('r2'), pz(), ...(hidden ? [{ id: 'g', def: 'ge.467', side: 'ge', hex: 'yM6', tags: { hip: true } } as PieceSpec] : [])], dice, modules: [...ASL, hiddenUnitsModule] });
+    return { ...g, r: fire(g.engine, g.state, { units: ['r', 'r2'], mol: 'r', vsVehicle: 'pz' }) };
+  };
+  const resultOf = (r: { events: { type: string; payload: unknown }[] }) => ev(r, 'sk1.fire.result').find((p) => p['unit'] === 'g');
+  /** The IFT result on `column` for final DR `final`, by the engine's own table. */
+  const ift = (x: ReturnType<typeof make>, column: number, final: number) => JSON.parse(JSON.stringify(statics(x.engine.env(x.state)).tables.ift(column, final)));
+
+  it('on doubles the hidden unit\'s attack cowers: 16 FP one column down to 12, halved as Area Fire to the 6 column (not 8 uncowered, nor 4 from a lone AFV\'s halving)', () => {
+    const x = make(true, [1, 2, 2]);
+    expect(ev(x.r, 'asl.mol.noIft')).toEqual([{ thrower: 'r', target: 'yM6', vehicle: 'pz' }]);
+    // DR 4, +1 for the AFV's cover beside it.
+    expect(resultOf(x.r)).toMatchObject({ finalDr: 5, result: ift(x, 6, 5) });
+    expect(ift(x, 6, 5)).not.toEqual(ift(x, 8, 5));
+    expect(ift(x, 6, 5)).not.toEqual(ift(x, 4, 5));
+  });
+
+  it('without doubles: the full 16 FP, halved as Area Fire to the 8 column (not the 4 column of a lone AFV\'s halving)', () => {
+    const x = make(true, [1, 2, 1]);
+    expect(resultOf(x.r)).toMatchObject({ finalDr: 4, result: ift(x, 8, 4) });
+    expect(ift(x, 8, 4)).not.toEqual(ift(x, 4, 4));
+  });
+
+  it('every seat sees the same as with no unit there: the attack, no Cowering marks, the firer\'s markers and the To Kill (A12.13 EX)', () => {
+    const a = make(true);
+    const b = make(false);
+    const shown = (x: typeof a, seat: string | null) =>
+      // Up to and including the attack itself: a check the hidden unit then takes is rolled as for any attack on a hidden unit.
+      JSON.stringify((JSON.parse(seatStream(x.engine, x.state, x.r.events as never, seat)) as { type: string; payload: Record<string, unknown> }[]).filter((e) => ['sk1.fire.attack', 'asl.mol.noIft', 'asl.cower.marked', 'sk3.toKill', 'dice.rolled'].includes(e.type)).slice(0, 4));
+    for (const seat of ['ru', null]) expect(shown(a, seat)).toBe(shown(b, seat));
+    expect(ev(a.r, 'sk1.fire.attack')[0]).toMatchObject({ dr: [2, 2], cowered: false });
+    expect(ev(a.r, 'asl.cower.marked')).toEqual([]);
+    expect(ev(a.r, 'sk3.toKill')).toEqual(ev(b.r, 'sk3.toKill'));
+    for (const id of ['r', 'r2']) expect(a.r.state.pieces[id]!.tags).toEqual(b.r.state.pieces[id]!.tags);
+    expect(a.r.state.hexMarkers['yM6']?.['residualFp']).toBe(b.r.state.hexMarkers['yM6']?.['residualFp']);
+  });
+
+  it('across turns: the German Player Turn begins with no fire marks left on the thrower, who may be attacked and fire again', () => {
+    const { engine, r } = make(true);
+    let s = r.state;
+    for (let i = 0; i < 300 && !(s.attacker === 'ru' && s.phase === 'PFPh' && s.turn === 2); i++) {
+      const d = engine.currentDecision(s)!;
+      const legal = engine.legalActions(s, d.owner);
+      const a = legal.find((x) => x.type === 'defPass') ?? legal.find((x) => x.type === 'move.end') ?? legal.find((x) => x.type === 'endPhase') ?? legal.find((x) => x.type === 'rally.done') ?? legal[0]!;
+      s = act(engine, s, a).state;
+    }
+    expect([s.attacker, s.phase, s.turn]).toEqual(['ru', 'PFPh', 2]);
+    expect(['fire', 'firedSw', MOL_USED].filter((t) => s.pieces['r']!.tags[t] !== undefined)).toEqual([]);
   });
 });
 

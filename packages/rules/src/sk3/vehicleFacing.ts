@@ -5,7 +5,7 @@ import type { FireMode } from '../sk1/fire';
 import { phaseOwner } from '../sk1/firePhases';
 import { fireMarker, isMalf, pieceOf, setTags } from '../sk1/status';
 import { SPINES } from '../sk2/arc';
-import { ACQ_CLEAR, T2, firePhaseKey } from '../sk2/status';
+import { acqClearOf, T2, firePhaseKey } from '../sk2/status';
 import { T3, crewCanAct, inMotion, isWreck, stunWord, tcaOf, vcaOf, vehicle } from './status';
 import { hullTurnRefusal } from './vehicleMove';
 import { maIllegal } from './vehicleFire';
@@ -110,7 +110,7 @@ export function installVehicleFacing(r: RuleBuilder): void {
       ctx.emit('sk3.vehicle.faced', { vehicle: v.id, ...(a.vca !== undefined ? { vca } : {}), ...(a.tca !== undefined ? { tca } : {}), fromVca, fromTca, ...(ctx.state.phase === 'PFPh' ? { noMove: true } : {}) });
       // The MA's Covered Arc moved: its acquisition is lost, as a Gun's (SK4 6.10).
       const maMoved = tca !== fromTca;
-      setTags(ctx, v.id, { [T3.vca]: vca, [T2.ca]: tca, [T2.caTurned]: firePhaseKey(ctx), ...(ctx.state.phase === 'PFPh' ? { [T2.caLocked]: true } : {}), ...(maMoved ? ACQ_CLEAR : {}) });
+      setTags(ctx, v.id, { [T3.vca]: vca, [T2.ca]: tca, [T2.caTurned]: firePhaseKey(ctx), ...(ctx.state.phase === 'PFPh' ? { [T2.caLocked]: true } : {}), ...(maMoved ? acqClearOf(v) : {}) });
       ctx.popDecision();
       askPhaseOwner(ctx, phaseOwner(ctx));
     },

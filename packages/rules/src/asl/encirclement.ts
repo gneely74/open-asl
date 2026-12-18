@@ -11,6 +11,7 @@ import { isCe, isImmobile, isWreck, vehicle } from '../sk3/status';
 import { isConcealed } from '../sk4/status';
 import { blazeAt } from './fire';
 import { isPillboxLoc } from './fortifications';
+import { isBerserk, isHeroLike } from './heatOfBattle';
 
 /**
  * Encirclement (ASLRB A7.7, A7.71, A7.72; B30.32, A10.532).
@@ -51,7 +52,12 @@ import { isPillboxLoc } from './fortifications';
  * advance costing more than the unit's MF pins it and makes it CX, official Q&A [J1] to A7.7, A4.134); no Interdiction. The
  * counter stays until every unit it affects has left, even for a moment, or is eliminated; a unit of that side entering it
  * is Encircled at once. Encircled twice: no further penalty.
- * Not built: A20.21 surrender (no Prisoners), berserk/heroic units, the Japanese exception (G1.62), cellars, Scaling.
+ * An Encircled broken unit with no Fanatic status surrenders in the RtPh (A20.21, `asl/surrender.ts`).
+ * Berserk and heroic units (a hero or a heroic leader, A15.2, A15.21) are never Encircled: the drop reaches "every
+ * non-berserk, non-heroic enemy/Melee Personnel unit", the counter stays "until they all leave the Location ..., become
+ * berserk/heroic, are eliminated, or are captured" (A7.7), and A7.72 applies "to any non-heroic/non-berserk unit". So such a
+ * unit adds nothing to the units a seal needs, keeps no counter alive by staying, and takes none of the effects.
+ * Not built: the Japanese exception (G1.62), cellars, Scaling.
  */
 
 export const ENC_EXT = 'asl.encirclement';
@@ -114,10 +120,13 @@ const isPersonnel = (env: QueryEnv, p: Piece) => !!mmc(env, p) || !!smc(env, p);
 /** The Vulnerable PRC of an Immobile vehicle (A7.7): a CE crew of an immobilized or bogged vehicle, not a wreck. */
 const prcEncirclable = (env: QueryEnv, p: Piece) => !!vehicle(env, p) && isCe(p) && isImmobile(p) && !isWreck(p);
 
+/** Personnel an Encirclement can reach: not berserk, not heroic (A7.7 "every non-berserk, non-heroic ... Personnel unit"; A7.72). */
+const encirclablePersonnel = (env: QueryEnv, p: Piece) => isPersonnel(env, p) && !isBerserk(p) && !isHeroLike(env, p);
+
 /** Whether `p`, in Location `loc`, is affected by an Encirclement of `side` units there (A7.7 "enemy/Melee"). */
 function affectedBy(env: QueryEnv, p: Piece, loc: LocId, side: SideId): boolean {
   if (p.loc.kind !== 'hex' || locOf(env.state, p) !== loc) return false;
-  if (isPersonnel(env, p)) return p.side === side || inMelee(env, loc);
+  if (isPersonnel(env, p)) return encirclablePersonnel(env, p) && (p.side === side || inMelee(env, loc));
   return p.side === side && prcEncirclable(env, p);
 }
 
@@ -137,7 +146,7 @@ export function isEncircled(env: QueryEnv, id: PieceId): boolean {
   const st = encirclementState(env);
   const f = st.fire[loc];
   if (f && affectedBy(env, p, loc, f.side)) return true;
-  return st.upper[loc] === p.side && isPersonnel(env, p);
+  return st.upper[loc] === p.side && encirclablePersonnel(env, p);
 }
 
 /** Whether a stack of `side` leaving Location `loc` pays double for its first Location (A7.7). */
@@ -296,7 +305,7 @@ function upperNow(env: QueryEnv): Record<LocId, SideId> {
   const map = statics(env).map;
   const groups = new Map<string, { loc: LocId; side: SideId }>();
   for (const p of Object.values(env.state.pieces)) {
-    if (p.loc.kind !== 'hex' || !p.loc.level || p.loc.sub || !isPersonnel(env, p)) continue;
+    if (p.loc.kind !== 'hex' || !p.loc.level || p.loc.sub || !encirclablePersonnel(env, p)) continue;
     const loc = locOf(env.state, p)!;
     if (!map.hex(p.loc.hex)?.buildingId) continue;
     groups.set(`${loc}|${p.side}`, { loc, side: p.side });
@@ -319,12 +328,12 @@ function review(ctx: Ctx, cause?: GameEvent) {
   const before = encirclementState(ctx).upper;
   for (const [loc, side] of Object.entries(before).sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (now[loc] === side) continue;
-    const gone = !Object.values(ctx.state.pieces).some((p) => p.side === side && p.loc.kind === 'hex' && locOf(ctx.state, p) === loc && isPersonnel(ctx, p));
+    const gone = !Object.values(ctx.state.pieces).some((p) => p.side === side && p.loc.kind === 'hex' && locOf(ctx.state, p) === loc && encirclablePersonnel(ctx, p));
     ctx.emit(ENCIRCLE_ENDED_EVENT, { loc, side, kind: 'upper', reason: gone ? 'the units have left' : 'a path down is open' } satisfies EncircleEndedEvent);
   }
   for (const [loc, side] of Object.entries(now).sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (before[loc] === side) continue;
-    const units = Object.values(ctx.state.pieces).filter((p) => p.side === side && p.loc.kind === 'hex' && locOf(ctx.state, p) === loc && isPersonnel(ctx, p));
+    const units = Object.values(ctx.state.pieces).filter((p) => p.side === side && p.loc.kind === 'hex' && locOf(ctx.state, p) === loc && encirclablePersonnel(ctx, p));
     ctx.emit(ENCIRCLED_EVENT, { loc, side, kind: 'upper', ...(units.some(seenBy) ? {} : { unseen: true }) } satisfies EncircledEvent);
   }
 }
@@ -591,5 +600,5 @@ export const DC_ENCIRCLED = 'dcEnc';
 
 /** Whether a unit of `side` the other side can see is under the Encirclement of `loc`. */
 function anySeen(env: QueryEnv, loc: LocId, side: SideId): boolean {
-  return Object.values(env.state.pieces).some((p) => p.loc.kind === 'hex' && locOf(env.state, p) === loc && (p.side === side || inMelee(env, loc)) && seenBy(p) && (isPersonnel(env, p) || prcEncirclable(env, p)));
+  return Object.values(env.state.pieces).some((p) => p.loc.kind === 'hex' && locOf(env.state, p) === loc && (p.side === side || inMelee(env, loc)) && seenBy(p) && (encirclablePersonnel(env, p) || prcEncirclable(env, p)));
 }

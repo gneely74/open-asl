@@ -162,9 +162,10 @@ describe('Panzerfausts (SK4 4.4.2)', () => {
 });
 
 describe('Panzerfausts as Defensive First Fire', () => {
-  it('a PF check that finds none is still a SW use: the squad has fired at this location, and its own FP waits for the next MP', () => {
+  it('a PF check that finds none is still a SW use, and the squad may fire its own FP on the same MP', () => {
     // Russians move: the T-34 enters K6 next to the German squad, which tries a PF (dr 5: none). SK4 4.4.2: "Even if a
-    // PF check fails to result in a shot, the PF check constitutes the use of a SW." A squad's one SW is free (4.0).
+    // PF check fails to result in a shot, the PF check constitutes the use of a SW." A squad's one SW is free (4.0), and
+    // its PF is a weapon of its own beside its inherent FP: both may fire on the same one MP (Q&A [K33] to A8.14).
     const { engine, state } = makeEngine({
       scenario: { ...scenario('10 October 1944', 10), firstSide: 'ru' },
       extra,
@@ -183,12 +184,13 @@ describe('Panzerfausts as Defensive First Fire', () => {
     expect(ev(r, 'sk3.pf.check')[0]).toMatchObject({ result: 'none' });
     expect(r.state.pieces['g']!.tags).toMatchObject({ firedSw: true, swDestroyed: 1 });
     expect(r.state.pieces['g']!.tags['ownFpForfeit']).toBeUndefined();
-    // No First Fire is open to it at this MP: the mover carries on.
-    expect(engine.currentDecision(r.state)).toMatchObject({ owner: 'ru' });
-    // The T-34 stops (another MP in K6): the squad may fire its own FP at it now.
-    s = act(engine, r.state, { type: 'vmove.stop' }).state;
-    const d = engine.currentDecision(s)!;
-    expect(d.kind).toBe('firstFire');
-    expect(engine.validate(s, { type: 'defFire', decl: { units: ['g'], sw: [], target: 'yK6' }, side: 'ge', decisionId: d.id } as never)).toBeNull();
+    // Its own FP is still open at this MP; a second PF too (a second SW use, which would cost that FP).
+    const d = engine.currentDecision(r.state)!;
+    expect(d).toMatchObject({ kind: 'firstFire', owner: 'ge' });
+    expect(engine.validate(r.state, { type: 'defFire', decl: { units: ['g'], sw: [], target: 'yK6' }, side: 'ge', decisionId: d.id } as never)).toBeNull();
+    expect(engine.legalActions(r.state, 'ge').some((a) => a.type === 'defFire.pf')).toBe(true);
+    // Its own FP fired, the squad has nothing left at this MP: the mover carries on.
+    s = act(engine, r.state, { type: 'defFire', decl: { units: ['g'], sw: [], target: 'yK6' } }).state;
+    expect(engine.currentDecision(s)).toMatchObject({ owner: 'ru' });
   });
 });

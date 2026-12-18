@@ -4,7 +4,8 @@ import { ASL_TESTBED_MOVEMENT_SCENARIO, fixtureActions, newGame } from '@asl/con
 import { aslCoreModules, sk2CoreModules, sk3CoreModules, moveState } from '@asl/rules';
 import { act, makeEngine, RU_VS_GE } from '../../../packages/rules/test/fixtures';
 import { describeEvents } from '../src/game/describe';
-import { previewMovingSelection, dashEndHexes, dashEntry, dashTargets, evadeEntries, lateDoubleTimeEntries, minimumMoveNote, moveGoesOn, ovrStep, tpbfPanel } from '../src/game/movementEntries';
+import { previewMovingSelection, dashEndHexes, dashEntry, dashTargets, evadeEntries, lateDoubleTimeEntries, minimumMoveNote, moveEndsItself, moveGoesOn, moveIntoEntry, ovrStep, tpbfPanel } from '../src/game/movementEntries';
+import { EXIT_ENTRY, EXIT_HINT } from '../src/game/movementEntries';
 
 /*
  * The full ASL movement options as the app offers them (ASLRB A4.134, A4.5, A4.63, A4.15, A4.151, A8.312), on the
@@ -195,5 +196,96 @@ describe('selected moving stack preview (#354)', () => {
     expect(previewMovingSelection(engine, s, undefined, ['s'])).toBe(s);
     const stepped = act(engine, s, { type: 'move.step', units: ['s'], to: 'yM6' }).state;
     expect(moveState(engine.env(stepped))).toMatchObject({ units: ['s'], allowance: { s: 4 }, spent: { s: 2 } });
+  });
+});
+
+describe('a move ends by itself only once MF were spent (SK1 4.0; ASLRB A4.43)', () => {
+  // A German 4-6-7 holding a MMG (5 PP) and a mortar (5 PP) against IPC 3: 4 - 7 = no MF. It starts to move, then drops.
+  const setup = () =>
+    makeEngine({
+      scenario: { ...RU_VS_GE, firstSide: 'ge' },
+      extra: sk2CoreModules,
+      startPhase: 'MPh',
+      pieces: [
+        { id: 'g', def: 'ge.467', side: 'ge', hex: 'yK5' },
+        { id: 'mmg', def: 'ge.MMG', side: 'ge', heldBy: 'g' },
+        { id: 'mtr', def: 'ge.MTR', side: 'ge', heldBy: 'g' },
+        { id: 'r', def: 'ru.447', side: 'ru', hex: 'yA1' },
+      ],
+    });
+
+  it('an overloaded unit at no MF is not ended: it drops its weapons and moves', () => {
+    const { engine, state } = setup();
+    let s = act(engine, state, { type: 'move.start', units: ['g'] }).state;
+    const ms = () => moveState({ state: s } as never)!;
+    expect(ms().allowance['g']).toBeLessThanOrEqual(0);
+    expect(moveEndsItself(ms(), engine.legalActions(s, 'ge'))).toBe(false);
+    s = act(engine, s, { type: 'move.drop', sw: 'mmg' }).state;
+    expect(ms().allowance['g']).toBe(2);
+    s = act(engine, s, { type: 'move.drop', sw: 'mtr' }).state;
+    expect(ms().allowance['g']).toBe(4);
+    s = act(engine, s, { type: 'move.step', to: 'yK4' }).state;
+    expect(s.pieces['g']!.loc).toMatchObject({ hex: 'yK4' });
+  });
+
+  it('a stack that has spent all its MF ends by itself', () => {
+    const { engine, state } = setup();
+    let s = act(engine, state, { type: 'move.start', units: ['g'] }).state;
+    s = act(engine, s, { type: 'move.drop', sw: 'mmg' }).state;
+    for (const to of ['yK4', 'yK3']) s = act(engine, s, { type: 'move.step', to }).state;
+    const ms = moveState({ state: s } as never)!;
+    expect(ms.spent['g']).toBe(ms.allowance['g']);
+    expect(moveEndsItself(ms, engine.legalActions(s, 'ge'))).toBe(true);
+  });
+});
+
+describe('the step on the wheel of the hex a moving stack would enter (SK1 3.3)', () => {
+  // A 9-1 moving from N5; a broken 7-4-7 of its own side in N6 (where it may go), an enemy 4-6-7 in N4 (where it may not).
+  const forces = [
+    { side: 'am', units: [], setup: { kind: 'area' as const, description: 'test', hexes: [] } },
+    { side: 'ge', units: [], setup: { kind: 'area' as const, description: 'test', hexes: [] } },
+  ];
+  const setup = () => {
+    const { engine, state } = makeEngine({
+      scenario: { forces, firstSide: 'am' },
+      startPhase: 'MPh',
+      pieces: [
+        { id: 'l', def: 'am.L91', side: 'am', hex: 'yN5' },
+        { id: 'b', def: 'am.747', side: 'am', hex: 'yN6', tags: { broken: true, dm: true } },
+        { id: 'g', def: 'ge.467', side: 'ge', hex: 'yN4' },
+      ],
+    });
+    const s = act(engine, state, { type: 'move.start', units: ['l'], doubleTime: false, assault: false }).state;
+    const env = engine.env(s);
+    const d = engine.currentDecision(s)!;
+    const legal = engine.legalActions(s, 'am') as unknown as Record<string, unknown>[];
+    const check = (a: Record<string, unknown>) => engine.validate(s, { ...a, side: d.owner, decisionId: d.id } as Action);
+    return { engine, s, env, legal, check, ms: moveState(env)! };
+  };
+
+  it('offers the step into a hex holding other units of its side, with its cost; it moves the stack there', () => {
+    const { engine, s, env, legal, check, ms } = setup();
+    const entry = moveIntoEntry(env, ms, 'yN6', true, legal, check)!;
+    expect(entry).toMatchObject({ label: 'Move into N6 · 1 MF', disabled: null });
+    const t = act(engine, s, { type: 'move.step', to: 'yN6' });
+    expect(t.state.pieces['l']!.loc).toEqual({ kind: 'hex', hex: 'yN6' });
+  });
+
+  it('greys the step where it may not go, with the engine’s reason; nothing for the stack’s own hex or a far hex', () => {
+    const { env, legal, check, ms } = setup();
+    const entry = moveIntoEntry(env, ms, 'yN4', true, legal, check)!;
+    expect(entry.label).toBe('Move into N4');
+    expect(entry.disabled).toBe(check({ type: 'move.step', to: 'yN4' }));
+    expect(entry.disabled).toBeTruthy();
+    expect(moveIntoEntry(env, ms, 'yN5', true, legal, check)).toBeNull();
+    expect(moveIntoEntry(env, ms, 'yN9', false, legal, check)).toBeNull();
+  });
+});
+
+describe('the moving stack\'s exit hint names the ways off the map that are there', () => {
+  it('the hex beyond the edge, or the wheel entry by its label; no control "above" (A2.6)', () => {
+    expect(EXIT_HINT).toContain('click the green hex beyond the map edge');
+    expect(EXIT_HINT).toContain(`right-click the stack and choose ${EXIT_ENTRY}`);
+    expect(EXIT_HINT).not.toMatch(/above/);
   });
 });

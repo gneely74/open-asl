@@ -183,6 +183,55 @@ describe('Acquired Target counters (SK4 6.10, 6.11)', () => {
     expect(t.state.pieces['g88']!.tags['acqHex']).toBeUndefined();
   });
 
+  it('records no clearing for a weapon that holds no acquisition: a malfunctioning shot, a Covered Arc change; one held is cleared once, a CA turned for IFE included (SK4 6.8, 6.10; ASLRB C6.5)', () => {
+    const base = makeEngine({ pieces: [] });
+    const ca = spineFor(base.engine, base.state, 'yK5', 'yO5');
+    const mk = (dice: number[]) =>
+      makeEngine({
+        scenario: GE_VS_BR,
+        extra,
+        dice,
+        startPhase: 'PFPh',
+        pieces: [
+          { id: 'c1', def: 'ge.228c', side: 'ge', hex: 'yK5' },
+          { id: 'g88', def: 'ge.AA88L', side: 'ge', heldBy: 'c1', tags: { ca } },
+          { id: 'b1', def: 'br.457', side: 'br', hex: 'yO5' },
+        ],
+      });
+    const acqClears = (events: { type: string; payload: unknown }[]) =>
+      events.filter((e) => e.type === 'piece.tagged' && 'acq' in (e.payload as { tags: Record<string, unknown> }).tags);
+    // An Original 12 malfunctions the Gun: it had no counter, so nothing is cleared.
+    const a = mk([6, 6, 3, 3]);
+    let t = act(a.engine, a.state, { type: 'fire.ordnance', shot: { weapon: 'g88', target: 'yO5', targetType: 'ITT' } });
+    expect(t.state.pieces['g88']!.tags['malf']).toBe(true);
+    expect(acqClears(t.events)).toEqual([]);
+    // A Covered Arc change of a Gun with no counter: no clearing either.
+    const b = mk([]);
+    t = act(b.engine, b.state, { type: 'gun.changeCa', gun: 'g88', ca: (ca + 3) % 6 });
+    expect(acqClears(t.events)).toEqual([]);
+    // A held acquisition is cleared, once, when the crew breaks.
+    const c = mk([6, 3]);
+    t = act(c.engine, c.state, { type: 'fire.ordnance', shot: { weapon: 'g88', target: 'yO5', targetType: 'ITT' } });
+    expect(t.state.pieces['g88']!.tags['acqHex']).toBe('yO5');
+    t = act(c.engine, t.state, { type: 'test.tag', id: 'c1', tags: { broken: true } });
+    expect(acqClears(t.events)).toHaveLength(1);
+    // A Gun turning its CA for an IFE shot loses its counter as it turns, and the IFE records no second clearing (SK4 6.8).
+    const d = makeEngine({
+      scenario: { ...GE_VS_BR, firstSide: 'br' },
+      extra,
+      dice: [3, 3],
+      startPhase: 'PFPh',
+      pieces: [
+        { id: 'c1', def: 'br.228c', side: 'br', hex: 'yK5' },
+        { id: 'g40', def: 'br.AA40L', side: 'br', heldBy: 'c1', tags: { ca: (spineFor(base.engine, base.state, 'yK5', 'yN5') + 3) % 6, acq: 'ITT', acqHex: 'yK2', acqUnits: '', acqLevel: 1 } },
+        { id: 'e1', def: 'ge.467', side: 'ge', hex: 'yN5' },
+      ],
+    });
+    t = act(d.engine, d.state, { type: 'fire.ordnance', shot: { weapon: 'g40', target: 'yN5', targetType: 'IFE', ca: spineFor(base.engine, base.state, 'yK5', 'yN5') } });
+    expect(t.state.pieces['g40']!.tags['acqHex']).toBeUndefined();
+    expect(acqClears(t.events)).toHaveLength(1);
+  });
+
   it('a squad holding two light mortars keeps acquisitions on one target only: firing either at another takes the first away (SK4 6.10)', () => {
     // The target stays acquired "until the Weapon or its manning Infantry ... attacks a different target" (SK4 6.10): the
     // squad manning both Mortars is that Infantry.

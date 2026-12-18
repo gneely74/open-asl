@@ -23,7 +23,7 @@ import { sniperCounters } from '../game/sniper';
 import { releaseCaptureSource, setCaptureSource } from './capture';
 import { personnelStack } from './stacking';
 import { uninspectedChip, uninspectedTops } from './uninspected';
-import { isUninspectedStandIn } from '../game/lastSeen';
+import { blanksBeneath, isUninspectedStandIn } from '../game/lastSeen';
 import { drawInk, drawStroke, type InkStroke } from './ink';
 import { ART_ATTEMPT_MS, loadArt } from './boardArt';
 import { drawLaneRibbon, laneChips, laneCounterMarker, laneGeometry, type LaneDrawing } from './fireLaneArt';
@@ -1814,6 +1814,9 @@ export function BoardView({
     const safeTop = badgeSafeTop();
     const tops: number[] = [];
     let mask = '';
+    // The pills already drawn: a second badge on one hex (the moving stack's MF and an order banner there) takes the other
+    // side of the hex, or steps out past the first, rather than covering it.
+    const pillBoxes: PlaceBox[] = [];
     for (const b of latest.current.overlay.badges ?? []) {
       const h = anyHex(b.hex);
       if (!h) continue;
@@ -1834,9 +1837,10 @@ export function BoardView({
       }
       const blocked = !b.at && (hidden || laneCounters.some((c) => Math.abs(c.x - o.x) < pw / 2 + 18 && Math.abs(c.y - above) < ph / 2 + 18));
       const below = o.y + (GEO.px.hexHeight / 2) * Math.max(1, 1 / scale) + ph / 2 + 3 * k;
-      // A pill never covers a handle drawn about its hex, nor the handle's tag: it takes the other side of the hex, or
-      // steps out past them.
-      const y = b.at ? o.y + (COUNTER / 2 / hexRoomRef.current) * Math.max(1, 1 / scale) + ph / 2 + 6 * k : badgeSpot(o.x, pw, ph, blocked ? [below] : b.below ? [below, above] : [above, below], o.y, handleBoxes, 3 * k);
+      // A pill never covers a handle drawn about its hex, nor the handle's tag, nor another pill: it takes the other side of
+      // the hex, or steps out past them.
+      const y = b.at ? o.y + (COUNTER / 2 / hexRoomRef.current) * Math.max(1, 1 / scale) + ph / 2 + 6 * k : badgeSpot(o.x, pw, ph, blocked ? [below] : b.below ? [below, above] : [above, below], o.y, [...handleBoxes, ...pillBoxes], 3 * k);
+      pillBoxes.push({ x0: o.x - pw / 2, y0: y - ph / 2, x1: o.x + pw / 2, y1: y + ph / 2 });
       t.position.set(o.x, y);
       const bg = new Graphics().roundRect(o.x - pw / 2, y - ph / 2, pw, ph, 3 * k).fill({ color: 0x0a0c0a, alpha: 0.92 }).stroke({ color: UI.lineHi, width: 1 * k });
       bg.rect(o.x - pw / 2, y - ph / 2, 3 * k, ph).fill({ color: UI.brass });
@@ -3599,8 +3603,9 @@ export function BoardView({
       const chit = level > 0 ? texture(markerImage(`Lev${level}`)) : inPillbox && pillboxHere ? texture(markerImage(pillboxHere.marker)) : null;
       // The counters of the hex other than an entrenchment's or the pillbox's: Wire in a pillbox hex, a minefield, a roadblock.
       const fortChits = onCorner || inPillbox ? [] : (fortByHex.get(h.id) ?? []).filter((f) => f !== entrenchment && f.kind !== 'pillbox');
-      // An enemy's "?" sits on as many blank counters as it hides (`blankUnder`): each takes its step in the pile.
-      const blankUnder = (p: Piece) => (defOf(env, p).kind === 'unknown' ? ((p.tags['counters'] as number | undefined) ?? 0) : 0);
+      // An enemy's "?" sits on as many blank counters as it hides (`blanksBeneath`, the stack card's count): each takes its
+      // step in the pile.
+      const blankUnder = (p: Piece) => blanksBeneath(p, fullAslCz);
       // A stack this seat may not inspect (full ASL A12.16): its stand-in is only the blank counters beneath the top one.
       const offsets = stackOffsets([...(chit ? [COUNTER] : []), ...stack.flatMap((p) => [...Array<number>(blankUnder(p)).fill(COUNTER), ...(isUninspectedStandIn(p) ? [] : [sizeOf(defOf(env, p), bigQmark(p, fullAslCz))])]), ...Array<number>(8).fill(COUNTER)]);
       // The Level counter shows a little more of itself than a counter in a pile does, so it reads at a glance.

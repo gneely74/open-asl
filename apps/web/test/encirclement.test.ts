@@ -59,4 +59,13 @@ describe('Cowering in the log (ASLRB A7.9)', () => {
     const lines = describeEvents(engine.env(state), [{ seq: 1, type: 'asl.cower.marked', payload: { among: [unit(state, 'br', 'br.447', 1), unit(state, 'br', 'br.436')], units: [unit(state, 'br', 'br.447', 1)], sw: [] } }] as never, null).map((x) => x.text);
     expect(lines).toEqual(['  Cowers (A7.9): Random Selection among British 4-4-7, British 4-3-6 → British 4-4-7 marked']);
   });
+
+  it('after the Random Selection\'s own line (its dr, A.9) the Cowering line names only the unit marked: no second selection', () => {
+    const { engine, state } = load('cower-british', ASL_TESTBED_BRITISH_SCENARIO);
+    const [a, b] = [unit(state, 'br', 'br.447', 1), unit(state, 'br', 'br.436')];
+    const roll = (id: string, v: number) => ({ type: 'dice.rolled', payload: { label: `Cowering: random selection (${id})`, dice: [v] } });
+    const evs = [roll(a, 5), roll(b, 2), { type: 'asl.cower.marked', payload: { among: [a, b], units: [a], sw: [] } }];
+    const lines = describeEvents(engine.env(state), evs.map((e, i) => ({ seq: i + 1, ...e })) as never, null).map((x) => x.text);
+    expect(lines).toEqual(['  Cowering, Random Selection (highest dr): British 4-4-7 5, British 4-3-6 2 → British 4-4-7', '  Cowers (A7.9): British 4-4-7 marked']);
+  });
 });

@@ -14,7 +14,7 @@ import { pieceOf, setTags } from '../sk1/status';
  *   for all purposes of Unit Substitution" (A19.12, A19.13): it stays Fanatic when Replaced or Reduced (A15.3 "for the
  *   remainder of the game even if subsequently Replaced or Reduced"), its HS too, and so does a SMC it creates (A10.8, A18.2);
  * - recombining with a HS that is not Fanatic makes a squad that is not (A1.32).
- * Not here: the RtPh surrender exemption (A15.5, A20.21: Prisoners are not in play), Heat of Battle (A15.4 "Treat as Berserk
+ * The RtPh surrender exemption (A10.8, A20.21) is `asl/surrender.ts`'s. Not here: Heat of Battle (A15.4 "Treat as Berserk
  * if ... Fanatics").
  */
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Action, Engine, GameState, RuleModule } from '@asl/engine';
-import { aslCoreModules, fortCounters, hasWa, hullDownToFirer, hullDownToLoc, piecesModule, sideToward, statics, turnModule, waClaimIllegal, waIneligible, type FortPlacement, type HexTerrainSpec } from '../../src';
+import { FORT_EXT, aslCoreModules, buildAttack, fortCounters, fortState, withoutSecrets, hasWa, hullDownToFirer, hullDownToLoc, piecesModule, sideToward, statics, turnModule, waClaimIllegal, waIneligible, type FortPlacement, type HexTerrainSpec } from '../../src';
 import { sk1CoreModules } from '../../src/sk1';
 import { sk2CoreModules } from '../../src/sk2';
 import { sk3CoreModules } from '../../src/sk3';
@@ -163,5 +163,88 @@ describe('B9.36 across Player Turns (B9.41)', () => {
     expect(s.pieces['pz']!.loc).toMatchObject({ hex: to });
     expect(s.pieces['pz']!.tags['wa']).toBeUndefined();
     expect(hullDownToLoc(engine.env(s), 'pz', 'uN3')).toBeNull();
+  });
+});
+
+describe('B9.36: against non-ordnance the vehicle receives the wall TEM (or in-hex TEM)', () => {
+  const ce = (hex = 'uN6'): PieceSpec => ({ id: 't34', def: 'ru.T34M43', side: 'ru', hex, tags: { vca: 0, ca: 0, ce: true } });
+  const crewResult = (r: { events: { type: string; payload: unknown }[] }) => ev(r, 'sk1.fire.result').find((e) => e['unit'] === 't34') as { finalDr: number; explain?: { id: string; label: string }[] } | undefined;
+  const labels = (r: { events: { type: string; payload: unknown }[] }) => (crewResult(r)?.explain ?? []).map((n) => n.label).join(' | ');
+  const fire = (pieces: PieceSpec[], firer: string, opts: { terrain?: Record<string, HexTerrainSpec> } = {}) => {
+    const { engine, state } = bed(pieces, { first: 'ge', dice: [3, 3, 6, 6, 6, 6], ...opts });
+    return { engine, state, r: act(engine, state, { type: 'fire', decl: { units: [firer], sw: [], target: 'uN6' } }) };
+  };
+
+  it('the CE crew of a T-34 with WA, fired on across the roadblock by Infantry, takes the +2 wall TEM in place of its CE DRM (B9.31, D5.31)', () => {
+    const { engine, state, r } = fire([ce(), { id: 'g', def: 'ge.467', side: 'ge', hex: 'uN3' }], 'g');
+    expect(hasWa(engine.env(state), state.pieces['t34']!)).toBe(true);
+    expect(crewResult(r)).toMatchObject({ finalDr: 8 });
+    expect(labels(r)).toMatch(/\+2 wall TEM with Wall Advantage \(roadblock N5–N6/);
+    expect(labels(r)).not.toMatch(/Crew Exposed/);
+  });
+
+  it('fired on from beside the roadblock (not across it) the crew takes its CE DRM and no wall TEM', () => {
+    const { r } = fire([ce(), { id: 'g', def: 'ge.467', side: 'ge', hex: 'uN9' }], 'g');
+    expect(crewResult(r)).toMatchObject({ finalDr: 8 });
+    expect(labels(r)).toMatch(/\+2 Crew Exposed/);
+    expect(labels(r)).not.toMatch(/wall TEM/);
+  });
+
+  it('in woods (no WA for a vehicle) it takes the better of the woods +1 and the wall +2 against a firer without WA; with the firer holding WA, the woods only', () => {
+    const woods = { uN6: { terrain: 'woods' } } as Record<string, HexTerrainSpec>;
+    const across = fire([ce(), { id: 'g', def: 'ge.467', side: 'ge', hex: 'uN3' }], 'g', { terrain: woods });
+    expect(crewResult(across.r)).toMatchObject({ finalDr: 8 });
+    expect(labels(across.r)).toMatch(/\+1 wall TEM \(roadblock N5–N6, \+2 in place of the in-hex TEM\)/);
+    const wa = fire([ce(), { id: 'g', def: 'ge.467', side: 'ge', hex: 'uN5' }], 'g', { terrain: woods });
+    expect(hasWa(wa.engine.env(wa.state), wa.state.pieces['g']!)).toBe(true);
+    expect(crewResult(wa.r)).toMatchObject({ finalDr: 7 });
+    expect(labels(wa.r)).not.toMatch(/wall TEM|Crew Exposed/);
+  });
+
+  it('a firer whose elevation advantage beats the range cuts the wall TEM; at 0 the CE DRM is back (B9.33, D5.31)', () => {
+    // The squad in N4, two hexes from the tank, on a level 4 hill: 4 - 2 = two levels beyond the range, the +2 gone.
+    const { r } = fire([ce(), { id: 'g', def: 'ge.467', side: 'ge', hex: 'uN4' }], 'g', { terrain: { uN4: { terrain: 'open', elevation: 4 } } });
+    expect(labels(r)).not.toMatch(/wall TEM/);
+    expect(labels(r)).toMatch(/\+2 Crew Exposed/);
+  });
+});
+
+describe('B9.36, D5.31: the shot preview names the DRM the attack applies', () => {
+  const ce: PieceSpec = { id: 't34', def: 'ru.T34M43', side: 'ru', hex: 'uN6', tags: { vca: 0, ca: 0, ce: true } };
+  /** The T-34's own DRM before the declaration, as the preview reads it (no LOS yet, A6.11), and its labels. */
+  const preview = (engine: Eng, s: GameState, firer: string) => {
+    const env = engine.env(s);
+    const attack = { ...buildAttack(env, { units: [firer], sw: [], target: 'uN6' }, 'prep', 'ge'), hindrance: 0, losBlind: true };
+    const own = withoutSecrets(env.explain('fire.unitDrm', { attack, unit: 't34' }, 0));
+    return { value: own.value, labels: own.trace.filter((t) => !t.suppressedBy && t.label && t.after !== t.before).map((t) => t.label!).join(' | ') };
+  };
+
+  it('across the roadblock the preview shows the +2 wall TEM and no CE DRM, as the attack resolves it', () => {
+    const { engine, state } = bed([ce, { id: 'g', def: 'ge.467', side: 'ge', hex: 'uN3' }], { first: 'ge', dice: [3, 3, 6, 6, 6, 6] });
+    const p = preview(engine, state, 'g');
+    expect(p.value).toBe(2);
+    expect(p.labels).toMatch(/\+2 wall TEM with Wall Advantage/);
+    expect(p.labels).not.toMatch(/Crew Exposed/);
+    const r = act(engine, state, { type: 'fire', decl: { units: ['g'], sw: [], target: 'uN6' } });
+    const res = ev(r, 'sk1.fire.result').find((e) => e['unit'] === 't34') as { explain?: { label: string }[] };
+    expect((res.explain ?? []).map((n) => n.label).join(' | ')).toMatch(/\+2 wall TEM with Wall Advantage/);
+  });
+
+  it('from beside the roadblock the preview shows the CE DRM, as the attack does', () => {
+    const { engine, state } = bed([ce, { id: 'g', def: 'ge.467', side: 'ge', hex: 'uN9' }], { first: 'ge' });
+    const p = preview(engine, state, 'g');
+    expect(p.labels).toMatch(/\+2 Crew Exposed/);
+    expect(p.labels).not.toMatch(/wall TEM/);
+  });
+
+  it('a roadblock still hidden from the firing side is not read into its preview (A12.33): the CE DRM shows', () => {
+    const { engine, state } = bed([ce, { id: 'g', def: 'ge.467', side: 'ge', hex: 'uN3' }], { first: 'ge' });
+    // The record as the Russian owner holds it before any enemy has seen it (a hotseat client holds it so; online the
+    // German seat never receives it).
+    const fs = fortState(engine.env(state))!;
+    const hidden: GameState = { ...state, ext: { ...state.ext, [FORT_EXT]: { ...fs, counters: fs.counters.map((c) => ({ ...c, hidden: true, revealed: false })) } } };
+    const p = preview(engine, hidden, 'g');
+    expect(p.labels).not.toMatch(/wall TEM/);
+    expect(p.labels).toMatch(/\+2 Crew Exposed/);
   });
 });

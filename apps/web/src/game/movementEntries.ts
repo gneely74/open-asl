@@ -3,6 +3,7 @@ import {
   dashIllegal,
   dashOptions,
   defOf,
+  hexNamer,
   hexOfLoc,
   knownEnemyAt,
   lateDoubleTimeIllegal,
@@ -24,6 +25,29 @@ import {
  * the mover is offered for a step, a late Double Time or a Dash, what the DEFENDER is asked when overrun, each with the
  * reason when it is refused. Pure functions of the engine's view, so the app and its tests read the same answers.
  */
+
+/**
+ * The step a moving stack is offered on the wheel of another hex it would step into (SK1 3.3): "Move into M10 · 2 MF",
+ * greyed with the engine's reason where it may not go. `neighbour`: the hex is next to where the stack stands (or an
+ * entry hex next to its offboard hex). Null for any other hex, and for the stack's own hex. A click on the hex makes
+ * the same step; the wheel offers it too, so a right-click on the destination never leaves only End move and Cancel.
+ */
+export function moveIntoEntry(
+  env: QueryEnv,
+  ms: MoveState,
+  hex: string,
+  neighbour: boolean,
+  legal: readonly Record<string, unknown>[],
+  check: (a: Record<string, unknown>) => string | null,
+): { label: string; disabled: string | null; hint: string } | null {
+  if (ms.hex === hex || !(neighbour || legal.some((a) => a['type'] === 'move.step' && a['to'] === hex))) return null;
+  const name = hexNamer(env)(hex);
+  const why = check({ type: 'move.step', to: hex });
+  if (why) return { label: `Move into ${name}`, disabled: why, hint: why };
+  const cost = env.query('move.stepCost', { ms, to: hex }, 1);
+  const movers = ms.units.map((u) => pieceLabel(env, env.state.pieces[u])).join(', ');
+  return { label: `Move into ${name} · ${cost} ${ms.vehicle ? 'MP' : 'MF'}`, disabled: null, hint: `${movers} step into ${name} (a click on the hex does the same)` };
+}
 
 /** A counter's short name: "4-6-7", "7-0". */
 export function shortName(env: QueryEnv, id: PieceId): string {
@@ -58,7 +82,24 @@ export function minimumMoveNote(env: QueryEnv, ms: MoveState, to: string, units:
  */
 export const MOVE_GOES_ON: ReadonlySet<string> = new Set(['move.step', 'move.manhandle', 'move.smoke', 'move.wp', 'move.recover', 'move.placeDc', 'move.breach', 'move.exit', 'move.doubleTime']);
 /** A legal action lets the spent stack go on (see `MOVE_GOES_ON`). */
+/** The wheel entry that takes a moving stack off the map from an exit hex (its label begins so: "Exit the map · 1 MP"). */
+export const EXIT_ENTRY = 'Exit the map';
+/** The moving stack's hint where the side may exit: the two ways off the map from a violet (exit) hex. */
+export const EXIT_HINT = `; from a violet hex the stack can leave the map: click the green hex beyond the map edge, or right-click the stack and choose ${EXIT_ENTRY}`;
+
 export const moveGoesOn = (legal: readonly { type: string }[]) => legal.some((a) => MOVE_GOES_ON.has(a.type));
+
+/**
+ * Whether an Infantry stack's move ends by itself: every unit has spent all its MF, nothing that costs none keeps it going
+ * (`moveGoesOn`), and it has spent some. A move that has spent nothing is never ended: a unit whose portage leaves it no
+ * MF (SK1 4.0: one MF less per PP over its IPC) may still drop a SW before spending any, which gives it back its MF (ASLRB
+ * A4.43), or the move may be cancelled.
+ */
+export function moveEndsItself(ms: Pick<MoveState, 'units' | 'allowance' | 'spent'>, legal: readonly { type: string }[]): boolean {
+  if (ms.units.some((u) => (ms.allowance[u] ?? 0) - (ms.spent[u] ?? 0) > 0)) return false;
+  if (ms.units.every((u) => !(ms.spent[u] ?? 0))) return false;
+  return !moveGoesOn(legal) && legal.some((a) => a.type === 'move.end');
+}
 
 /** One way to make an Infantry OVR step (A4.15). */
 export interface OvrStepOption {

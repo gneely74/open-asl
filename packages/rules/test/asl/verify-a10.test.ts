@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { RuleModule } from '@asl/engine';
+import { aslCoreModules, piecesModule, turnModule } from '../../src';
+import { sk1CoreModules } from '../../src/sk1';
+import { sk2CoreModules } from '../../src/sk2';
+import { sk3CoreModules } from '../../src/sk3';
 import { RU_VS_GE, act, makeEngine } from '../fixtures';
 import { testFire } from './helpers';
 
@@ -7,13 +12,14 @@ import { testFire } from './helpers';
  * differ from the eASLRB. The current behaviour is pinned and the test name says what full ASL changes.
  */
 
-describe('A10.72 MANDATORY LEADERSHIP (◐: positive leadership)', () => {
-  it('a 6+1 leader passing his MC does not worsen the MC of the squad with him; ASL makes the +1 mandatory (not yet enforced)', () => {
-    // The German 4-6-7 fires Final Fire at 3 hexes: 4 FP, DR 3+2 is a NMC. The 6+1 checks first (1+2 passes);
-    // the 4-4-7 rolls 4+2 = 6. Under A10.72 its Final DR is 7 (the +1 applies), here it stays 6.
+describe('A10.72 MANDATORY LEADERSHIP: positive leadership', () => {
+  // The German 4-6-7 fires Final Fire at 3 hexes: 4 FP, DR 3+2 is a NMC. The 6+1 checks first (1+2 passes); the 4-4-7 rolls
+  // 4+2 = 6. Under A10.72 its Final DR is 7 (the +1 applies); the Starter Kit lends negatives only, so it stays 6.
+  const run = (modules?: RuleModule[]) => {
     const { engine, state } = makeEngine({
       scenario: RU_VS_GE,
       extra: [testFire],
+      ...(modules ? { modules } : {}),
       startPhase: 'DFPh',
       pieces: [
         { id: 'rL', def: 'ru.L61', side: 'ru', hex: 'yN5' },
@@ -23,9 +29,17 @@ describe('A10.72 MANDATORY LEADERSHIP (◐: positive leadership)', () => {
       dice: [3, 2, 1, 2, 4, 2],
     });
     const t = act(engine, state, { type: 'test.fire', mode: 'final', decl: { units: ['g1'], sw: [], target: 'yN5' } });
-    const checks = t.events.filter((e) => e.type === 'sk1.check').map((e) => e.payload as { unit: string; final: number; outcome: string });
+    return t.events.filter((e) => e.type === 'sk1.check').map((e) => e.payload as { unit: string; final: number; outcome: string });
+  };
+  it('in the Starter Kit a 6+1 leader passing his MC does not worsen the MC of the squad with him', () => {
+    const checks = run();
     expect(checks.map((c) => c.unit)).toEqual(['rL', 'r1']);
     expect(checks[1]).toMatchObject({ unit: 'r1', final: 6, outcome: 'passed' });
+  });
+  it('in full ASL the +1 applies: the squad\'s Final DR is 7, its Morale exactly, and it is pinned', () => {
+    const checks = run([piecesModule, turnModule, ...sk1CoreModules, ...sk2CoreModules, ...sk3CoreModules, ...aslCoreModules]);
+    expect(checks.map((c) => c.unit)).toEqual(['rL', 'r1']);
+    expect(checks[1]).toMatchObject({ unit: 'r1', final: 7, outcome: 'pinned' });
   });
 });
 

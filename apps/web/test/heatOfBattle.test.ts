@@ -7,7 +7,7 @@ import { sk3CoreModules } from '../../../packages/rules/src/sk3';
 import { COUNTERS, act, makeEngine, type PieceSpec } from '../../../packages/rules/test/fixtures';
 import { unitMarkers } from '../src/board/BoardView';
 import { describeEvents } from '../src/game/describe';
-import { carryEntries, ccHeroicChips, counterShort, hardenEntries, hardenLabel, hardenMark, heroicFireWays, hobLines, mayDirect, toggleHeroicIn, woundMarker, woundedHeroFace } from '../src/game/heatOfBattle';
+import { carryEntries, ccHeroicChips, counterShort, hardenCauseText, hardenEntries, hardenLabel, hardenMark, hardenQuestion, heroicFireWays, hobLines, mayDirect, toggleHeroicIn, woundMarker, woundedHeroFace } from '../src/game/heatOfBattle';
 
 /*
  * Heat of Battle in the app (ASLRB A15.1, A15.2, A15.21, A15.24, A15.3, A15.4, A15.41, A15.5, A17.1, A17.2): the Battle
@@ -56,6 +56,12 @@ describe('Battle Hardening on the unit\'s wheel (A15.3 "Battle Hardening can be 
     const entries = hardenEntries(env, d, 'ru', 'uJ4', checker(engine, s));
     expect(entries.map((e) => e.label)).toEqual(['Battle Harden: 4-4-7 → 4-5-8 (A15.3)', 'Refuse Battle Hardening (A15.3)']);
     expect(entries.map((e) => e.why)).toEqual([null, null]);
+    // The question says what brought it: the resolution waits, so none of the attack is in the log yet (A15.1, A15.3).
+    expect(logOf(engine, s, t.events).some((l) => /Heat of Battle DR/.test(l))).toBe(false);
+    const q = hardenQuestion(env, d, 'ru')!;
+    expect(q.cause).toEqual({ kind: 'hob', source: 'IFT NMC', dr: 4, drm: 2, final: 6 });
+    expect(hardenCauseText(env, q)).toBe('4-4-7 in J4 rolled an Original 2 on its MC (IFT NMC): Heat of Battle DR 4 +2 = 6, Battle Hardening (A15.1, A15.3).');
+    expect(entries[0]!.hint.startsWith(hardenCauseText(env, q))).toBe(true);
     expect(hardenEntries(env, d, 'ge', 'uJ4', checker(engine, s))).toEqual([]);
     expect(hardenEntries(env, d, 'ru', 'uJ5', checker(engine, s))).toEqual([]);
     // Accepted: the exchange named as Battle Hardening, not as a loss. The resolution's events (the HoB DR, the hero it

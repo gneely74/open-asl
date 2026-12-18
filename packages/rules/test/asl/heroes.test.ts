@@ -190,11 +190,11 @@ describe('A15.23: a hero fires a Gun as if it were captured and fired by an enem
     expect(shots(t.events)[0]!.explain.map((x) => x.label)).toEqual(expect.arrayContaining(['+2 Non-Qualified Use', '+2 captured use']));
   });
 
-  it('only a hero: a leader with the Gun may not fire it; nor may a hero in the Starter Kit (A21.13)', () => {
+  it('only a hero: a lone leader with the Gun may not fire it; nor may a hero in the Starter Kit (A21.13)', () => {
     const ca = caFor('ge.AT75L');
     const shot = { weapon: 'gun', target: 'uJ4', targetType: 'ITT' };
     const leader = game(withGun('ge.AT75L', [], ca).map((p) => (p.id === 'h' ? { ...p, def: 'ge.L81' } : p)));
-    expect(check(leader.engine, leader.state, { type: 'fire.ordnance', shot })).toMatch(/Only a MMC may fire a Gun/);
+    expect(check(leader.engine, leader.state, { type: 'fire.ordnance', shot })).toMatch(/A lone SMC fires a crew-served weapon only if heroic \(ASLRB A21.13\)/);
     const sk = game(withGun('ge.AT75L', [], ca), { modules: [...SK, testModule] });
     expect(check(sk.engine, sk.state, { type: 'fire.ordnance', shot })).toMatch(/Only a MMC may fire a Gun/);
   });
@@ -237,13 +237,13 @@ describe('A15.23: a hero fires a Gun as if it were captured and fired by an enem
     expect(check(high.engine, high.state, { type: 'gun.changeCa', gun: 'gun', ca: turn })).toBeNull();
   });
 
-  it('he may Recover an unpossessed Gun in the RPh (A21.13 "a lone SMC may fire a crew-served weapon only if heroic")', () => {
+  it('he may Recover an unpossessed Gun in the RPh, as any SMC may (A4.43: "All SW/Gun counters belong to the first Personnel unit")', () => {
     const pieces: PieceSpec[] = [{ id: 'h', def: 'ge.hero', side: 'ge', hex: 'uJ6' }, { id: 'gun', def: 'ge.AT75L', side: 'ge', hex: 'uJ6' }, { id: 'l', def: 'ge.L81', side: 'ge', hex: 'uJ6' }, { id: 'r', def: 'ru.447', side: 'ru', hex: 'uA10' }];
     const { engine, state } = game(pieces, { startPhase: 'RPh' });
     let s = state;
     while (engine.currentDecision(s)!.kind !== 'phase') s = act(engine, s, engine.legalActions(s, engine.currentDecision(s)!.owner)[0]!).state;
     expect(check(engine, s, { type: 'rally.recover', unit: 'h', sw: 'gun' })).toBeNull();
-    expect(check(engine, s, { type: 'rally.recover', unit: 'l', sw: 'gun' })).toMatch(/Only a MMC may possess a Gun/);
+    expect(check(engine, s, { type: 'rally.recover', unit: 'l', sw: 'gun' })).toBeNull();
   });
 });
 

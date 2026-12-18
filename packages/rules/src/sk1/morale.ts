@@ -11,6 +11,7 @@ import {
   isGoodOrder,
   isPinned,
   lendsLeadershipTo,
+  lentLeadership,
   mmc,
   pieceOf,
   setTags,
@@ -68,6 +69,11 @@ declare module '@asl/engine' {
     'leaderLoss.anyMorale': { ctx: { unit: PieceId }; value: boolean };
     /** Whether the leaders of a group check in order of current Morale (full ASL, ASLRB A10.2) rather than leadership first (SK1 3.2.1). */
     'mc.leadersByMorale': { ctx: Record<string, never>; value: boolean };
+    /**
+     * Whether a leader's DRM applies to a MC/TC whatever its sign (full ASL, ASLRB A10.72: a +1 too, unless another leader
+     * lends a better one), rather than only when it helps (SK1 3.2.1). Read by `lentLeadership`.
+     */
+    'mc.leadershipMandatory': { ctx: Record<string, never>; value: boolean };
     /** Whether a MC passed by exactly its Morale pins the unit (SK1 3.2.1 "a required MC"); full ASL only an IFT MC (ASLRB A7.8). */
     'mc.pinsOnExact': { ctx: { unit: PieceId; reason: string }; value: boolean };
   }
@@ -394,7 +400,7 @@ export const moraleModule: RuleModule = {
       // of an earlier result group of the same attack (`opts.lenders`) are held to it too.
       const lendersTo = (to: PieceId) => lenders.filter((l) => lendsLeadershipTo(ctx, pieceOf(ctx, l), pieceOf(ctx, to)));
       const leadershipFor = (l: PieceId, to: PieceId) => ctx.query('unit.leadership', { unit: l, for: to, morale: true }, smc(ctx, pieceOf(ctx, l))!.leadership);
-      const lend = (to: PieceId) => Math.min(0, ...lendersTo(to).map((l) => leadershipFor(l, to)));
+      const lend = (to: PieceId) => lentLeadership(ctx, lendersTo(to).map((l) => leadershipFor(l, to)));
       const usable = (id: PieceId) => {
         const p = pieceOf(ctx, id);
         return !isBroken(p) && !isPinned(p) && isGoodOrder(ctx, p);
@@ -409,7 +415,7 @@ export const moraleModule: RuleModule = {
       for (const id of others) {
         const drm = lend(id);
         // A leader lending his modifier to a MC uses it (Concealment loses its "?" for that, SK4 8.3).
-        if (drm < 0 && ctx.query('events.optional', {}, false)) for (const l of lendersTo(id).filter((x) => leadershipFor(x, id) === drm)) ctx.emit('sk1.morale.lent', { leader: l, to: id, drm });
+        if (drm !== 0 && ctx.query('events.optional', {}, false)) for (const l of lendersTo(id).filter((x) => leadershipFor(x, id) === drm)) ctx.emit('sk1.morale.lent', { leader: l, to: id, drm });
         out[id] = ctx.proc<CheckUnitFn>(P.checkUnit)(ctx, id, { ...opts, leaderDrm: drm });
       }
       return out;

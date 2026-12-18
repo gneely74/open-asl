@@ -2,7 +2,7 @@ import type { Piece, PieceId, QueryEnv } from '@asl/engine';
 import { statics } from '../common/pieces';
 import type { IftResult } from '../common/statics';
 import { attackFp, iftColumn, type FireAttackCtx } from './fire';
-import { isBroken, isGoodOrder, isPinned, lendsLeadershipTo, mmc, smc } from './status';
+import { isBroken, isGoodOrder, isPinned, lendsLeadershipTo, lentLeadership, mmc, smc } from './status';
 
 /** P(2d6 = n), n in 2..12. */
 export const p2d6 = (n: number) => (n < 2 || n > 12 ? 0 : (6 - Math.abs(n - 7)) / 36);
@@ -125,7 +125,7 @@ export function shotOdds(env: QueryEnv, attack: FireAttackCtx): ShotOdds {
    * leader of its own side lends, unpinned and in Good Order, so never one in Melee (`lendsLeadershipTo`, SK1 3.2.1).
    */
   const lentBy = (lenders: Piece[], to: Piece) =>
-    Math.min(0, ...lenders.filter((l) => lendsLeadershipTo(env, l, to)).map((l) => env.query('unit.leadership', { unit: l.id, for: to.id, morale: true }, smc(env, l)!.leadership)));
+    lentLeadership(env, lenders.filter((l) => lendsLeadershipTo(env, l, to)).map((l) => env.query('unit.leadership', { unit: l.id, for: to.id, morale: true }, smc(env, l)!.leadership)));
 
   // What becomes of one unit, as chances of each state it can end in.
   type Dist = { none: number; pinned: number; broken: number; reduced: number; reducedBroken: number; elim: number };

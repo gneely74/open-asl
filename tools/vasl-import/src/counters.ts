@@ -491,7 +491,10 @@ export function buildCounters({ nationalities, slots, readSvg, guns, readGunSvg,
           brokenChains
             .filter((bc) => bc.images.length === chain.images.length)
             .map((bc) => bc.images[i]!)
-            .find((bi) => (kind === 'squad' ? isBrSq(bi) : isBrHs(bi)));
+            .find((bi) => (kind === 'squad' ? isBrSq(bi) : isBrHs(bi))) ??
+          // A counter whose broken side is its own image with a "b" (the German Assault Engineers `ge468Saeb`, `ge248Haeb`,
+          // ASLRB A25.11): no broken layer pairs with it in the slot.
+          (readSvg(`${img}b`) ? `${img}b` : undefined);
         const b = bImg ? parseBrokenSvg(readSvg(bImg) ?? '') : null;
         // ELR: next step down in a homogeneous chain.
         const next = homogeneous ? chain.images[i + 1] : undefined;

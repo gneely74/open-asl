@@ -43,9 +43,9 @@ import { shotContext, type ShotCtx } from '../sk2/ordnance';
  *   on it is not halved; a stack whose units cannot pay for the end Location may end its move in the road, without the
  *   benefits; one forced back by a hidden unit in the end Location (A12.15) ends its MPh in the road without them.
  *   A member whose leader fell may Double Time to go on (EX 2; `asl/doubleTime.ts`).
- * Not here: Fire Lanes (A9.22), Dash with Bypass of a woods-road or building-road hex (Q&A [J1]), Woods-Road and
- * Orchard-Road hexes as the road Location, concealment lost or a "?" blocking the end Location (A12.14, A12.15), berserk
- * Dash (A15.43), Armored Assault (D9.31), Human Wave, Column and Narrow Street (A25.232, E11.52, B6).
+ * A Fire Lane is never halved against a Dashing unit (A4.63, `asl/fireLanes.ts`). Not here: Dash with Bypass of a woods-road
+ * or building-road hex (Q&A [J1]), Woods-Road and Orchard-Road hexes as the road Location, berserk Dash (A15.43), Armored
+ * Assault (D9.31), Human Wave, Column and Narrow Street (A25.232, E11.52, B6).
  */
 
 export type DashAction = Action & { type: 'move.dash'; road: HexId; to: HexId };

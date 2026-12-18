@@ -69,6 +69,24 @@ describe('A20.55: escape', () => {
     expect(playerTurnLeftovers(s).filter((x) => /escap/.test(x))).toEqual([]);
   });
 
+  it('an escape attack that leaves the Guard alive makes a Melee that lasts into the next Player Turn ("Once Melee exists with a Guard", A20.55)', () => {
+    const { engine, state } = game([{ id: 'g', def: 'ge.467', side: 'ge', hex: 'uO5', tags: { broken: true } }, { id: 'p1', def: 'ru.447', side: 'ru', hex: 'uO6' }], [['p1', 'g']], [1, 1, ...new Array(200).fill(6)]);
+    let s = state;
+    const pick = (types: string[]) => {
+      const l = engine.legalActions(s, engine.currentDecision(s)!.owner);
+      return types.map((t) => l.find((a) => a.type === t)).find(Boolean) ?? l.find((a) => a.type === 'cc.declare' && (a['attacks'] as unknown[]).length === 0) ?? l[0]!;
+    };
+    for (let i = 0; i < 5 && engine.currentDecision(s)?.kind !== 'asl.escape'; i++) s = act(engine, s, pick(['cc.chooseHex', 'cc.announced', 'cc.arranged'])).state;
+    s = act(engine, s, { type: 'escape.try', unit: 'p1' }).state;
+    // 6+6 misses the broken Guard.
+    s = act(engine, s, { type: 'escape.attack', attackers: ['p1'], targets: ['g'] }).state;
+    for (let i = 0; i < 20 && s.phase === 'CCPh'; i++) s = act(engine, s, pick(['escape.done', 'cc.announced', 'cc.arranged'])).state;
+    expect(s.pieces['p1']).toMatchObject({ loc: { kind: 'hex', hex: 'uO5' }, tags: { prisoner: true } });
+    expect(s.hexMarkers['uO5']?.['melee']).toBe(true);
+    for (let i = 0; i < 40 && s.phase !== 'MPh'; i++) s = act(engine, s, pick(['rally.done', 'endPhase'])).state;
+    expect(s.hexMarkers['uO5']?.['melee']).toBe(true);
+  });
+
   it('an escaper must attack its Guard first, or with it (A20.55)', () => {
     const { engine, state } = game(
       [{ id: 'g', def: 'ge.467', side: 'ge', hex: 'uO5', tags: { broken: true } }, { id: 'h', def: 'ge.247', side: 'ge', hex: 'uO5' }, { id: 'p1', def: 'ru.447', side: 'ru', hex: 'uO6' }],

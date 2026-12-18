@@ -1,5 +1,5 @@
 import { Layer, type Action, type Ctx, type Piece, type PieceId, type QueryEnv, type RuleModule, type SideId } from '@asl/engine';
-import { byId, defOf, isMmcDef, isVehicleDef, otherSide, statics } from '../common/pieces';
+import { hasLeftMap, byId, defOf, isMmcDef, isVehicleDef, otherSide, statics } from '../common/pieces';
 import type { ScenarioDef } from '../common/statics';
 import { isKnownTo } from '../sk1/known';
 import type { Casualty } from '../sk1/scenario';
@@ -420,7 +420,7 @@ function regain(ctx: Ctx, q: RegainQuestion, attempt: boolean) {
 /** The reinforcements `side` receives this Player Turn (A16.12): due now and not yet received. */
 function arriving(env: QueryEnv, side: SideId, s: IntegritySide): Piece[] {
   return Object.values(env.state.pieces)
-    .filter((p) => p.side === side && p.loc.kind === 'offboard' && !p.loc.hex && p.tags['entryTurn'] === env.state.turn && p.loc.edge !== 'setup' && p.loc.edge !== 'exited' && !s.received.includes(p.id))
+    .filter((p) => p.side === side && p.loc.kind === 'offboard' && !p.loc.hex && p.tags['entryTurn'] === env.state.turn && p.loc.edge !== 'setup' && !hasLeftMap(p) && !s.received.includes(p.id))
     .sort(byId);
 }
 

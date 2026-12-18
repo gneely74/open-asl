@@ -1018,10 +1018,12 @@ describe('fortification counters in the log (full ASL A12.33, B28.45, B28.47)', 
       ],
     });
     const env = engine.env(state);
-    const fire = { seq: 1, type: 'sk1.fire.attack', payload: { attack: { mode: 'prep', target: 'yK8', parts: ['sq'] }, from: ['yK5'], fp: 4, column: 4, dr: [5, 4], drm: 0, explain: [] } };
+    // The log from the game's start: the counter was placed first.
+    const placed = { seq: 1, type: 'piece.tagged', payload: { id: 'mtr', tags: { acq: 'ATT', acqHex: 'yK6', acqUnits: '', acqLevel: 1 } } };
+    const fire = { seq: 2, type: 'sk1.fire.attack', payload: { attack: { mode: 'prep', target: 'yK8', parts: ['sq'] }, from: ['yK5'], fp: 4, column: 4, dr: [5, 4], drm: 0, explain: [] } };
     const lost = (seq: number) => ({ seq, type: 'piece.tagged', payload: { id: 'mtr', tags: { acq: null, acqHex: null, acqUnits: null, acqLevel: null } } });
     const text = (events: unknown[]) => describeEvents(env, events as never).map((l) => l.text);
-    const lines = text([fire, lost(2)]).filter((t) => /Acquired Target/.test(t));
+    const lines = text([placed, fire, lost(3)]).filter((t) => /Acquired Target/.test(t) && !/acquires/.test(t));
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/◎ .+ loses its Acquired Target counter \(its possessor fired its own FP, SK4 6\.10\)$/);
     expect(text([lost(2)])[0]).toMatch(/loses its Acquired Target counter$/);

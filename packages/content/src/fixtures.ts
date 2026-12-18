@@ -54,6 +54,8 @@ type Step = Omit<Action, 'side' | 'decisionId'> & Record<string, unknown>;
 function passAction(engine: Engine, state: GameState): Step {
   const d = engine.currentDecision(state);
   if (!d) throw new Error(`Fixture: no decision pending (phase ${state.phase})`);
+  // The order of Fire Lanes crossing a Location (full ASL, A9.222) takes what a timeout takes: the first lane by letter.
+  if (d.kind === 'fireLaneOrder') return { type: 'fireLane.next', lane: (d.data as { lanes: string[] }).lanes[0]! };
   // A window about a "?" or hidden unit (full ASL, A12.1 footnote 18) takes the engine's own standing order.
   if (d.kind === 'asl.cz.window') return { type: 'cz.window', choice: (d.data as { fallback: unknown }).fallback };
   // A Sniper target choice (full ASL, A14.2, A14.21) takes what a timeout takes: Random Selection when offered, else the first.
@@ -1384,6 +1386,19 @@ export const DEV_FIXTURES: DevFixture[] = [
     },
   },
   {
+    id: 'roadblock-ce',
+    scenarioId: 'asl-testbed-vehicles',
+    title: 'Vehicles: a Crew Exposed tank behind the roadblock',
+    description:
+      'German Turn 2 Prep Fire Phase on the vehicle test bed. The Russian T-34 M41 stands in O9 behind the roadblock on the O9–P8 hexside with Wall Advantage, its crew Exposed since the Russian Turn 1 MPh. Infantry fire on it across the roadblock is no ordnance: its crew takes the wall TEM, +2, and not the CE DRM on top (ASLRB B9.36, D5.31: "not cumulative with any positive TEM"); fire from beside the wall meets the CE DRM. A Direct Fire ordnance shot across the wall still finds it Hull Down (B9.36).',
+    build(f) {
+      vehicleSetup(f, vehicleForts(f, { wire: false }), { 'ru.T34M41': 'uO9' });
+      f.until('MPh', { turn: 1, attacker: 'ru' });
+      f.act({ type: 'vmove.ce', vehicle: f.unit('ru', 'ru.T34M41'), ce: true });
+      f.until('PFPh', { turn: 2, attacker: 'ge' });
+    },
+  },
+  {
     id: 'gun-push',
     scenarioId: 'asl-testbed-vehicles',
     title: 'Vehicles: pushing the Gun',
@@ -1973,6 +1988,50 @@ export const DEV_FIXTURES: DevFixture[] = [
     },
   },
   {
+    id: 'spray-lane',
+    scenarioId: 'asl-testbed',
+    title: 'Fire Lane: laid by a spraying MG (A9.22, A9.5)',
+    description:
+      'German Turn 1 Movement Phase. The Russian 4-4-7 with the HMG holds the P7 building; the German 4-4-7s stand in S6 and T6. Move the S6 squad to R6. Mark the HMG alone to fire and open the wheel on R6: under Spraying Fire, "Spray R6 and R5 + Fire Lane (HMG)" sprays both Locations with one DR (each at half FP, Area Fire; R5, which holds no moving unit, only takes Residual FP: ASLRB A9.5, A9.52) and declares a lane. After the dice the lane is placed on the map along the Hex Grain through R6, the Location of the moving unit: the placement hex must contain a target unit, so no grain through R5 alone is offered (Q&A to A8.15, A9.22 & A9.5). Its FP is the full HMG\'s (4 FP, 8 in the ADJACENT Q7), not the spray\'s halves. Then move the T6 squad into the lane; end the MPh and the lane goes; next Player Turn the HMG fires and moves as usual.',
+    build(f) {
+      testbedSetupWith(f, TESTBED_FORTIFIED, { 'ru.447#1': 'uP7' }, [], { 'ge.447#1': 'uS6', 'ge.447#2': 'uT6' });
+      f.until('MPh', { turn: 1, attacker: 'ge' });
+    },
+  },
+  {
+    id: 'lanes-crossing',
+    scenarioId: 'asl-testbed',
+    title: 'Fire Lanes crossing: the firer orders their attacks (A9.222)',
+    description:
+      'German Turn 1 Movement Phase with two Fire Lanes in place, each laid with a leader directing (no Cowering): A from the Russian HMG in P7 along Q7, R6, S6 to T5, after its First Fire at the 4-4-7 that moved to R6; B from the MMG in N3 along O4, P4, Q5, R5, S6 to T6, after its First Fire at the 4-4-7 that moved from S5 to R5. They cross in S6. Move the S5 stack into S6: neither lane attacks yet; the Russian is asked to order them, the two lanes lit on the map with a lettered handle on S6 pointing back along each; he clicks the lane to attack first and the other follows (ASLRB A9.222: "in an order chosen by the firer, unless the first eliminates all targets"). The German seat sees "Fire Lanes: Russian choosing the order". Entering T5 or T6 instead, one lane attacks at once with no question. (An Original DR of 12, or 11 for the MMG, malfunctions the MG instead of laying its lane: then lay it again with the other.)',
+    build(f) {
+      testbedSetupWith(f, TESTBED_FORTIFIED, { 'ru.447#1': 'uP7', 'ru.L91': 'uP7', 'ru.458#1': 'uN3', 'ru.L70': 'uN3' }, [], { 'ge.447#1': 'uS6', 'ge.447#2': 'uS5' });
+      f.until('MPh', { turn: 1, attacker: 'ge' });
+      const lay = (mover: PieceId, to: string, mg: PieceId, leader: PieceId, end: string) => {
+        f.act({ type: 'move.start', units: [mover] });
+        f.act({ type: 'move.step', to });
+        f.act({ type: 'defFire', decl: { units: [], sw: [mg], target: to, fireLane: [mg], directors: [leader] } });
+        // The placement waits on whatever the shot's dice set off first (a Morale Check, a ROF answer).
+        for (let guard = 0; guard < 50 && !f.state.result; guard++) {
+          const d = f.engine.currentDecision(f.state);
+          if (!d || (d.owner === 'ge' && d.kind !== 'asl.cz.window')) break;
+          if (d.kind === 'fireLane') {
+            const places = f.engine.legalActions(f.state, 'ru').filter((x) => x.type === 'fireLane.place');
+            const pick = places.find((x) => x['to'] === end) ?? places[0]!;
+            f.act({ type: 'fireLane.place', mg: pick['mg'], grain: pick['grain'], to: pick['to'] });
+          } else f.pass();
+        }
+        if (legalNow(f, 'move.end')) f.act({ type: 'move.end' });
+        f.settle('ge');
+      };
+      // The ids first: the first shot may eliminate its target.
+      const [a, b] = [f.unit('ge', 'ge.447', 1), f.unit('ge', 'ge.447', 2)];
+      const [hmg, mmg, l91, l70] = [f.sw('ru', 'ru.HMG'), f.sw('ru', 'ru.MMG'), f.unit('ru', 'ru.L91'), f.unit('ru', 'ru.L70')];
+      lay(a, 'uR6', hmg, l91, 'uT5');
+      lay(b, 'uR5', mmg, l70, 'uT6');
+    },
+  },
+  {
     id: 'field-of-fire',
     scenarioId: 'asl-testbed',
     title: 'Field of Fire: a MMG in a building keeps to its arc (A9.21)',
@@ -2259,6 +2318,17 @@ export const DEV_FIXTURES: DevFixture[] = [
     },
   },
   {
+    id: 'plus-one-leader',
+    scenarioId: 'asl-testbed-morale',
+    title: 'Mandatory leadership: a 6+1 worsens the checks of the units with him (A10.72)',
+    description:
+      'German Turn 1 Prep Fire Phase. The Russian 6+1 and a 4-4-7 hold the P5 wooden building, three hexes from the German 4-6-7s in S5. Fire them at P5: the 6+1 checks first, and if he passes his +1 must be added to the 4-4-7\'s check ("A player cannot decline use of a non-zero (whether positive or negative) leadership modifier", ASLRB A10.72): the log line reads "+1 leader". Were the 7-0 (set up in D5) with them, his 0 would be used instead.',
+    build(f) {
+      moraleSetup(f, { 'ru.L61': 'uP5', 'ru.447#3': 'uP5' }, { 'ge.467#1': 'uS5', 'ge.467#2': 'uS5' });
+      f.until('PFPh', { turn: 1, attacker: 'ge' });
+    },
+  },
+  {
     id: 'rout-levels',
     scenarioId: 'asl-testbed',
     title: 'Rout by Location: up the stairs out of ADJACENCY (A10.51 EX)',
@@ -2375,6 +2445,18 @@ export const DEV_FIXTURES: DevFixture[] = [
       "German Turn 1 Movement Phase on the vehicle test bed. The Russian 4-4-7 holds the ground level of the P5 wooden building, beside the P4 orchard road. The PzKpfw IVF2 has driven from S4 through R4 to Q4 and is still moving: step it into P4. As it enters, the Russian's First Fire offers 'Street Fight' on the 4-4-7's wheel: PAATC, then a CC attack on the tank at -1 Street Fighting Ambush and +2 Non-Stopped, the tank attacking nothing back; the squad stays in its building.",
     build(f) {
       vehicleSetup(f, vehicleForts(f), { 'ru.447#3': 'uP5' }, { 'ge.pzivf2': 'uS4' });
+      f.until('MPh', { turn: 1, attacker: 'ge' });
+      drive(f, f.unit('ge', 'ge.pzivf2'), ['uR4', 'uQ4'], false);
+    },
+  },
+  {
+    id: 'reaction-pair',
+    scenarioId: 'asl-testbed-vehicles',
+    title: 'CC Reaction Fire by a squad and its leader together (SK4 3.3.4, 3.8; A11.5, D7.21)',
+    description:
+      "German Turn 1 Movement Phase on the vehicle test bed. A Russian 4-4-7 and the 9-1 hold the P4 orchard road. The PzKpfw IVF2 has driven from S4 through R4 to Q4 and is still moving: step it into P4. As it enters, the Russian's First Fire offers on P4's wheel 'CC Reaction Fire' for each unit alone and '4-4-7 with 9-1': one attack, the squad's PAATC first, CCV 6 with the leader's -1 and +2 Non-Stopped; both are marked First Fire.",
+    build(f) {
+      vehicleSetup(f, vehicleForts(f), { 'ru.447#3': 'uP4', 'ru.L91': 'uP4' }, { 'ge.pzivf2': 'uS4' });
       f.until('MPh', { turn: 1, attacker: 'ge' });
       drive(f, f.unit('ge', 'ge.pzivf2'), ['uR4', 'uQ4'], false);
     },
@@ -2701,6 +2783,21 @@ DEV_FIXTURES.push(
     build(f) {
       hobSetup(f, { 'ru.458#2': 'uP3' }, { 'ge.447#1': 'uQ4' });
       f.until('MPh', { turn: 1, attacker: 'ge' });
+    },
+  },
+  {
+    id: 'encircled-berserk',
+    scenarioId: 'asl-testbed-hob',
+    title: 'Encirclement spares a berserk unit (A7.7)',
+    description:
+      'Russian Turn 1 Prep Fire Phase. The German 4-4-7 set up in the Q4 orchard began berserk (SSR 5) and stays beside the Fanatic 4-5-8 in the fortified P3 (B23.922); a second, Good Order 4-4-7 joined it in the German MPh. Russian 4-4-7s stand in P1 and P7, three and four hexes off: their LOS enter Q4 through its top and bottom hexsides. Fire P1 at Q4, then P7: if the first attack left the Good Order squad standing, the second seals the Encirclement and the counter goes on Q4, but only the Good Order squad is Encircled (Morale one lower, +1 to its fire); the berserk squad takes none of it, "every non-berserk, non-heroic enemy/Melee Personnel unit" (ASLRB A7.7). Should the Good Order squad leave or fall, the counter comes off though the berserk squad stays.',
+    build(f) {
+      hobSetup(f, { 'ru.458#2': 'uP3', 'ru.447#1': 'uP1', 'ru.447#2': 'uP7' }, { 'ge.447#1': 'uQ4', 'ge.447#2': 'uR4' });
+      f.until('MPh', { turn: 1, attacker: 'ge' });
+      // The berserk squad charges first (A15.43); its attempt to enter the fortified P3 fails and it stays in Q4 (B23.922).
+      f.move([f.unit('ge', 'ge.447', 1)], ['uP3']);
+      f.move([f.unit('ge', 'ge.447', 2)], ['uQ4']);
+      f.until('PFPh', { turn: 1, attacker: 'ru' });
     },
   },
   {
@@ -4253,6 +4350,275 @@ DEV_FIXTURES.push(
       f.until('MPh', { turn: 1, attacker: 'am' });
       f.move([f.unit('am', 'am.747', 1), f.unit('am', 'am.666', 1)], ['uQ9', 'uP9']);
       f.until('PFPh', { turn: 1, attacker: 'ge' });
+    },
+  },
+);
+
+/*
+ * T24 Full ASL Test Bed: Victory and capture (ASLRB A26.211-A26.222, A20.5). The Russians set up first on/between hexrows C
+ * and P, the Germans on/between S and GG, and the Germans move first. Units not named: the Russians on the hill's open
+ * hexes of hexrows C to E, the Germans down hexrows GG and FF. No "?" and no HIP unless a fixture asks (SSR 3). Russian
+ * units set up in P1 begin as prisoners of a German unit set up in S1 (SSR 1), those in P10 of one in GG10 (SSR 2).
+ */
+const RU_T24: [string, number][] = [
+  ['ru.L91', 1], ['ru.L70', 1], ['ru.458', 1], ['ru.458', 2], ['ru.447', 1], ['ru.447', 2], ['ru.447', 3], ['ru.527', 1], ['ru.426', 1], ['ru.426', 2],
+  ['ru.L81', 1], ['ru.228c', 1], ['ru.228c', 2], ['ru.T34M41', 1],
+];
+const GE_T24: [string, number][] = [
+  ['ge.L92', 1], ['ge.L80', 1], ['ge.L80', 2], ['ge.838', 1], ['ge.548', 1], ['ge.467', 1], ['ge.467', 2], ['ge.467', 3], ['ge.447', 1], ['ge.447', 2],
+  ['ge.228c', 1], ['ge.228c', 2], ['ge.pzivf2', 1], ['ge.228c', 3],
+];
+const RU_T24_AT = ['uC4', 'uC5', 'uC6', 'uC8', 'uC9', 'uC10', 'uD3', 'uD4', 'uD5', 'uD6', 'uD8', 'uD9', 'uD10', 'uE3'];
+const GE_T24_AT = ['uGG1', 'uGG2', 'uGG3', 'uGG5', 'uGG6', 'uGG8', 'uGG9', 'uGG10', 'uFF1', 'uFF2', 'uFF3', 'uFF4', 'uFF5', 'uFF6'];
+/** The default setup's Guns, set up in view (no HIP), so each position is the one its fixture is about. */
+function gunsInView(f: FixtureBuilder, side: SideId): Record<string, unknown> {
+  const dflt = f.engine.legalActions(f.state, side).find((a) => a.type === 'setup.place') as { guns?: Record<PieceId, Record<string, unknown>> } | undefined;
+  return Object.fromEntries(Object.entries(dflt?.guns ?? {}).map(([id, g]) => [id, { ...g, hip: false }]));
+}
+/** The crew possessing the weapon of `def` on `side` (the crews' order of battle does not follow their weapons'). */
+const crewOf = (f: FixtureBuilder, side: SideId, def: string): PieceId => (f.state.pieces[f.sw(side, def)]!.loc as { by: PieceId }).by;
+/**
+ * The T24 setup: `ru` and `ge` map "def#n" to a hex, `crews` a crew's weapon def ("ge.AT50L") to the hex of the crew
+ * possessing it.
+ */
+function victorySetup(f: FixtureBuilder, ru: Record<string, string> = {}, ge: Record<string, string> = {}, crews: Record<string, string> = {}, cz: { hidden?: string[]; concealed?: string[]; dummies?: Record<HexId, number> } = {}) {
+  for (const [side, list, at, moved] of [['ru', RU_T24, RU_T24_AT, ru], ['ge', GE_T24, GE_T24_AT, ge]] as const) {
+    const placed: Record<PieceId, HexId> = {};
+    list.forEach(([def, n], i) => (placed[byKey(f, side, key(def, n))] = moved[key(def, n)] ?? at[i]!));
+    for (const [w, hex] of Object.entries(crews)) if (w.startsWith(`${side}.`)) placed[crewOf(f, side, w)] = hex;
+    // The Russian OB "?" and HIP squad (SSR 3) are used only where a fixture asks for them (`cz`, "def#n" keys).
+    const ids = (keys: string[] = []) => keys.map((k) => byKey(f, side, k));
+    const hidden = side === 'ru' ? ids(cz.hidden) : [];
+    const concealed = side === 'ru' ? ids(cz.concealed) : [];
+    const open = Object.keys(placed).filter((id) => !concealed.includes(id) && !hidden.includes(id)).sort();
+    f.setup(side, placed, {}, { noCz: open, guns: gunsInView(f, side), ...(side === 'ru' ? { concealed, dummies: cz.dummies ?? {}, ...(hidden.length ? { hidden } : {}) } : {}) });
+  }
+}
+
+DEV_FIXTURES.push(
+  {
+    id: 'gun-capture',
+    scenarioId: 'asl-testbed-victory',
+    title: 'A Gun Recovered by the enemy is captured: its CVP to the captor at once, lost if its owner Recovers it back (A26.222)',
+    description:
+      'Russian Turn 2 Rally Phase. The German crew dropped its 50L AT Gun in the open at S6 and left it; the Russian 4-4-7 walked in and stands alone with it. Recover it: the Gun is the Russians\' and captured from the Germans, and the ledger shows the capture, 2 CVP to the Russians at once. Fired by the Russians it takes the captured penalties (A21.11). If the German 4-6-7 at U7 Recovers it back in a later Rally Phase, the capture\'s 2 CVP are lost again; if the German 81mm Mortar crew at W6 destroys it while the Russians hold it, its 2 CVP stay the Russians\' as an elimination (A26.222). Still held when the scenario ends, it counts double.',
+    build(f) {
+      victorySetup(f, { 'ru.447#3': 'uP6' }, { 'ge.467#3': 'uU7' }, { 'ge.AT50L': 'uS6', 'ge.MTR81s': 'uW6' });
+      f.until('MPh', { turn: 1, attacker: 'ge' });
+      const crew = crewOf(f, 'ge', 'ge.AT50L');
+      f.act({ type: 'move.drop', sw: f.sw('ge', 'ge.AT50L') });
+      f.move([crew], ['uT6', 'uU6']);
+      f.until('MPh', { turn: 1, attacker: 'ru' });
+      f.move([f.unit('ru', 'ru.447', 3)], ['uQ6', 'uR6', 'uS6']);
+      f.until('RPh', { turn: 2, attacker: 'ru' });
+    },
+  },
+  {
+    id: 'smc-gun',
+    scenarioId: 'asl-testbed-victory',
+    title: 'SMC and crew-served weapons: a SMC Recovers a Gun; two SMC fire it as a non-qualified MMC; a lone SMC fires a small mortar as a light mortar (A4.43, A21.13, C9.2)',
+    description:
+      'Russian Prep Fire Phase. The German crew dropped its 50L AT Gun in the open at S6 and left it; the Russian 9-1 and 8-1 walked in, and the 9-1 Recovered it (a SMC may possess a Gun, A4.43; the fixture retries the Recovery dr each Russian Rally Phase until it succeeds): it is captured from the Germans. Right-click the Gun: "Fire (9-1 + 8-1, Non-Qualified)" fires it with both leaders as a non-qualified MMC (A21.13): the captured and non-qualified penalties apply doubled (A21.11, A21.12), no leader directs it, and both are marked as having used a SW. The lone 9-1 may not fire it alone: a lone SMC fires a crew-served weapon only if heroic. At O6 the Russian 7-0 was handed the 82mm Mortar by its crew in the first Rally Phase, the crew then moved off: alone with it he fires it as a light mortar (C9.2), no Covered Arc and no Multiple ROF; the 7-0 with the Mortar takes leadership from no one, but another leader with him would direct it as normal.',
+    build(f) {
+      victorySetup(f, { 'ru.L91#1': 'uP6', 'ru.L81#1': 'uP6', 'ru.L70#1': 'uO6' }, { 'ge.467#3': 'uU7' }, { 'ge.AT50L': 'uS6', 'ru.MTR82s': 'uO6' });
+      f.until('MPh', { turn: 1, attacker: 'ge' });
+      const crew = crewOf(f, 'ge', 'ge.AT50L');
+      f.act({ type: 'move.drop', sw: f.sw('ge', 'ge.AT50L') });
+      f.move([crew], ['uT6', 'uU6']);
+      f.until('RPh', { turn: 1, attacker: 'ru' });
+      const mortarCrew = crewOf(f, 'ru', 'ru.MTR82s');
+      f.act({ type: 'rally.transfer', sw: f.sw('ru', 'ru.MTR82s'), to: f.unit('ru', 'ru.L70') });
+      f.until('MPh', { turn: 1, attacker: 'ru' });
+      f.move([mortarCrew], ['uN6']);
+      const l9 = f.unit('ru', 'ru.L91');
+      f.move([l9, f.unit('ru', 'ru.L81')], ['uQ6', 'uR6', 'uS6']);
+      const gun = f.sw('ge', 'ge.AT50L');
+      let turn = 2;
+      for (; turn <= 5; turn++) {
+        f.until('RPh', { turn, attacker: 'ru' });
+        f.act({ type: 'rally.recover', unit: l9, sw: gun });
+        if (f.state.pieces[gun]!.loc.kind === 'held') break;
+      }
+      if (f.state.pieces[gun]!.loc.kind !== 'held') throw new Error('Fixture: the Russian 9-1 never Recovered the Gun');
+      f.until('PFPh', { turn, attacker: 'ru' });
+    },
+  },
+  {
+    id: 'hero-mortar',
+    scenarioId: 'asl-testbed-victory',
+    title: 'A heroic leader with a mortar of 82mm or less: fire it as a light mortar, or as a hero (A15.23, A21.13, C9.2)',
+    description:
+      'German Turn 2 Prep Fire Phase. The German 9-2 set up in V6 is heroic (SSR 4). His 81mm Mortar crew handed him the Mortar in the first Rally Phase and moved off to W6. Right-click the Mortar: "Fire (as a light mortar: no Multiple ROF)" fires it as a light mortar (no Non-Qualified Use penalty, no Covered Arc, a leader may direct it, C9.2), and "Fire (as a hero: Non-Qualified, ROF less one)" fires it as a hero, as if captured and fired by an enemy crew (red TH#, +2 To Hit, B# -2, its Covered Arc; A15.23, A21.11). The Russian 4-4-7 in P6 is in range.',
+    build(f) {
+      victorySetup(f, { 'ru.447#3': 'uP6' }, { 'ge.L92#1': 'uV6' }, { 'ge.MTR81s': 'uV6' });
+      f.until('RPh', { turn: 1, attacker: 'ge' });
+      const crew = crewOf(f, 'ge', 'ge.MTR81s');
+      const hero = f.unit('ge', 'ge.L92');
+      if (f.state.pieces[hero]!.tags['heroic'] !== true) throw new Error('Fixture: the German 9-2 in V6 is not heroic (SSR 4)');
+      f.settle('ge');
+      f.act({ type: 'rally.transfer', sw: f.sw('ge', 'ge.MTR81s'), to: hero });
+      f.until('MPh', { turn: 1, attacker: 'ge' });
+      f.move([crew], ['uW6']);
+      f.until('PFPh', { turn: 2, attacker: 'ge' });
+    },
+  },
+  {
+    id: 'smc-ife',
+    scenarioId: 'asl-testbed-victory',
+    title: 'Two SMC fire a crew-served Gun\'s IFE as a non-qualified MMC (A21.13, C2.29)',
+    description:
+      'German Turn 2 Prep Fire Phase. The German 8-0 at U7 was handed the 20L AA Gun (IFE 4) by its crew in the first Rally Phase, and the crew moved off; the second 8-0 stands with him. Right-click the Gun: "Fire (8-0 + 8-0, Non-Qualified)" lists its IFE beside the To Hit shots. Fired on the IFT by the two SMC as a non-qualified MMC, it takes B# -2 and its Multiple ROF one less on top of the IFE\'s own one; there is no To Hit DR, so no +2; no leader directs it, and no other unit joins it (C2.29). Both 8-0s have used a SW this phase. The Russian 4-4-7 in P6 is in range.',
+    build(f) {
+      victorySetup(f, { 'ru.447#3': 'uP6' }, { 'ge.L80#1': 'uU7', 'ge.L80#2': 'uU7' }, { 'ge.AA20L4': 'uU7' });
+      f.until('RPh', { turn: 1, attacker: 'ge' });
+      const crew = crewOf(f, 'ge', 'ge.AA20L4');
+      f.settle('ge');
+      f.act({ type: 'rally.transfer', sw: f.sw('ge', 'ge.AA20L4'), to: f.unit('ge', 'ge.L80', 1) });
+      f.until('MPh', { turn: 1, attacker: 'ge' });
+      f.move([crew], ['uV7']);
+      f.until('PFPh', { turn: 2, attacker: 'ge' });
+    },
+  },
+  {
+    id: 'smc-gun-again',
+    scenarioId: 'asl-testbed-victory',
+    title: 'Two SMC fire their Mortar again after keeping its ROF: the "again" entry and Intensive Fire (A21.13, A9.2)',
+    description:
+      'Russian Prep Fire Phase. The Russian 9-1 and 8-1 stand in O6 with their own 82mm Mortar, handed to the 9-1 by its crew in the first Rally Phase (the crew moved off to N6). They have just fired it as a non-qualified MMC at the German 4-6-7 in U7 and kept its ROF (the fixture fires each Russian Prep Fire Phase until a shot keeps it). Right-click the Mortar: the same pair may fire it again ("Fire again (9-1 + 8-1, Non-Qualified)"), each SMC having used only that SW; Intensive Fire is offered beside it once the ROF is lost.',
+    build(f) {
+      victorySetup(f, { 'ru.L91#1': 'uO6', 'ru.L81#1': 'uO6' }, { 'ge.467#3': 'uU7' }, { 'ru.MTR82s': 'uO6' });
+      f.until('RPh', { turn: 1, attacker: 'ru' });
+      const mortar = f.sw('ru', 'ru.MTR82s');
+      const crew = crewOf(f, 'ru', 'ru.MTR82s');
+      const l9 = f.unit('ru', 'ru.L91');
+      const l8 = f.unit('ru', 'ru.L81');
+      f.act({ type: 'rally.transfer', sw: mortar, to: l9 });
+      f.until('MPh', { turn: 1, attacker: 'ru' });
+      f.move([crew], ['uN6']);
+      // The pair's shot at U7, turned to it if need be (a Covered Arc of its own, C9.2: not a light mortar's shot).
+      const shoot = (): boolean => {
+        const d = f.decision;
+        const ok = (shot: Record<string, unknown>) => !f.engine.validate(f.state, { type: 'fire.ordnance', shot, side: d.owner, decisionId: d.id } as Action);
+        const base = { weapon: mortar, target: 'uU7', targetType: 'ATT', helper: l8 };
+        const shot = ok(base) ? base : [0, 1, 2, 3, 4, 5].map((ca) => ({ ...base, ca })).find(ok);
+        if (!shot) throw new Error('Fixture: the 9-1 and 8-1 may not fire the Mortar at U7');
+        const before = f.events.length;
+        f.act({ type: 'fire.ordnance', shot });
+        return f.events.slice(before).some((e) => e.type === 'sk2.ordnance.rof' && (e.payload as { kept: boolean }).kept);
+      };
+      for (let turn = 2; turn <= 5; turn++) {
+        f.until('PFPh', { turn, attacker: 'ru' });
+        if (f.state.pieces[mortar]!.tags['malf'] === true) throw new Error('Fixture: the Mortar malfunctioned');
+        if (shoot()) return;
+      }
+      throw new Error('Fixture: no shot kept the Mortar\'s ROF');
+    },
+  },
+  {
+    id: 'vehicle-cvp',
+    scenarioId: 'asl-testbed-victory',
+    title: 'A vehicle\'s VP: one, plus one for a working MA, plus one per five AF, plus two for its crew (A26.212, A26.213)',
+    description:
+      'Russian Turn 1 Prep Fire Phase. The PzKpfw IVF2 drove to R6, three hexes from the Russian 45L AT Gun and its crew in the open at O6. Fire the Gun at it: a kill books 6 CVP to the Russians (1, +1 for its working MA, +2 for its strongest AF of 6, +2 for its crew); had its MA malfunctioned first, 5. The T-34 M41 is worth 7 (its 11 AF: +3); Recalled it still scores when destroyed on the map (A26.221), but exits for none (A26.23).',
+    build(f) {
+      victorySetup(f, {}, { 'ge.pzivf2#1': 'uT6' }, { 'ru.AT45L': 'uO6' });
+      f.until('MPh', { turn: 1, attacker: 'ge' });
+      drive(f, f.unit('ge', 'ge.pzivf2'), ['uS6', 'uR6']);
+      f.until('PFPh', { turn: 1, attacker: 'ru' });
+    },
+  },
+  {
+    id: 'crew-cvp',
+    scenarioId: 'asl-testbed-victory',
+    title: 'A crew is worth two VP; captured, two by side record; freed and still Unarmed, one (A26.211, A20.5)',
+    description:
+      'German Turn 1 Prep Fire Phase. The Russian 82mm Mortar crew and a 4-4-7 set up in P1 began as prisoners of the German 4-6-7 in S1 (SSR 1): the crew is an Unarmed HS now, and the ledger books it 2 CVP to the Germans (a captured crew by side record), the squad 2. The other Russian crew, with its 45L AT Gun, stands in the open at P6, three hexes from the German 4-6-7 with the MMG at S6: eliminated it books 2. Should the captured crew escape and stay Unarmed, the capture\'s 2 are lost and it is worth 1, as the Unarmed HS it now is.',
+    build(f) {
+      victorySetup(f, { 'ru.447#3': 'uP1' }, { 'ge.467#1': 'uS1', 'ge.467#2': 'uS6' }, { 'ru.MTR82s': 'uP1', 'ru.AT45L': 'uP6' });
+      f.until('PFPh', { turn: 1, attacker: 'ge' });
+    },
+  },
+  {
+    id: 'prisoner-exit',
+    scenarioId: 'asl-testbed-victory',
+    title: 'Prisoners leaving the map with their Guard are the captor\'s Exit VP: normal now, double at the end (A26.23)',
+    description:
+      'German Turn 5 Movement Phase. The German 4-6-7 holding the two Russian prisoners set up in P1 (SSR 1: a 4-4-7, now an Unarmed squad, and the 82mm Mortar crew, now an Unarmed HS) has walked along the north edge with the 8-0 to A1 on the west edge, the German exit area. Move the 4-6-7 off the map: its own 2 Exit VP, and 2 more for each prisoner, credited to the Germans (a captured crew counts two, A20.5), 6 in all; the prisoners stay its prisoners off the map. Play on to the end of the scenario: the two prisoners\' rows count again (A26.23, A26.222), and so does their capture (A20.1). The German units exited (the 4-6-7 alone) are what a count of exited units sees: the prisoners are not Russian exits.',
+    build(f) {
+      victorySetup(f, { 'ru.447#3': 'uP1' }, { 'ge.467#1': 'uS1', 'ge.L80#1': 'uS1' }, { 'ru.MTR82s': 'uP1' });
+      const stack = [f.unit('ge', 'ge.467', 1), f.unit('ge', 'ge.L80', 1)];
+      const legs: [number, HexId[]][] = [
+        [1, ['uR0', 'uQ1', 'uP1', 'uO2', 'uN2', 'uM2']],
+        [2, ['uL2', 'uK3', 'uJ2', 'uI2', 'uH2']],
+        [3, ['uG2', 'uF1', 'uE1', 'uD0']],
+        [4, ['uC1', 'uB1', 'uA1']],
+      ];
+      for (const [turn, path] of legs) {
+        f.until('MPh', { turn, attacker: 'ge' });
+        f.move(stack, path);
+      }
+      f.until('MPh', { turn: 5, attacker: 'ge' });
+    },
+  },
+  {
+    id: 'game-end',
+    scenarioId: 'asl-testbed-victory',
+    title: 'The end of the scenario: what counts double, what counts once, what is judged on the truth (A20.1, A26.222, A26.15)',
+    description:
+      'Russian Turn 5 Advance Phase: with no Close Combat to come, ending it ends the scenario. The German 4-6-7 at S1 still guards the Russian 4-4-7 and 82mm Mortar crew of P1 (SSR 1); the German 4-6-7 at GG10 still guards the Russian 4-4-7 of P10, but abandoned the 4-2-6 there in its first Advance Phase and stayed: with an enemy in its Location the 4-2-6 is still a prisoner, its capture\'s CVP still the Germans\' (A20.5, A20.53), but under no guard, so it does not count double (A20.1). The German 50L AT Gun, dropped at S6, was Recovered by the Russian 4-5-8 (captured, A26.222; the fixture retries the Recovery dr each Russian Rally Phase until it succeeds). A Russian 4-2-6 is hidden in the K4-K5 building (SSR 3) and a two-counter Dummy stack sits in the N1 woods. End the phase: the prisoners still under guard count double as German Casualty VP (A20.1) and the captured Gun double for the Russians (A26.222), the abandoned 4-2-6 once only; the hidden squad and the Dummy stack change nothing (the Germans had no Exit VP to win with); the result is the Russians\'.',
+    build(f) {
+      const abandoned = f.unit('ru', 'ru.426', 1);
+      victorySetup(
+        f,
+        { 'ru.447#3': 'uP1', 'ru.447#2': 'uP10', 'ru.426#1': 'uP10', 'ru.458#2': 'uP6', 'ru.426#2': 'uK4' },
+        { 'ge.467#1': 'uS1', 'ge.467#2': 'uGG10', 'ge.467#3': 'uGG9' },
+        { 'ru.MTR82s': 'uP1', 'ge.AT50L': 'uS6' },
+        { hidden: ['ru.426#2'], dummies: { uN1: 2 } },
+      );
+      f.until('MPh', { turn: 1, attacker: 'ge' });
+      const crew = crewOf(f, 'ge', 'ge.AT50L');
+      f.act({ type: 'move.drop', sw: f.sw('ge', 'ge.AT50L') });
+      f.move([crew], ['uT6', 'uU6']);
+      f.until('APh', { turn: 1, attacker: 'ge' });
+      f.act({ type: 'prisoners.abandon', units: [abandoned] });
+      f.until('MPh', { turn: 1, attacker: 'ru' });
+      const sq = f.unit('ru', 'ru.458', 2);
+      f.move([sq], ['uQ6', 'uR6', 'uS6']);
+      const gun = f.sw('ge', 'ge.AT50L');
+      for (let turn = 2; turn <= 5 && f.state.pieces[gun]!.loc.kind !== 'held'; turn++) {
+        f.until('RPh', { turn, attacker: 'ru' });
+        f.act({ type: 'rally.recover', unit: sq, sw: gun });
+      }
+      if (f.state.pieces[gun]!.loc.kind !== 'held') throw new Error('Fixture: the Russian 4-5-8 never Recovered the Gun');
+      f.until('APh', { turn: 5, attacker: 'ru' });
+    },
+  },
+  {
+    id: 'escort-off',
+    scenarioId: 'asl-testbed-victory',
+    title: 'A Guard escorts its prisoners off its Friendly Board Edge: not eliminated, the prisoners still captured (A20.53)',
+    description:
+      'German Turn 1 Movement Phase. The German 4-6-7 at GG10 holds the Russian 4-4-7 and 2-2-6 set up in P10 (SSR 2) as prisoners, on the east edge: the German Friendly Board Edge (their setup area alone reaches it). Right-click it: "Escort prisoners off (east edge)" once it is moving, or step it into the offboard hex beyond the edge, lit while it moves. It leaves the map without counting as eliminated (no Russian CVP for it), and its prisoners stay captured: 4 CVP to the Germans, double at the end of the scenario (A20.1, A26.222). The 4-6-7 at S1 with the prisoners of P1 stands on the north edge, which is no Friendly Board Edge (the Russians set up along it too): its entry is greyed with the reason. The 4-4-7 at GG7 has no prisoners, so its wheel has no such entry: only a Guard with prisoners is offered one.',
+    build(f) {
+      victorySetup(f, { 'ru.447#2': 'uP10', 'ru.426#1': 'uP10', 'ru.447#3': 'uP1' }, { 'ge.467#2': 'uGG10', 'ge.467#3': 'uGG9', 'ge.447#1': 'uGG7', 'ge.467#1': 'uS1' });
+      f.until('MPh', { turn: 1, attacker: 'ge' });
+    },
+  },
+  {
+    id: 'control-armed',
+    scenarioId: 'asl-testbed-victory',
+    title: 'Control by armed units: a freed Unarmed squad takes nothing; an armed AFV keeps Infantry from its hex (A26.11, A26.12)',
+    description:
+      'Russian Turn 1 Advance Phase. The German 4-6-7 at GG10 abandoned the Russian 4-4-7 it held there (SSR 2) in its Advance Phase and advanced to GG9 with the 2-2-6 it still guards: with no enemy left in GG10 the 4-4-7 was freed, an Unarmed squad (A20.54). It is alone in GG10 and Good Order, yet the hex stays German: an Unarmed unit neither gains nor denies Control (A26.11, Index "Armed"). The PzKpfw IVF2 drove to Q7, beside the Russian 4-4-7 in the P7 building; alone there it holds Q7 for the Germans (A26.12). Advance the 4-4-7 into Q7 (a PAATC first, A11.6): while the armed AFV is there the squad takes nothing, and the AFV, blocked by an armed enemy unit, holds Q7 no more: the hex is back to whatever it was (A26.11, A26.12). The 4-4-7 takes Q7 once the AFV has gone.',
+    build(f) {
+      const freed = f.unit('ru', 'ru.447', 2);
+      victorySetup(f, { 'ru.447#2': 'uP10', 'ru.426#1': 'uP10', 'ru.447#1': 'uP7' }, { 'ge.467#2': 'uGG10', 'ge.467#3': 'uFF7', 'ge.pzivf2#1': 'uT7' });
+      f.until('MPh', { turn: 1, attacker: 'ge' });
+      drive(f, f.unit('ge', 'ge.pzivf2', 1), ['uS7', 'uR7', 'uQ7']);
+      f.until('APh', { turn: 1, attacker: 'ge' });
+      f.act({ type: 'prisoners.abandon', units: [freed] });
+      f.advance([f.unit('ge', 'ge.467', 2)], 'uGG9');
+      f.until('APh', { turn: 1, attacker: 'ru' });
     },
   },
 );

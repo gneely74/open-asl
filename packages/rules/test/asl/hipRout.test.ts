@@ -242,6 +242,99 @@ describe('Twins: the Interdict windows as the routing side and a spectator see t
   });
 });
 
+describe('Twins: the Voluntary Break step beside a hidden unit or none (A10.41, A12.32)', () => {
+  // A Good Order Russian 4-4-7 in zK9 is ADJACENT to zJ8, where the card lets the Germans hide a unit, and in no Known
+  // German's LOS and Normal Range. A hidden German there affects the Russian RtPh only once its owner sacrifices its hidden
+  // status (A12.32): until then the Russian is offered no Voluntary Break on its account, so nothing tells him it is there.
+  const canon = (x: unknown) =>
+    JSON.stringify(x, (k, v) => ((k === 'id' && typeof v === 'string' && /^d\d+$/.test(v)) || k === 'stack' ? 'd' : k === 'rng' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((key) => [key, (v as Record<string, unknown>)[key]])) : v));
+  const view = (engine: Engine, s: GameState, viewer: string | null) => canon({ ...redactState(engine, s, viewer), seq: 0 });
+  const stream = (engine: Engine, before: GameState, events: LoggedEvent[], viewer: string | null) =>
+    canon(engine.redactTransition(viewer, (x) => redactState(engine, x, viewer), before, events).map((e) => ({ type: e.type, payload: e.payload })));
+  const legal = (engine: Engine, s: GameState) => canon(engine.currentDecision(s)?.owner === 'ru' ? engine.legalActions(s, 'ru').map(({ decisionId: _d, ...a }) => a) : []);
+  const play = (pieces: PieceSpec[]) => {
+    const r = toRtph(bed([{ id: 'r2', def: 'ru.447', side: 'ru', hex: 'zK9' }, ...pieces]));
+    expect(r.decision?.kind).not.toBe('volBreak');
+    expect(r.engine.legalActions(r.s, 'ru').some((a) => a.type === 'rout.volBreak')).toBe(false);
+    r.answer().rout(['zK6', 'zK7', 'zK8']);
+    r.answer();
+    return r.steps.map((st, i) => [stream(r.engine, st.before, st.events, 'ru'), view(r.engine, r.steps[i + 1]?.before ?? r.s, 'ru'), legal(r.engine, r.steps[i + 1]?.before ?? r.s)].join('\n'));
+  };
+
+  it('the Russian seat: the same views, streams and legal lists through his rout step; the hidden squad stays hidden', () => {
+    expect(play([hid('h1')])).toEqual(play([]));
+  });
+});
+
+describe('Twins: the Voluntary Break step beside a real "?" stack or a Dummy stack (A10.41, A12.1)', () => {
+  // A Good Order Russian 4-4-7 in zK9 is ADJACENT to a German "?" stack in zJ8, and in no Known German's LOS and Normal
+  // Range. A10.41's ADJACENT clause ("ADJACENT to any unbroken enemy ground unit") asks for no Known unit, so a real "?" stack
+  // permits a Voluntary Break; a Dummy stack is no unit. Whether the step is offered must not tell the Russian which it is
+  // (A12.1 footnote 18): the step opens beside either, and the declaration is where the truth comes out.
+  const canon = (x: unknown) =>
+    JSON.stringify(x, (k, v) => ((k === 'id' && typeof v === 'string' && /^d\d+$/.test(v)) || k === 'stack' ? 'd' : k === 'rng' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((key) => [key, (v as Record<string, unknown>)[key]])) : v));
+  const view = (engine: Engine, s: GameState, viewer: string | null) => canon({ ...redactState(engine, s, viewer), seq: 0 });
+  const stream = (engine: Engine, before: GameState, events: LoggedEvent[], viewer: string | null) =>
+    canon(engine.redactTransition(viewer, (x) => redactState(engine, x, viewer), before, events).map((e) => ({ type: e.type, payload: e.payload })));
+  const legal = (engine: Engine, s: GameState) => canon(engine.currentDecision(s)?.owner === 'ru' ? engine.legalActions(s, 'ru').map(({ decisionId: _d, ...a }) => a) : []);
+  const REAL: PieceSpec[] = [{ id: 'g1', def: 'ge.467', side: 'ge', hex: 'zJ8', tags: { concealed: true } }, { id: 'q1', def: CZ_DEF_ID, side: 'ge', hex: 'zJ8' }];
+  const DUMMY: PieceSpec[] = [{ id: 'q1', def: CZ_DEF_ID, side: 'ge', hex: 'zJ8' }, { id: 'q2', def: CZ_DEF_ID, side: 'ge', hex: 'zJ8' }];
+  /** To the Russian Voluntary Break step: every German window answered "no"; the Russian seat's streams, views and legal lists. */
+  const toStep = (pieces: PieceSpec[]) => {
+    const r = toRtph(bed([{ id: 'r2', def: 'ru.447', side: 'ru', hex: 'zK9' }, ...pieces], { spots: ['zA10'] }));
+    for (let i = 0; i < 6 && r.window; i++) r.answer();
+    const seen = r.steps.map((st, i) => [stream(r.engine, st.before, st.events, 'ru'), view(r.engine, r.steps[i + 1]?.before ?? r.s, 'ru'), legal(r.engine, r.steps[i + 1]?.before ?? r.s)].join('\n'));
+    return { r, seen };
+  };
+
+  it('the Russian seat: the same views, streams and legal lists until the declaration; the step is open beside either', () => {
+    const a = toStep(REAL);
+    const b = toStep(DUMMY);
+    expect(a.seen).toEqual(b.seen);
+    expect(a.r.decision?.kind).toBe('volBreak');
+    expect(b.r.decision?.kind).toBe('volBreak');
+    expect(a.r.engine.legalActions(a.r.s, 'ru')).toContainEqual(expect.objectContaining({ type: 'rout.volBreak', unit: 'r2' }));
+    expect(legal(a.r.engine, a.r.s)).toBe(legal(b.r.engine, b.r.s));
+  });
+
+  it('in the Russian seat\'s own view (the German stack shown as one stand-in) the break is offered and passes the check, beside either', () => {
+    const seat = (pieces: PieceSpec[]) => {
+      const { r } = toStep(pieces);
+      const v = redactState(r.engine, r.s, 'ru');
+      expect(Object.values(v.pieces).filter((p) => p.side === 'ge' && p.loc.kind === 'hex' && (p.loc as { hex: string }).hex === 'zJ8').map((p) => p.defId)).toEqual(['?']);
+      const d = r.engine.currentDecision(v)!;
+      const offered = r.engine.legalActions(v, 'ru').filter((a) => a.type === 'rout.volBreak').map(({ decisionId: _d, ...a }) => a);
+      return { offered, why: r.engine.validate(v, { type: 'rout.volBreak', unit: 'r2', side: 'ru', decisionId: d.id } as Action), truth: r.engine.validate(r.s, { type: 'rout.volBreak', unit: 'r2', side: 'ru', decisionId: r.decision!.id } as Action) };
+    };
+    const a = seat(REAL);
+    const b = seat(DUMMY);
+    expect(a.offered).toEqual([{ type: 'rout.volBreak', unit: 'r2', side: 'ru' }]);
+    expect(a.why).toBeNull();
+    expect(a.truth).toBeNull();
+    expect(b).toEqual(a);
+  });
+
+  it('declared: beside the real "?" the squad breaks; beside the Dummy stack the break is refused, the Dummies removed', () => {
+    // Broken, the squad is a router in the LOS of the real "?": its owner's Interdict window opens (answered "no").
+    const declare = (r: Run) => {
+      r.go({ type: 'rout.volBreak', unit: 'r2' });
+      while (r.window) r.answer();
+      return r;
+    };
+    const a = declare(toStep(REAL).r);
+    expect(a.s.pieces['r2']!.tags['broken']).toBe(true);
+    expect(a.of('asl.volBreak')).toEqual([expect.objectContaining({ unit: 'r2', clause: 'adjacent' })]);
+    const b = declare(toStep(DUMMY).r);
+    expect(b.s.pieces['r2']!.tags['broken']).toBeUndefined();
+    expect(b.of('asl.volBreak')).toEqual([]);
+    expect(b.of('asl.volBreak.refused')).toEqual([expect.objectContaining({ unit: 'r2', locs: ['zJ8'] })]);
+    expect(b.of('asl.cz.dummyRemoved')).toEqual([expect.objectContaining({ loc: 'zJ8', side: 'ge', reason: 'volBreak' })]);
+    expect(czAt(b.engine.env(b.s), 'zJ8', 'ge')).toEqual([]);
+    // Nothing else permits it now: the step is over and the RtPh goes on.
+    expect(b.decision?.kind).not.toBe('volBreak');
+  });
+});
+
 describe('Across turns: a router made to rout on, then the next Player Turn', () => {
   function until(engine: Engine, s0: GameState, phase: string, attacker: string): GameState {
     let s = s0;

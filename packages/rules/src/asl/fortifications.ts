@@ -1,5 +1,6 @@
 import type { Action, Ctx, Decision, HexId, Piece, PieceId, QueryEnv, RuleModule, SideId } from '@asl/engine';
 import { byId, defOf, isPersonnelDef, isVehicleDef, otherSide, statics, swHeldBy, unitsAt } from '../common/pieces';
+import { hexName } from '../labels';
 import { acrossSide, cornerHexes, mod6 } from '../common/hexCorners';
 import { hexOfLoc, locId, locOf, locationsOf, parseLoc, type LocId } from '../common/location';
 import { hasLos } from '../sk1/known';
@@ -228,12 +229,12 @@ export function beltsIllegal(env: QueryEnv, counters: FortPlacement[], belts: Mi
     if (!b.id || ids.has(b.id)) return 'Each Known minefield belt needs its own name';
     ids.add(b.id);
     const path = beltHexes(env, b);
-    if (!path) return `${b.from} and ${b.to} are not along one ${b.grain === 'hex' ? 'Hex Grain' : 'Alternate Hex Grain'} (ASLRB B28.46)`;
+    if (!path) return `${hexName(env, b.from)} and ${hexName(env, b.to)} are not along one ${b.grain === 'hex' ? 'Hex Grain' : 'Alternate Hex Grain'} (ASLRB B28.46)`;
     for (const h of path) {
       const here = counters.filter((c) => c.kind === 'mines' && c.hex === h);
       // B28.46: every hex between and inclusive is a Known minefield, with only one A-P/A-T minefield however many belts cross it.
-      if (!here.length) return `${h} lies on the belt ${b.from}–${b.to}: record its mines (or none) there (ASLRB B28.46)`;
-      if (here.some((c) => !c.mines?.known)) return `${h} lies on a Known minefield belt: its mines are Known (ASLRB B28.46)`;
+      if (!here.length) return `${hexName(env, h)} lies on the belt ${hexName(env, b.from)}–${hexName(env, b.to)}: record its mines (or none) there (ASLRB B28.46)`;
+      if (here.some((c) => !c.mines?.known)) return `${hexName(env, h)} lies on a Known minefield belt: its mines are Known (ASLRB B28.46)`;
     }
   }
   for (const c of counters) {

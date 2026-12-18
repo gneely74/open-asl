@@ -157,8 +157,8 @@ describe('ASLRB A19.132: underlined-morale MMC with ELR <= 4', () => {
   });
 });
 
-describe('ASLRB A26.222: Capture CVP (double VP for prisoners under guard)', () => {
-  it('counts a captured squad as 4 CVP and a captured HS as 2 CVP in prisonerCvp, casualtyVp, eliminateCvp, and cvpBelow', () => {
+describe('ASLRB A26.222: Capture CVP (normal VP during play, double VP at scenario end)', () => {
+  it('counts a captured squad as 2 CVP and HS as 1 CVP during play in casualtyVp, while prisonerCvp gives scenario-end double value', () => {
     const { engine, state } = game([
       { id: 'g', def: 'ge.467', side: 'ge', hex: 'uJ5' },
       { id: 'sq', def: 'ru.447', side: 'ru', hex: 'uJ4', tags: { broken: true } },
@@ -168,26 +168,26 @@ describe('ASLRB A26.222: Capture CVP (double VP for prisoners under guard)', () 
     expect(prisonerCvp(engine.env(state), 'ru')).toBe(0);
     expect(casualtyVp(engine.env(state), 'ru')).toBe(0);
 
-    // Capture the squad (base 2 CVP -> double = 4 CVP).
+    // Capture the squad (normal 2 CVP during play; doubled = 4 CVP at scenario end).
     const s1 = act(engine, state, { type: 'test.capture', unit: 'sq', guard: 'g' }).state;
     const env1 = engine.env(s1);
     expect(prisonerCvp(env1, 'ru')).toBe(4);
-    expect(casualtyVp(env1, 'ru')).toBe(4);
-    expect(achieved(env1, { kind: 'eliminateCvp', side: 'ge', cvp: 4 })).toBe(true);
-    expect(achieved(env1, { kind: 'eliminateCvp', side: 'ge', cvp: 5 })).toBe(false);
-    expect(achieved(env1, { kind: 'cvpBelow', side: 'ru', cvp: 4 })).toBe(false);
-    expect(achieved(env1, { kind: 'cvpBelow', side: 'ru', cvp: 5 })).toBe(true);
+    expect(casualtyVp(env1, 'ru')).toBe(2);
+    expect(achieved(env1, { kind: 'eliminateCvp', side: 'ge', cvp: 2 })).toBe(true);
+    expect(achieved(env1, { kind: 'eliminateCvp', side: 'ge', cvp: 3 })).toBe(false);
+    expect(achieved(env1, { kind: 'cvpBelow', side: 'ru', cvp: 2 })).toBe(false);
+    expect(achieved(env1, { kind: 'cvpBelow', side: 'ru', cvp: 3 })).toBe(true);
 
-    // Capture the HS (base 1 CVP -> double = 2 CVP; total = 6 CVP).
+    // Capture the HS (normal 1 CVP during play -> total = 3 CVP; doubled = 6 CVP at scenario end).
     const s2 = act(engine, s1, { type: 'test.capture', unit: 'hs', guard: 'g' }).state;
     const env2 = engine.env(s2);
     expect(prisonerCvp(env2, 'ru')).toBe(6);
-    expect(casualtyVp(env2, 'ru')).toBe(6);
-    expect(achieved(env2, { kind: 'eliminateCvp', side: 'ge', cvp: 6 })).toBe(true);
-    expect(achieved(env2, { kind: 'cvpBelow', side: 'ru', cvp: 6 })).toBe(false);
+    expect(casualtyVp(env2, 'ru')).toBe(3);
+    expect(achieved(env2, { kind: 'eliminateCvp', side: 'ge', cvp: 3 })).toBe(true);
+    expect(achieved(env2, { kind: 'cvpBelow', side: 'ru', cvp: 3 })).toBe(false);
   });
 
-  it('stops counting double if the prisoner escapes or is eliminated, and does not double-count at scenario end', () => {
+  it('releases CVP if the prisoner escapes or is eliminated, and doubles captured CVP at scenario end', () => {
     const { engine, state } = game([
       { id: 'g', def: 'ge.467', side: 'ge', hex: 'uJ5' },
       { id: 'sq', def: 'ru.447', side: 'ru', hex: 'uJ4', tags: { broken: true } },
@@ -196,19 +196,19 @@ describe('ASLRB A26.222: Capture CVP (double VP for prisoners under guard)', () 
 
     const s1 = act(engine, state, { type: 'test.capture', unit: 'sq', guard: 'g' }).state;
     const s2 = act(engine, s1, { type: 'test.capture', unit: 'hs', guard: 'g' }).state;
-    expect(casualtyVp(engine.env(s2), 'ru')).toBe(6);
+    expect(casualtyVp(engine.env(s2), 'ru')).toBe(3);
 
-    // Squad escapes -> loses all 4 capture CVP; only the HS (2 CVP) remains under guard.
+    // Squad escapes -> loses its capture CVP; only the HS (1 CVP during play, 2 CVP scenario-end) remains under guard.
     const sEsc = act(engine, s2, { type: 'test.escape', unit: 'sq', at: 'uJ5' }).state;
     expect(prisonerCvp(engine.env(sEsc), 'ru')).toBe(2);
-    expect(casualtyVp(engine.env(sEsc), 'ru')).toBe(2);
+    expect(casualtyVp(engine.env(sEsc), 'ru')).toBe(1);
 
-    // HS is eliminated -> stops counting double (2 CVP) and instead counts normal elimination CVP (1 CVP).
+    // HS is eliminated -> stops counting as captured and instead counts normal elimination CVP (1 CVP).
     const sElim = act(engine, sEsc, { type: 'test.kill', unit: 'hs' }).state;
     expect(prisonerCvp(engine.env(sElim), 'ru')).toBe(0);
     expect(casualtyVp(engine.env(sElim), 'ru')).toBe(1);
 
-    // Scenario end settle on a guarded squad: stays 4 CVP (not 6 or 8).
+    // Scenario end settle on a guarded squad: doubles to 4 CVP (not 6 or 8).
     const sEnd = act(engine, s1, { type: 'test.settleEnd' }).state;
     expect(prisonerCvp(engine.env(sEnd), 'ru')).toBe(4);
     expect(casualtyVp(engine.env(sEnd), 'ru')).toBe(4);

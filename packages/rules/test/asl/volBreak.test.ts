@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Engine, GameEvent, GameState, RuleModule } from '@asl/engine';
-import { VB_FAILURE_TO_ROUT, VB_MELEE, VB_NO_ENEMY, VB_SURRENDER, VOL_BREAK_DECISION, aslCoreModules, piecesModule, turnModule, volBreakIllegal, type CounterDef, type HexTerrainSpec, type ScenarioDef } from '../../src';
+import type { Action, Engine, GameEvent, GameState, RuleModule } from '@asl/engine';
+import { VB_FAILURE_TO_ROUT, VB_MELEE, VB_NO_ENEMY, VB_SURRENDER, VOL_BREAK_DECISION, aslCoreModules, piecesModule, redactState, turnModule, volBreakIllegal, type CounterDef, type HexTerrainSpec, type ScenarioDef } from '../../src';
 import { sk1CoreModules } from '../../src/sk1';
 import { sk2CoreModules } from '../../src/sk2';
 import { sk3CoreModules } from '../../src/sk3';
@@ -66,12 +66,17 @@ describe('A10.41: who may break voluntarily', () => {
     expect(breakers(adj.engine, adj.state)).toEqual(['r']);
   });
 
-  it('a hidden unit ADJACENT permits it ("any unbroken enemy ground unit"), and the break reveals it', () => {
-    const { engine, state } = game([{ id: 'r', def: 'ru.447', side: 'ru', hex: 'uJ4' }, { id: 'g', def: 'ge.467', side: 'ge', hex: 'uJ5', tags: { hip: true } }]);
-    expect(breakers(engine, state)).toEqual(['r']);
-    const t = act(engine, state, { type: 'rout.volBreak', unit: 'r' });
-    expect(ev(t.events, 'asl.volBreak')).toEqual([{ unit: 'r', by: 'g', clause: 'adjacent', revealed: true }]);
-    expect(t.state.pieces['g']!.tags['hip']).toBeUndefined();
+  it('a hidden unit ADJACENT does not permit it: it affects an enemy\'s RtPh only once its owner sacrifices its hidden status (A12.32); once on the board it does', () => {
+    const hidden = game([{ id: 'r', def: 'ru.447', side: 'ru', hex: 'uJ4' }, { id: 'g', def: 'ge.467', side: 'ge', hex: 'uJ5', tags: { hip: true } }]);
+    expect(breakers(hidden.engine, hidden.state)).toEqual([]);
+    expect(why(hidden.engine, hidden.state, 'r')).toBe(VB_NO_ENEMY);
+    expect(hidden.engine.currentDecision(hidden.state)?.kind).not.toBe(VOL_BREAK_DECISION);
+    expect(hidden.state.pieces['g']!.tags['hip']).toBe(true);
+    // A leader without a SW has no range (A10.532): only the ADJACENT clause permits it.
+    const shown = game([{ id: 'r', def: 'ru.447', side: 'ru', hex: 'uJ4' }, { id: 'g', def: 'ge.L91', side: 'ge', hex: 'uJ5' }]);
+    expect(breakers(shown.engine, shown.state)).toEqual(['r']);
+    const t = act(shown.engine, shown.state, { type: 'rout.volBreak', unit: 'r' });
+    expect(ev(t.events, 'asl.volBreak')).toEqual([{ unit: 'r', by: 'g', clause: 'adjacent' }]);
   });
 
   it('not if, broken, it could reach no legal end to its rout (Failure to Rout, Q&A to A10.41); not in Melee (A11.16)', () => {
@@ -144,6 +149,25 @@ describe('A10.41: the break', () => {
     s = act(engine, s, { type: 'endPhase' }).state;
     expect(engine.currentDecision(s)).toMatchObject({ kind: VOL_BREAK_DECISION, owner: 'ge' });
     expect(s.ext['asl.volBreak']).toEqual({ side: 'ge', done: false });
+  });
+});
+
+describe('A10.41: the seat\'s own view answers as the full position does', () => {
+  it('a hidden squad may break once the step is open (Q&A [K33] to A12.14 & A12.3): its owner\'s view and the full position agree, near the enemy and out of his range', () => {
+    for (const g of ['uJ5', 'uJ7', 'uJ9']) {
+      const { engine, state } = game([
+        { id: 'r', def: 'ru.447', side: 'ru', hex: 'uJ4', tags: { hip: true } },
+        { id: 'r2', def: 'ru.447', side: 'ru', hex: 'uK4' },
+        { id: 'g', def: 'ge.467', side: 'ge', hex: g },
+      ]);
+      const d = engine.currentDecision(state)!;
+      expect(d.kind).toBe(VOL_BREAK_DECISION);
+      const view = redactState(engine, state, 'ru');
+      for (const unit of ['r', 'r2']) {
+        const a = { type: 'rout.volBreak', unit, side: 'ru', decisionId: d.id } as Action;
+        expect(engine.validate(view, a), `${unit} vs ${g}`).toBe(engine.validate(state, a));
+      }
+    }
   });
 });
 

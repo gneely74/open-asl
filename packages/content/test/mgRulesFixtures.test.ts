@@ -93,6 +93,62 @@ describe('MG rules fixtures (ASLRB A9.12, A9.21, A9.22-A9.223, A9.4, A9.61, A9.7
     expect(new Set(views).size).toBe(1);
   });
 
+  it('spray-lane: the HMG sprays R6 and R5 and lays a lane along the Hex Grain through R6; the next stack is attacked in S6; gone with the MPh', () => {
+    const { engine, state } = load('spray-lane');
+    const hmg = unit(state, 'ru', 'ru.HMG');
+    let s = submit(engine, state, { type: 'move.start', units: [unit(state, 'ge', 'ge.447', 1)] }).state;
+    s = submit(engine, s, { type: 'move.step', to: 'uR6' }).state;
+    const decl = { units: [], sw: [hmg], target: 'uR6', spray: 'uR5', fireLane: [hmg] };
+    expect(engine.legalActions(s, 'ru').some((a) => JSON.stringify(a['decl']) === JSON.stringify(decl))).toBe(true);
+    engine.forceDice(6, 5);
+    const r = submit(engine, s, { type: 'defFire', decl });
+    expect(attacks(r.events)).toHaveLength(2);
+    expect(engine.currentDecision(r.state)).toMatchObject({ kind: 'fireLane', data: { target: 'uR6' } });
+    const places = engine.legalActions(r.state, 'ru').filter((a) => a.type === 'fireLane.place').map((a) => a['to'] as string);
+    expect(places).toContain('uT5');
+    expect(places).not.toContain('uR5');
+    s = submit(engine, r.state, { type: 'fireLane.place', mg: hmg, grain: 'hex', to: 'uT5' }).state;
+    expect(fireLanes(engine.env(s))[0]!.locs).toEqual([
+      { loc: 'uQ7', fp: 8 },
+      { loc: 'uR6', fp: 4 },
+      { loc: 'uS6', fp: 4 },
+      { loc: 'uT5', fp: 4 },
+    ]);
+    s = pass(engine, s);
+    s = submit(engine, s, { type: 'move.end' }).state;
+    s = pass(engine, s);
+    s = submit(engine, s, { type: 'move.start', units: [unit(s, 'ge', 'ge.447', 2)] }).state;
+    engine.forceDice(6, 5);
+    const step = submit(engine, s, { type: 'move.step', to: 'uS6' });
+    expect(attacks(step.events)[0]!.explain[0]!.label).toMatch(/Fire Lane A/);
+    s = pass(engine, step.state);
+    s = submit(engine, s, { type: 'move.end' }).state;
+    s = pass(engine, s);
+    const end = submit(engine, s, { type: 'endPhase' });
+    expect(end.events.find((e) => e.type === 'asl.fireLane.cancelled')?.payload).toMatchObject({ reason: 'the MPh ended' });
+    expect(end.state.ext['asl.fireLanes']).toBeUndefined();
+  });
+
+  it('lanes-crossing: two lanes cross in S6; entering it the Russian orders them, entering T5 one attacks unasked', () => {
+    const { engine, state } = load('lanes-crossing');
+    expect(fireLanes(engine.env(state)).map((l) => [l.id, l.locs.some((x) => x.loc === 'uS6')])).toEqual([['A', true], ['B', true]]);
+    const s = submit(engine, state, { type: 'move.start', units: [unit(state, 'ge', 'ge.467', 3)] }).state;
+    const into = submit(engine, s, { type: 'move.step', to: 'uS6' });
+    expect(attacks(into.events)).toHaveLength(0);
+    expect(engine.currentDecision(into.state)).toMatchObject({ kind: 'fireLaneOrder', owner: 'ru', data: { loc: 'uS6', lanes: ['A', 'B'] } });
+    engine.forceDice(6, 5);
+    engine.forceDice(6, 5);
+    const b = submit(engine, into.state, { type: 'fireLane.next', lane: 'B' });
+    expect(attacks(b.events).map((a) => a.explain[0]!.label!.slice(0, 11))).toEqual(['Fire Lane B', 'Fire Lane A']);
+    // The other seat's view of the pause: the decision and both lanes, no secret.
+    expect(redactState(engine, into.state, 'ge').decisions.at(-1)).toMatchObject({ kind: 'fireLaneOrder', owner: 'ru' });
+    // T5 holds lane A only: no question.
+    engine.forceDice(6, 5);
+    const one = submit(engine, s, { type: 'move.step', to: 'uT5' });
+    expect(attacks(one.events).map((a) => a.explain[0]!.label!.slice(0, 11))).toEqual(['Fire Lane A']);
+    expect(engine.currentDecision(one.state)?.kind).not.toBe('fireLaneOrder');
+  });
+
   it('field-of-fire: the MMG in P7 that kept ROF at S6 may not fire at S8 outside its arc', () => {
     const { engine, state } = load('field-of-fire');
     expect([state.phase, state.attacker]).toEqual(['PFPh', 'ru']);

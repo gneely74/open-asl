@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Action, Engine, GameState } from '@asl/engine';
 import { ASL_TESTBED_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, fixtureActions, newGame } from '@asl/content';
 import { fieldOfFireIllegal, firstFireTargets, hexNamer, moveState, type FireDeclaration, type FireMode } from '@asl/rules';
-import { fieldOfFireChoices, withUnambiguousFieldOfFire, fireButtonLabel, mgFieldsOfFire, mgWheelEntries, helperChoices, laneChoices, laneDrawings, lanePeekLines, lanePills, lanePreviews, lanesAt, lanesOnBoard, laneSnapChoices, nextLaneId, laneGrainHints, placementFor, placementHandles, placementsAt, previewDrawing, weaponEntries } from '../src/game/mgRules';
+import { fieldOfFireChoices, withUnambiguousFieldOfFire, fireButtonLabel, mgFieldsOfFire, mgWheelEntries, helperChoices, laneChoices, laneDrawings, lanePeekLines, lanePills, lanePreviews, lanesAt, lanesOnBoard, laneSnapChoices, nextLaneId, laneGrainHints, orderDrawings, orderHandles, placementFor, placementHandles, placementsAt, previewDrawing, sprayLaneEntries, weaponEntries } from '../src/game/mgRules';
 import { describeEvents } from '../src/game/describe';
+import { sprayEntries, sprayGroupItems } from '../src/game/sprayingFire';
 
 /** A test bed with a fixture's actions applied. */
 function load(id: string, sc = ASL_TESTBED_SCENARIO) {
@@ -338,6 +339,86 @@ describe('the fire-lane-two-mg fixture on the wheel (ASLRB A9.22)', () => {
     ]);
     expect(entries[1]!.hint).toMatch(/Normal Range/);
     for (const e of entries) expect(checker(engine, s)({ type: 'defFire', decl: e.decl } as never) === null).toBe(!e.disabled);
+  });
+});
+
+describe('a spraying MG\'s Fire Lane and crossing lanes in the app (ASLRB A9.22, A9.222, A9.5)', () => {
+  const refuseOn = (engine: Engine, s: GameState) => (d: FireDeclaration) => {
+    const env = engine.env(s);
+    return env.query('fire.illegal', { decl: d, mode: 'first', side: 'ru', moving: firstFireTargets(env, moveState(env)!) }, null);
+  };
+
+  it('spray-lane: "Spray R6 and R5 + Fire Lane (HMG)" is live exactly when the engine takes it; beside the squad it is greyed with the engine\'s reason', () => {
+    const { engine, state } = load('spray-lane');
+    let s = submit(engine, state, { type: 'move.start', units: [unit(state, 'ge', 'ge.447', 1)] }).state;
+    s = submit(engine, s, { type: 'move.step', to: 'uR6' }).state;
+    const env = engine.env(s);
+    const hmg = unit(s, 'ru', 'ru.HMG');
+    const label = (l: string) => l.replace(/^u/, '');
+    const [e, ...rest] = sprayLaneEntries(env, { units: [], sw: [hmg], target: 'uR6', spray: 'uR5' }, 'ru', nameOf(s), label, refuseOn(engine, s));
+    expect(rest).toEqual([]);
+    expect(e).toMatchObject({ kind: 'lane', label: 'Spray R6 and R5 + Fire Lane (HMG)', disabled: false, decl: { spray: 'uR5', fireLane: [hmg] } });
+    expect(checker(engine, s)({ type: 'defFire', decl: e!.decl } as never)).toBeNull();
+    // With the squad's own FP the spray is refused (no underlined Range), and the entry says so.
+    const squad = unit(s, 'ru', 'ru.447', 1);
+    const [g] = sprayLaneEntries(env, { units: [squad], sw: [hmg], target: 'uR6', spray: 'uR5' }, 'ru', nameOf(s), label, refuseOn(engine, s));
+    expect(g).toMatchObject({ disabled: true, hint: expect.stringMatching(/Spraying Fire/) });
+    expect(checker(engine, s)({ type: 'defFire', decl: g!.decl } as never)).not.toBeNull();
+    // No spray, no entry.
+    expect(sprayLaneEntries(env, { units: [], sw: [hmg], target: 'uR6' }, 'ru', nameOf(s), label, refuseOn(engine, s))).toEqual([]);
+  });
+
+  it('spray-lane: the wheel\'s Spraying Fire group holds the sprays at its top, the lane variants in a "+ Fire Lane (HMG)…" subgroup and the previews in a "Preview…" subgroup', () => {
+    const { engine, state } = load('spray-lane');
+    let s = submit(engine, state, { type: 'move.start', units: [unit(state, 'ge', 'ge.447', 1)] }).state;
+    s = submit(engine, s, { type: 'move.step', to: 'uR6' }).state;
+    const env = engine.env(s);
+    const hmg = unit(s, 'ru', 'ru.HMG');
+    const label = (l: string) => l.replace(/^u/, '');
+    const base: FireDeclaration = { units: [], sw: [hmg], target: 'uR6' };
+    const entries = sprayEntries(env, base, label, () => '', refuseOn(engine, s));
+    const lanes = entries.filter((e) => !e.disabled).flatMap((e) => sprayLaneEntries(env, { ...base, spray: e.spray }, 'ru', nameOf(s), label, refuseOn(engine, s)));
+    const fired: string[] = [];
+    const items = sprayGroupItems(entries, lanes, { fire: (e) => fired.push(`fire ${e.spray}`), lane: (l) => fired.push(`lane ${l.decl.spray}`), preview: (e) => fired.push(`preview ${e.spray}`), previewing: () => false });
+    // The sprays at the top level, every one of them, a disabled one with the engine's reason.
+    const top = items.filter((i) => i.kind === 'action');
+    expect(top.map((i) => i.label)).toEqual(entries.map((e) => e.label));
+    for (const [i, e] of top.map((x, n) => [x, entries[n]!] as const)) expect(i).toMatchObject({ disabled: e.disabled, hint: e.hint });
+    const groups = items.filter((i): i is Extract<typeof i, { kind: 'group' }> => i.kind === 'group');
+    expect(groups.map((g) => g.label)).toEqual(['+ Fire Lane (HMG)…', 'Preview…']);
+    // The lane variants, each with its own hint; the previews, one per enabled spray.
+    expect(groups[0]!.children.map((c) => c.label)).toEqual(lanes.map((l) => l.label));
+    expect(groups[0]!.children.map((c) => c.hint)).toEqual(lanes.map((l) => l.hint));
+    expect(groups[0]!.children.every((c) => /^Spray R6 and \w+ \+ Fire Lane \(HMG\)$/.test(c.label))).toBe(true);
+    expect(groups[1]!.children.map((c) => c.label)).toEqual(entries.filter((e) => !e.disabled).map((e) => e.label));
+    // Choosing an entry runs its own declaration.
+    const r5 = groups[0]!.children.find((c) => c.label === 'Spray R6 and R5 + Fire Lane (HMG)')!;
+    if (r5.kind === 'action') r5.onSelect();
+    expect(fired).toEqual(['lane uR5']);
+    // No lane may be declared (not Defensive First Fire): no lane subgroup.
+    expect(sprayGroupItems(entries, [], { fire() {}, lane() {}, preview() {}, previewing: () => false }).filter((i) => i.kind === 'group').map((g) => g.label)).toEqual(['Preview…']);
+  });
+
+  it('lanes-crossing: the lanes to order are lit, each with a handle on S6 pointing back along it; picking one is the engine\'s action', () => {
+    const { engine, state } = load('lanes-crossing');
+    let s = submit(engine, state, { type: 'move.start', units: [unit(state, 'ge', 'ge.467', 3)] }).state;
+    s = submit(engine, s, { type: 'move.step', to: 'uS6' }).state;
+    const env = engine.env(s);
+    const d = engine.currentDecision(s)!;
+    expect(d.kind).toBe('fireLaneOrder');
+    const lanes = d.data!['lanes'] as string[];
+    expect(orderDrawings(env, lanes).map((x) => [x.id, !!x.lit])).toEqual([['A', true], ['B', true]]);
+    expect(orderDrawings(env, ['B']).map((x) => [x.id, !!x.lit])).toEqual([['A', false], ['B', true]]);
+    const hs = orderHandles(env, 'uS6', lanes, 0, nameOf(s), (h) => h.replace(/^u/, ''));
+    expect(hs.map((h) => h.lane)).toEqual(['A', 'B']);
+    // A comes from P7 (west of S6), B from N3 (north-west): two directions, both on the MG's side of the hex.
+    expect(Math.abs(hs[0]!.angle - hs[1]!.angle)).toBeGreaterThan(10);
+    for (const h of hs) expect(h.angle > 180 && h.angle < 360).toBe(true);
+    expect(hs[0]!.hint).toMatch(/Fire Lane A \(the HMG in P7\) attacks next here with 4 FP/);
+    for (const h of hs) expect(checker(engine, s)({ type: 'fireLane.next', lane: h.lane } as never)).toBeNull();
+    // The log names the choice.
+    const t = submit(engine, s, { type: 'fireLane.next', lane: 'B' });
+    expect(describeEvents(engine.env(t.state), t.events as never, null).map((l) => l.text).join('\n')).toMatch(/Fire Lane B attacks in S6 before Fire Lane A: the order its owner chose \(A9\.222\)/);
   });
 });
 

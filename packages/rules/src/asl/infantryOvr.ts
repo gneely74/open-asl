@@ -6,7 +6,7 @@ import { CC_MPH_DONE, beginMphCc, ccUnits, type CcMphDoneFn } from '../sk1/close
 import { firerLos } from '../sk1/fire';
 import { knownEnemyAt } from '../sk1/known';
 import { MOVE_BEFORE_FIRST_FIRE, MOVE_BEFORE_RESUME, MOVE_ENTER, moveInternals, moveLoc, moveState, stackCap, type MoveEnterFn, type MoveHoldFn, type MoveState, type OvrNtc } from '../sk1/movement';
-import { T, fireMarker, inMelee, isBroken, isGoodOrder, isPinned, mmc, pieceOf, setTags, smc } from '../sk1/status';
+import { T, fireMarker, inMelee, isBroken, isGoodOrder, isPinned, lentLeadership, mmc, pieceOf, setTags, smc } from '../sk1/status';
 import { grainInSeason, inPlay, smokeDrm, terrainOf } from '../sk1/terrain';
 import { disruptedEntryAllowed } from './disruption';
 import { isTi } from './labor';
@@ -230,7 +230,7 @@ export function ovrEnter(ctx: Ctx, ms: MoveState, to: LocId, cost: number, woods
   const mmcs = ms.units.filter((u) => !!mmc(ctx, pieceOf(ctx, u)));
   // A leader's DRM helps each MMC's own NTC (A10.7), never his own.
   const leaders = ms.units.filter((l) => !!smc(ctx, pieceOf(ctx, l)) && isGoodOrder(ctx, pieceOf(ctx, l)) && !isPinned(pieceOf(ctx, l)));
-  const led = (u: PieceId) => Math.min(0, ...leaders.map((l) => leadership(ctx, l, u)));
+  const led = (u: PieceId) => lentLeadership(ctx, leaders.map((l) => leadership(ctx, l, u)));
   const rolls = by === 'leader' && leader ? [roll(leader, 0)] : mmcs.map((u) => roll(u, led(u)));
   ctx.emit('asl.ovr.ntc', { smc: target.id, loc: to, by: by === 'leader' && leader ? 'leader' : 'each', rolls, notes } satisfies OvrNtcEvent);
   const failed = by === 'leader' && leader ? (rolls[0]!.passed ? [] : ms.units) : rolls.filter((x) => !x.passed).map((x) => x.unit);

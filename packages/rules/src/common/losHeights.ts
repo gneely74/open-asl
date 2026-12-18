@@ -82,3 +82,16 @@ export function blindHexesBehind(o: HeightObstacle, hi: number, lowHeight: numbe
   const n = o.crest ? crestBlindHexCount(o, hi, lowHexLevel) : blindHexCount(o, hi) + (o.hexLevel - lowHexLevel);
   return behind <= n;
 }
+
+/**
+ * Whether a Hindrance standing on the ground of its hex `levels` high, SMOKE being "a two level Hindrance" (ASLRB A24.4),
+ * hinders a LOS between ends at heights `lo` ≤ `hi` that passes it (not an end hex): as an obstacle of that height would
+ * block it, the Hindrance hinders it (A24.61 EX: "The 6-5-8 on the level 3 hill hex J4 can see 'over' the level 2 Smoke
+ * Hindrance in F4 to the 5-4-6 in C5 since the Smoke casts only two 'Blind Hexes' (6.4)"; to the 6-6-6 in D4 it is
+ * hindered, and from the level 2 4-6-7 both are). `o` is the Hindrance as an obstacle (its top, its hex's level, its range
+ * from the higher end); `lowHexLevel` and `behind` are the lower end's hex level and its range from the Hindrance's hex.
+ */
+export function standingHindranceOn(o: HeightObstacle, hi: number, lo: number, lowHexLevel: number, behind: number): boolean {
+  const e = obstacleEffect(o.top, lo, hi);
+  return e === 'blocks' || (e === 'over' && blindHexesBehind(o, hi, lo, lowHexLevel, behind));
+}

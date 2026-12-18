@@ -8,7 +8,7 @@ import { areaFireColumn, attackFp, iftColumn, mgLongTargets, opportunityFirer, o
 import { gun, isBroken, isPinned, mmc, pieceOf } from '../sk1/status';
 import { isHidden } from '../sk2/status';
 import { ammoShortage } from './ammoShortage';
-import { czAt, hiddenSpotAmong } from './concealment';
+import { czShownAt, hiddenSpotAmong } from './concealment';
 import { burnable } from './fire';
 import { isPillboxLoc } from './fortifications';
 import { pillboxKnownToSide } from './pillboxes';
@@ -77,7 +77,7 @@ export function publicTargets(env: QueryEnv, attack: FireAttackCtx): { units: Pi
   }
   if (!attack.moving && enemy) {
     const loc = attack.target;
-    if (!locExists(env, loc) || czAt(env, loc, enemy).length > 0 || hiddenSpotAmong(env, enemy, [loc])) unseen = true;
+    if (!locExists(env, loc) || czShownAt(env, loc, enemy).length > 0 || hiddenSpotAmong(env, enemy, [loc])) unseen = true;
     else if (isPillboxLoc(loc) && !pillboxKnownToSide(env, hexOfLoc(loc), side)) unseen = true;
   }
   return { units: units.sort(), unseen };

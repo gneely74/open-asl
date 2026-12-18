@@ -1,7 +1,7 @@
 import { COUNTERS, newGame, reconstructRecording, type RecordingRegistry, type RecordingStep, type VersionedRecording } from '@asl/content';
 import type { Action, Engine, GameEvent, GameState, LoggedEvent, Piece, QueryEnv } from '@asl/engine';
 import { casualtyVp, controlState, defLabel, defOf, exitVp, hexName, hexNamer, hexOfLoc, humanize, isWeaponDef, pieceLabel, statics, vpTally, type Casualty, type ScenarioDef, type VictoryCondition } from '@asl/rules';
-import { AAR_VERSION, type AarCasualty, type AarControl, type AarDice, type AarDoc, type AarFire, type AarRollKind, type AarHighlight, type AarLuck, type AarPlayer, type AarRace, type AarStrength, type AarVictory, type Competition, type MatchMode, type Timestamp } from '@asl/platform';
+import { AAR_VERSION, type AarCasualty, type AarExit, type AarControl, type AarDice, type AarDoc, type AarFire, type AarRollKind, type AarHighlight, type AarLuck, type AarPlayer, type AarRace, type AarStrength, type AarVictory, type Competition, type MatchMode, type Timestamp } from '@asl/platform';
 import { buildingLabel, conditionText, gameDecision, leaves, list, metLeaves, plural, sideName, victoryStandings } from './vc';
 
 /** What the recording cannot tell: who played, how the match was classified, and a server-side ending. */
@@ -56,6 +56,8 @@ function hexOfUnit(env: { statics: unknown; state: GameState }, unit: string): s
   if (!p) return null;
   if (p.loc.kind === 'hex') return hexName(env, p.loc.hex);
   if (p.loc.kind === 'held') return hexOfUnit(env, p.loc.by);
+  // A prisoner stands where its Guard does (ASLRB A20.5).
+  if (p.loc.kind === 'guarded') return hexOfUnit(env, (p.loc as { by: string }).by);
   const last = p.tags['lastHex'];
   // The Location it died in (a LocId: the hex id at ground level).
   return typeof last === 'string' ? hexName(env, hexOfLoc(last)) : null;
@@ -84,7 +86,9 @@ function causeText(env: QueryEnv, c: Casualty, ctx: { fire?: Ev; cc?: Ev }): str
   const fireContext = fire ? ` · ${fire['fp']} FP${fire['from']?.length ? ` from ${(fire['from'] as string[]).map(hexNamer(env)).join(', ')}` : ''}, DR ${(fire['dr'] as number[])[0]! + (fire['dr'] as number[])[1]!}` : '';
   const cc = ctx.cc?.payload;
   const ccContext = cc ? ` · ${cc['odds']}, DR ${cc['dr']}` : '';
-  if (r === 'IFT KIA') text = `KIA${fireContext}`;
+  // Prisoners the scenario's SSR sets up as such: no surrender was made in play (ASLRB A20.5).
+  if (c.kind === 'captured' && c.phase === 'setup') text = 'Began the scenario as a prisoner, by SSR';
+  else if (r === 'IFT KIA') text = `KIA${fireContext}`;
   else if (/^IFT K(\/\d)?$/.test(r)) text = `Casualty Reduction · ${phrase(tidy(r))}${fireContext}`;
   else if (r === 'destroyed by KIA') text = `Destroyed by the KIA${fireContext}`;
   else if ((m = r.match(/^(.*): original 12 on MC while broken$/))) text = `Original 12 on ${phrase(h(m[1]!))} while broken`;
@@ -203,6 +207,7 @@ export function buildAar(scenario: ScenarioDef, seed: string, actions: Action[],
   }
   const controlByTurn: (string | null)[][] = [];
   const casualties: AarCasualty[] = [];
+  const exits: AarExit[] = [];
   const highlights: AarHighlight[] = [];
   const hl = (side: string | null, m: Moment, title: string, text: string, weight: number) => highlights.push({ side, turn: m.turn, phase: m.phase, title, text, weight });
 
@@ -495,6 +500,27 @@ export function buildAar(scenario: ScenarioDef, seed: string, actions: Action[],
           if (lastCc && lastCc.payload['attack']?.targets?.includes(p['id']) && p['reason'] === 'Close Combat') ccKills.get(lastCc)?.push(p['id']);
           break;
         }
+        case 'sk1.exited': {
+          // A26.23: each unit off the exit area, a prisoner with its Guard (its former counter), and the end's doubles.
+          const u = pre.pieces[p['unit']];
+          const defId = u ? ((u.tags['wasDef'] as string | undefined) ?? u.defId) : '';
+          const def = COUNTERS[defId];
+          const g = p['guard'] ? pre.pieces[p['guard']] : undefined;
+          const gd = g ? COUNTERS[g.defId] : undefined;
+          // The end's doubles are dated at the game's end, as the Casualties table's end rows are.
+          exits.push({
+            side: String(p['side']),
+            turn: p['double'] ? post.turn : pre.turn,
+            phase: p['double'] ? post.phase : pre.phase,
+            def: defId,
+            label: def ? defLabel(def) : defId,
+            vp: Number(p['vp']),
+            ...(p['prisoner'] ? { prisoner: true } : {}),
+            ...(gd ? { guard: defLabel(gd) } : {}),
+            ...(p['double'] ? { double: true } : {}),
+          });
+          break;
+        }
         case 'sk1.casualty': {
           const c = p as Casualty;
           felt(c.unit);
@@ -517,6 +543,8 @@ export function buildAar(scenario: ScenarioDef, seed: string, actions: Action[],
           if (sw) row.sw = sw;
           if (def?.kind === 'leader') row.leader = true;
           if (def?.kind === 'vehicle') row.vehicle = true;
+          if (def?.kind === 'gun') row.gun = true;
+          if (c.double) row.double = c.double;
           if (c.kind === 'reduced') {
             const after = post.pieces[c.unit]?.defId;
             if (after && after !== c.defId) row.to = after;
@@ -618,11 +646,13 @@ export function buildAar(scenario: ScenarioDef, seed: string, actions: Action[],
     control = { kind: controlVc.kind === 'controlBuildings' ? 'buildings' : 'hexes', labels: objLabels, byTurn: rows };
   } else if (cvpVc || exitVc || tallyVc) {
     const vc = (cvpVc ?? exitVc ?? tallyVc)!;
+    // Only the goals of the tally the chart draws: a CVP goal on a CVP race, an Exit VP goal on an exit race.
     const goal: Record<string, number> = {};
     for (const v of leaves(scenario.victory)) {
-      if (v.kind === 'eliminateCvp') goal[v.side] = victoryStandings(env, scenario).find((x) => x.text === conditionText(env, scenario, v))?.need ?? v.cvp;
+      if (vc.kind === 'exitVp' || vc.kind === 'vpTally') {
+        if (v.kind === vc.kind) goal[v.side] = v.vp;
+      } else if (v.kind === 'eliminateCvp') goal[v.side] = victoryStandings(env, scenario).find((x) => x.text === conditionText(env, scenario, v))?.need ?? v.cvp;
       else if (v.kind === 'cvpBelow') goal[other(v.side)] = v.cvp;
-      else if (v.kind === 'exitVp' || v.kind === 'vpTally') goal[v.side] = v.vp;
     }
     raceDoc = {
       kind: vc.kind === 'exitVp' ? 'exitVp' : vc.kind === 'vpTally' ? 'vp' : 'cvp',
@@ -671,6 +701,7 @@ export function buildAar(scenario: ScenarioDef, seed: string, actions: Action[],
     fire: fireDoc,
     luck: luckDoc,
     casualties,
+    ...(exits.length ? { exits } : {}),
     highlights: top,
     createdAt: meta.createdAt,
   };

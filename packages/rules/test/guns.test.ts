@@ -238,12 +238,14 @@ describe('Gun victory conditions (S13)', () => {
     expect(s.result).toMatchObject({ winner: 'ge', reason: 'sudden death' });
   });
   it('the Germans win at once when they capture the last Gun', () => {
-    const { engine, state } = makeEngine({ scenario: { ...GE_VS_BR, victory }, extra, startPhase: 'MPh', dice: [1], pieces: [
+    // The capture alone (a card's first way to win): a German left beside an unpossessed Gun has not yet captured it.
+    const captureOnly: ScenarioDef['victory'] = [{ kind: 'gunsEliminatedOrCaptured', side: 'ge', of: 'br', defs: ['br.AA40L'], immediate: true }];
+    const { engine, state } = makeEngine({ scenario: { ...GE_VS_BR, victory: captureOnly }, extra, startPhase: 'MPh', dice: [1], pieces: [
       { id: 'e', def: 'ge.467', side: 'ge', hex: 'yO5' },
       { id: 'g1', def: 'br.AA40L', side: 'br', hex: 'yO5', tags: { ca: 0 } },
       { id: 'b1', def: 'br.457', side: 'br', hex: 'yA1' },
     ] });
-    // The Gun lies unpossessed with a German on it: that is "solely occupying" its hex only once the game checks.
+    // The Gun lies unpossessed with a German on it; it is captured only once he recovers it.
     expect(state.result).toBeNull();
     let s = act(engine, state, { type: 'move.start', units: ['e'] }).state;
     s = settle(engine, act(engine, s, { type: 'move.recover', unit: 'e', sw: 'g1' }).state);

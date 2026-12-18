@@ -1,6 +1,6 @@
 import type { Action, PieceId, QueryEnv, RuleModule } from '@asl/engine';
 import { PHASE_DECISION } from '../common/turn';
-import { moveInternals, moveState } from '../sk1/movement';
+import { doubleTiming, mfCtx, moveInternals, moveState } from '../sk1/movement';
 import { T, isCx, pieceOf, setTags, wounds } from '../sk1/status';
 import { triedWireExit } from './wire';
 
@@ -36,7 +36,7 @@ export function lateDoubleTimeIllegal(env: QueryEnv, unit: PieceId): string | nu
   if (!ms.units.includes(unit)) return `${unit} is not moving`;
   const p = pieceOf(env, unit);
   if (ms.assault) return 'Assault Movement cannot be voluntarily voided (ASLRB A4.61)';
-  if (ms.doubleTime || ms.lateDt?.includes(unit)) return `${unit} is already Double Timing (ASLRB A4.5)`;
+  if (doubleTiming(ms, unit) || ms.lateDt?.includes(unit)) return `${unit} is already Double Timing (ASLRB A4.5)`;
   if (wounds(p) > 0) return `${unit} is wounded: no Double Time (ASLRB A4.5)`;
   if (p.tags['berserk'] === true) return `${unit} is berserk: its eight MF can never be increased (ASLRB A15.431)`;
   if (isCx(p)) return `${unit} is already CX (ASLRB A4.5)`;
@@ -84,7 +84,7 @@ export const aslDoubleTimeModule: RuleModule = {
       resolve(ctx, a) {
         const ms = moveState(ctx)!;
         const units = [...new Set(a.units)].sort();
-        const mfOf = () => Object.fromEntries(ms.units.map((u) => [u, ctx.query('unit.mf', { unit: u, stack: ms.units, doubleTime: ms.doubleTime }, 0)]));
+        const mfOf = () => Object.fromEntries(ms.units.map((u) => [u, ctx.query('unit.mf', mfCtx(ms, u, ms.units), 0)]));
         const before = mfOf();
         for (const u of units) setTags(ctx, u, { [T.cx]: true });
         ctx.emit('sk1.move.state', { state: { ...ms, lateDt: [...(ms.lateDt ?? []), ...units].sort() } });

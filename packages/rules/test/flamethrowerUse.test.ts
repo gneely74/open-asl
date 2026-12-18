@@ -95,6 +95,14 @@ describe('no FT Long Range attack through an obstructed LOS (ASLRB A22.32)', () 
     const clear = game({}, [2, 1], [{ id: 't34', def: 'ru.T34M43', side: 'ru', hex: 'yM6', tags: { vca: 0, ca: 0 } }]);
     expect(ev(fire(clear.engine, clear.state, 't34'), 'sk3.toKill')[0]).toMatchObject({ result: 'kill' });
   });
+
+  it('asked with its own hex as a stand-in target, a FT that has fired is refused for having fired, not for the hex', () => {
+    // A menu asks this before any target is picked: the fired reason must come before the own-hex one.
+    const { engine, state } = game({}, [2, 3, 6, 6]);
+    expect(illegal(engine, state, { units: [], sw: ['ft'], target: 'yM8' }, 'prep')).toMatch(/own hex/);
+    const after = fire(engine, state).state;
+    expect(illegal(engine, after, { units: [], sw: ['ft'], target: 'yM8' }, 'prep')).toBe('ft has already fired this Player Turn');
+  });
 });
 
 describe('a unit may only use one FT/DC in a Player Turn (ASLRB A22.3)', () => {

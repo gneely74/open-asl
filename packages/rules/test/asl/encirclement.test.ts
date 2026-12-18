@@ -317,6 +317,60 @@ describe('A7.7 with ordnance, vehicles and the other phases', () => {
 
 });
 
+describe('A7.7, A7.72: berserk and heroic units are never Encircled', () => {
+  const berserk: PieceSpec = { id: 'b', def: 'ru.447', side: 'ru', hex: 'uT3', tags: { berserk: true } };
+  const heroic: PieceSpec = { id: 'h', def: 'ru.L91', side: 'ru', hex: 'uT3', tags: { heroic: true } };
+
+  it('the drop reaches "every non-berserk, non-heroic" unit: the 4-4-7 is Encircled, the berserk squad and heroic leader with it are not', () => {
+    const { engine, state } = game([russian, berserk, heroic, ge('g1', 'uT2'), ge('g2', 'uT4')], { dice: [6, 5, 6, 5] });
+    const t = volley(engine, state, [['g1'], ['g2']]);
+    expect(sealed(t.events)).toMatchObject({ loc: 'uT3', side: 'ru' });
+    const env = engine.env(t.s);
+    expect(isEncircled(env, 'r')).toBe(true);
+    expect(isEncircled(env, 'b')).toBe(false);
+    expect(isEncircled(env, 'h')).toBe(false);
+    expect(env.query('unit.morale', { unit: 'r', check: 'IFT NMC' }, 7)).toBe(6);
+    expect(env.query('unit.morale', { unit: 'h', check: 'IFT NMC' }, 9)).toBe(9);
+  });
+
+  it('a Location holding only berserk or heroic units is never sealed', () => {
+    const { engine, state } = game([berserk, heroic, ge('g1', 'uT2'), ge('g2', 'uT4')], { dice: [6, 5, 6, 5] });
+    const t = volley(engine, state, [['g1'], ['g2']]);
+    expect(sealed(t.events)).toBeUndefined();
+    expect(encirclementState(engine.env(t.s)).fire).toEqual({});
+  });
+
+  it('across the Player Turns: the heroic leader fires without the +1; the counter comes off once the 4-4-7 leaves, though he stays', () => {
+    const { engine, state } = game([russian, heroic, ge('g1', 'uT2'), ge('g2', 'uT4')], { dice: [6, 5, 6, 5] });
+    let s = volley(engine, state, [['g1'], ['g2']]).s;
+    s = until(engine, s, 'PFPh', 'ru');
+    const env = engine.env(s);
+    expect(encirclementState(env).fire['uT3']).toEqual({ side: 'ru' });
+    const drmOf = (firer: string) =>
+      env.explain('fire.drm', { attack: { mode: 'prep', side: 'ru', target: 'uT2', parts: [{ piece: firer, firer, kind: 'inherent', hex: 'uT3', range: 4, dist: 1 }], targets: ['g1'], hindrance: 0 } }, 0);
+    expect(drmOf('r').trace.some((x) => x.id === 'asl.encircle.firer' && !x.suppressedBy)).toBe(true);
+    expect(drmOf('h').trace.some((x) => x.id === 'asl.encircle.firer' && !x.suppressedBy)).toBe(false);
+    s = until(engine, s, 'MPh', 'ru');
+    s = act(engine, s, { type: 'move.start', units: ['r'] }).state;
+    const moved = act(engine, s, { type: 'move.step', to: 'uS3' });
+    expect(moved.events.find((e) => e.type === 'asl.encircle.ended')?.payload).toMatchObject({ loc: 'uT3', kind: 'fire' });
+    expect(encirclementState(engine.env(moved.state)).fire).toEqual({});
+    expect(moved.state.pieces['h']!.loc).toMatchObject({ kind: 'hex', hex: 'uT3' });
+  });
+
+  it('upper levels (A7.72 "any non-heroic/non-berserk unit"): a berserk squad upstairs with no path down is not Encircled', () => {
+    const up: PieceSpec = { id: 'b', def: 'ru.447', side: 'ru', hex: 'uK4', level: 1, tags: { berserk: true } };
+    const { engine, state } = game([up, ge('g1', 'uK4'), ge('g2', 'uK5')], { terrain: HOUSE });
+    const env = engine.env(state);
+    expect(isEncircled(env, 'b')).toBe(false);
+    expect(encirclementState(env).upper).toEqual({});
+    const mixed = game([up, { id: 'r', def: 'ru.447', side: 'ru', hex: 'uK4', level: 1 }, ge('g1', 'uK4'), ge('g2', 'uK5')], { terrain: HOUSE });
+    const m = mixed.engine.env(mixed.state);
+    expect(isEncircled(m, 'r')).toBe(true);
+    expect(isEncircled(m, 'b')).toBe(false);
+  });
+});
+
 describe('A7.72 and Blazes; hidden units Encircled by fire (A12.3)', () => {
   it('a Blaze in the way blocks the path down like an armed enemy unit', () => {
     const blaze: RuleModule = {

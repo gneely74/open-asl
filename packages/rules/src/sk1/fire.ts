@@ -30,7 +30,7 @@ import {
   actionIllegal,
 } from './status';
 import { expenditureKey, moveState } from './moveState';
-import { isVisibleTo, redactUnitLists } from './known';
+import { isFireTargetFor, isVisibleTo, redactUnitLists } from './known';
 import { splitHindrance, targetHexHindrance, terrainOf, type LosPoint, type LosTrace, type TargetHindrance } from './terrain';
 import { drNeeded, noteOriginalDr } from '../common/dice';
 
@@ -301,6 +301,13 @@ declare module '@asl/engine' {
      * once it has fired its marker is Prep Fire. False in the Starter Kit, which has no Opportunity Fire.
      */
     'fire.opportunity': { ctx: { piece: PieceId }; value: boolean };
+    /**
+     * Why SMC `helper` may not fire Gun `weapon` (its IFE) with the SMC possessing it, named in `FireDeclaration.mgHelpers`,
+     * or null. The default is the MG rule's answer (SK1 4.1), which no Gun meets in the Starter Kit (only a MMC possesses
+     * one). Full ASL answers for a crew-served Gun a SMC possesses, whose IFE two SMC fire as a non-qualified MMC (ASLRB
+     * A21.13, C2.29).
+     */
+    'fire.gunHelperIllegal': { ctx: { weapon: PieceId; helper: PieceId; mode: FireMode; side: SideId }; value: string | null };
     /**
      * Whether a Final Fire counter ends a weapon's Multiple ROF (`rofEndedByFinal`), by fire mode. In the Starter Kit a
      * multiple-ROF weapon fires again "until the ROF is exceeded by the colored die roll or the Weapon or its manning
@@ -1585,6 +1592,20 @@ export function rofEndedByFinal(env: QueryEnv, attack: FireAttackCtx, mode: Fire
   return final(part.piece) || final(part.firer);
 }
 
+/**
+ * Why a Location may not be fired at because only the firer's own units are there, or null. "A unit/weapon may purposely
+ * attack a friendly unit(s) only if specifically allowed to by the rules governing a particular circumstance (e.g.,
+ * Prisoners, Melee, OBA, Area Target Type vs enemy units)" (ASLRB A7.4; the Starter Kit is silent and only lets fire into a
+ * Melee hex, SK1 3.8): so a Location holding a friendly unit is a target only while it also holds an enemy unit the firing
+ * side may fire at (a "?" stack counts, a hidden unit does not, and an unpossessed enemy weapon is no unit).
+ */
+export function friendlyOnlyTarget(env: QueryEnv, target: LocId, side: SideId): string | null {
+  if (!locExists(env, target)) return null;
+  if (unitsAt(env, target, side).length === 0) return null;
+  if (unitsAt(env, target, otherSide(env.state, side)).some((p) => isFireTargetFor(env, p, side))) return null;
+  return 'Only your own units are there: a unit may not fire on friendly units (ASLRB A7.4)';
+}
+
 function basicIllegal(env: QueryEnv, decl: FireDeclaration, mode: FireMode, side: SideId, moving = false, movingUnits?: PieceId[]): string | null {
   const map = statics(env).map;
   // A Thrown DC is judged whole by its own rules (full ASL, ASLRB A23.6); the Starter Kit has none.
@@ -1691,7 +1712,9 @@ function basicIllegal(env: QueryEnv, decl: FireDeclaration, mode: FireMode, side
   }
   for (const [mg, helper] of Object.entries(decl.mgHelpers ?? {})) {
     if (!decl.sw.includes(mg)) return `${mg} is not fired in this attack, so ${helper} cannot help fire it`;
-    const why = mgHelperIllegal(env, mg, helper, mode, side);
+    // A Gun's IFE fired by two SMC (full ASL) is judged by the rules that let them fire it.
+    const asMg = mgHelperIllegal(env, mg, helper, mode, side);
+    const why = weapon(env, pieceOf(env, mg))?.kind === 'gun' ? env.query('fire.gunHelperIllegal', { weapon: mg, helper, mode, side }, asMg) : asMg;
     if (why) return why;
     if (directorsOf(decl).includes(helper)) return `${helper} fires the MG with its holder and so cannot direct (SK1 4.0; ASLRB A9.12)`;
     if (swByHolder.has(helper)) return `${helper} may use only one SW this phase (SK1 4.0)`;
@@ -1729,7 +1752,15 @@ function basicIllegal(env: QueryEnv, decl: FireDeclaration, mode: FireMode, side
   const pieces = [...decl.units, ...decl.sw];
   for (const id of pieces) {
     // In Final Fire a crew's or HS's weapon, and a Gun, fire under the holder's First/Final Fire marker too (SK4 3.3.3).
-    const m = mode === 'final' ? finalFireMarker(env, pieceOf(env, id)) : fireMarker(pieceOf(env, id));
+    // In Subsequent First Fire and FPF a HS or crew that used its weapon wears that use's marker (`shownFireMarker`), as
+    // `firstFireMode` reads it: its own FP fires under it, FPF only at an adjacent hex (SK1 3.3.1, 4.0; ASLRB A8.31).
+    const own = fireMarker(pieceOf(env, id));
+    const m =
+      mode === 'final'
+        ? finalFireMarker(env, pieceOf(env, id))
+        : (mode === 'subsequentFirst' || mode === 'fpf') && decl.units.includes(id)
+          ? (own ?? shownFireMarker(pieceOf(env, id)))
+          : own;
     switch (mode) {
       case 'prep':
         if (m === 'opp') return `${id} is designated for Opportunity Fire: it fires in the AFPh, not the PFPh (ASLRB A7.25)`;
@@ -1818,6 +1849,9 @@ function basicIllegal(env: QueryEnv, decl: FireDeclaration, mode: FireMode, side
     // IFE and an ATR have no long range fire (SK4 6.8, 4.4.4).
     if (dist > weaponRange(env, id) * (weapon(env, s)?.kind === 'gun' || vehicleIfe(env, s) || isAtr(env, id) ? 1 : 2)) return `${id} is out of range`;
   }
+  // After the range and own-Location checks, whose reasons are the more telling for those shots.
+  const ownOnly = friendlyOnlyTarget(env, decl.target, side);
+  if (ownOnly) return ownOnly;
   if (!fireGroupContiguous(env, firers)) return 'Fire Group units must be in contiguous hexes';
   // Leader direction (SK1 3.2): a multi-hex FG may only be directed if a directing leader is
   // present in every firing hex; the worst of their leadership DRMs applies (see directionDrm).
@@ -1941,6 +1975,11 @@ function resolveFire(
     ...(a.target === decl.target && decl.at ? { at: decl.at } : {}),
     ...(a.target === decl.target && decl.snap ? { snap: decl.snap } : {}),
     ...(a.spray ? { spray: a.spray.locs } : {}),
+    // Full ASL: a Gun's IFE fired by two SMC, its possessor and the second SMC, for the log (ASLRB A21.13).
+    ...(() => {
+      const g = parts.find((p) => p.kind === 'sw' && a.mgHelpers?.[p.piece] !== undefined && weapon(ctx, pieceOf(ctx, p.piece))?.kind === 'gun');
+      return g ? { smcPair: [g.firer, a.mgHelpers![g.piece]!] } : {};
+    })(),
   });
 
   // Now the thread is checked, Location by Location. Firers without LOS have still fired "for all purposes" (SK1 3.2): no

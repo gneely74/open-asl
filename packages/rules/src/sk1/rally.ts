@@ -454,7 +454,7 @@ export const rallyModule: RuleModule = {
         const halted = actionIllegal(env, [a.unit]);
         if (halted) return halted;
         const loc = locOf(env.state, u);
-        if (!loc || !unpossessedSwAt(env, loc).some((s) => s.id === a.sw)) return 'No such unpossessed weapon in the hex';
+        if (!loc || !unpossessedSwAt(env, loc).some((s) => s.id === a.sw) || env.query('recover.unseen', { unit: a.unit, sw: a.sw }, false)) return 'No such unpossessed weapon in the hex';
         if (gun(env, pieceOf(env, a.sw)) && !mmc(env, u) && !env.query('gun.smcMans', { gun: a.sw, unit: u.id }, false)) return 'Only a MMC may possess a Gun';
         // ASLRB A4.44 (SK4 4.0 is silent): no Recovery in the same Location as an enemy unit, i.e. in a Melee hex.
         if (personnelAt(env, loc, otherSide(env.state, u.side)).length) return 'No Recovery in a hex with an enemy unit';

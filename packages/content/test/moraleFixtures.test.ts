@@ -15,7 +15,7 @@ const unit = (s: ReturnType<typeof build>['s'], side: string, def: string, n = 1
 
 describe('T10 Morale fixtures', () => {
   it('lists them', () => {
-    expect(fixturesFor('asl-testbed-morale').map((f) => f.id)).toEqual(['vol-break', 'disrupted', 'underscored', 'fanatic', 'ammo-shortage', 'ammo-lane']);
+    expect(fixturesFor('asl-testbed-morale').map((f) => f.id)).toEqual(['vol-break', 'disrupted', 'underscored', 'fanatic', 'ammo-shortage', 'ammo-lane', 'plus-one-leader']);
   });
 
   it('vol-break: the Russian Voluntary Break step offers the 4-4-7 in P5 and greys the 4-2-6 in C2 (A10.41)', () => {
@@ -50,4 +50,20 @@ describe('T10 Morale fixtures', () => {
     const l = build('ammo-lane');
     expect(l.s.phase).toBe('MPh');
   }, slow(120_000));
+
+  it('plus-one-leader: the 6+1 who passed adds his +1 to the 4-4-7\'s check (A10.72)', () => {
+    const { engine, s } = build('plus-one-leader');
+    expect([s.turn, s.attacker, s.phase]).toEqual([1, 'ge', 'PFPh']);
+    const l = unit(s, 'ru', 'ru.L61');
+    const sq = unit(s, 'ru', 'ru.447', 3);
+    expect([l, sq].map((id) => (s.pieces[id]!.loc as { hex: string }).hex)).toEqual(['uP5', 'uP5']);
+    // IFT DR 1+2 at P5 (a MC result); the 6+1 rolls 1+2 and passes; the 4-4-7 rolls 2+2.
+    engine.forceDice(1, 2, 1, 2, 2, 2);
+    const d = engine.currentDecision(s)!;
+    const t = engine.submit(s, { type: 'fire', decl: { units: [unit(s, 'ge', 'ge.467', 1), unit(s, 'ge', 'ge.467', 2)], sw: [], target: 'uP5' }, side: 'ge', decisionId: d.id } as never);
+    const checks = t.events.filter((e) => e.type === 'sk1.check').map((e) => e.payload as { unit: string; outcome: string; dr: number; final: number; explain?: { label: string }[] });
+    expect(checks.find((c) => c.unit === l)?.outcome).toBe('passed');
+    const c = checks.find((x) => x.unit === sq)!;
+    expect(c.explain?.map((x) => x.label)).toContain('+1 leader');
+  }, slow(60_000));
 });

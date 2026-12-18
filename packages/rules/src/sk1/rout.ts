@@ -711,6 +711,12 @@ interface RoutView {
   spent: number;
   seen: Set<LocId>;
   reached: boolean;
+  /**
+   * The Starter Kit: the rout has come to a destination hex of its starting building and gone on only through hexes of that
+   * building since (`insideAfter`): each is "another building ... hex" it may stop in, yet the unit may still rout out of
+   * the building, so (unlike `reached`) this does not bind it to shelter.
+   */
+  inside?: boolean;
   /** The plan; `cost` (MF from the start) only before the first step. */
   plan: Pick<RoutPlan, 'destinations' | 'onTheWay' | 'sheltered'> & Partial<Pick<RoutPlan, 'cost'>>;
   /** Full ASL: the rout designates its destination (ASLRB A10.51). */
@@ -802,7 +808,15 @@ function activeView(env: QueryEnv, act: ActiveRout): RoutView {
     reached: act.reached,
     plan: { destinations: new Set(act.destinations), onTheWay: new Set(), sheltered: act.sheltered },
   };
-  if (!designates(env, act.unit)) return v;
+  if (!designates(env, act.unit)) {
+    let inside = false;
+    let from = act.start;
+    for (const to of act.path) {
+      inside = insideAfter(env, { ...v, inside }, from, to);
+      from = to;
+    }
+    return inside ? { ...v, inside } : v;
+  }
   const full: RoutView = {
     ...v,
     designates: true,
@@ -823,6 +837,7 @@ function afterStep(env: QueryEnv, v: RoutView, toLoc: LocId, cost: number, diver
     spent: v.spent + cost,
     seen: new Set([...v.seen, ...knownEnemyHexes(env, v.side, v.at)]),
     reached: v.reached || arrives(env, v, v.at, toLoc),
+    inside: insideAfter(env, v, v.at, toLoc),
     ...(v.designates ? { diverted, visited: new Set([...(v.visited ?? [v.at]), toLoc]), ...(v.way ? { offWay: !!v.offWay || !v.way.has(toLoc) } : {}) } : {}),
   };
   if (mustGoOn(env, next)) return refigure(env, next);
@@ -884,6 +899,20 @@ function arrives(env: QueryEnv, v: RoutView, from: LocId, to: LocId): boolean {
 }
 
 /**
+ * Is the rout, after stepping from `from` into `to`, still within its starting building having come there through one of
+ * its destination hexes (`RoutView.inside`)? "Upon reaching the nearest legal woods or building hex not adjacent to an
+ * enemy unit, a routing unit must stop ... unless the unit can immediately enter another building or woods hex" (SK1
+ * 3.6): another building hex, even of the same building. So a unit that reached the nearest hex of its own building may
+ * go on through that building and stop in any hex of it not adjacent to an enemy unit, while it "may always rout out of a
+ * building in which it begins its RtPh". The Starter Kit only; full ASL designates its destination (ASLRB A10.51).
+ */
+function insideAfter(env: QueryEnv, v: RoutView, from: LocId, to: LocId): boolean {
+  if (v.designates || !v.plan.sheltered || !inStartBuilding(env, v.start, to) || !isShelter(env, to)) return false;
+  if (v.inside) return true;
+  return from !== v.start && inStartBuilding(env, v.start, from) && v.plan.destinations.has(from) && !enemyAdjacent(env, v.side, from);
+}
+
+/**
  * May the rout end here? In one of its destinations, or (having reached one) in a further building or
  * woods hex not beside an enemy: "must stop ... unless the unit can immediately enter another building
  * or woods hex" (SK1 3.6). Full ASL also beneath an entrenchment entered on the shortest path to the destination to avoid
@@ -893,6 +922,7 @@ function canStop(env: QueryEnv, v: RoutView): boolean {
   if (v.at === v.start) return false;
   if (v.plan.destinations.has(v.at)) return !mustGoOn(env, v);
   if (v.diverted && v.way?.has(v.at) && !v.offWay && !endsBesideEnemy(env, v.side, v.at)) return true;
+  if (v.inside && isShelter(env, v.at) && !enemyAdjacent(env, v.side, v.at)) return true;
   return v.reached && isShelter(env, v.at) && !enemyAdjacent(env, v.side, v.at);
 }
 
@@ -927,12 +957,12 @@ function reachableEnds(env: QueryEnv, v: RoutView, first = false, look = true, s
     if (first) return ends;
   }
   const seen = look ? new Set([...v.seen, ...knownEnemyHexes(env, v.side, v.at)]) : v.seen;
-  const key = (h: LocId, reached: boolean) => `${h}:${reached ? 1 : 0}`;
-  const best = new Map<string, number>([[key(v.at, v.reached), v.spent]]);
-  const queue: { h: LocId; reached: boolean; c: number }[] = [{ h: v.at, reached: v.reached, c: v.spent }];
+  const key = (h: LocId, reached: boolean, inside: boolean) => `${h}:${reached ? 1 : 0}${inside ? 1 : 0}`;
+  const best = new Map<string, number>([[key(v.at, v.reached, !!v.inside), v.spent]]);
+  const queue: { h: LocId; reached: boolean; inside: boolean; c: number }[] = [{ h: v.at, reached: v.reached, inside: !!v.inside, c: v.spent }];
   while (queue.length) {
     queue.sort((a, b) => a.c - b.c || (a.h < b.h ? -1 : 1));
-    const { h, reached, c } = queue.shift()!;
+    const { h, reached, inside, c } = queue.shift()!;
     for (const n of routNeighbours(env, h).sort()) {
       if (reached && !isShelter(env, n)) continue;
       if (stepIllegal(env, v.side, h, n, seen, v.unit)) continue;
@@ -940,8 +970,9 @@ function reachableEnds(env: QueryEnv, v: RoutView, first = false, look = true, s
       const nc = c + routStepCost(env, v.unit, h, n);
       if (nc > v.mf) continue;
       const nr = reached || arrives(env, v, h, n);
+      const ni = insideAfter(env, { ...v, inside }, h, n);
       // The shelter it had to make for is beside an enemy unit: from there the rout goes on, re-figured.
-      const there: RoutView = { ...v, at: n, spent: nc, seen, reached: nr, ...(v.designates ? { diverted: false, ...(v.way ? { offWay: true } : {}) } : {}) };
+      const there: RoutView = { ...v, at: n, spent: nc, seen, reached: nr, inside: ni, ...(v.designates ? { diverted: false, ...(v.way ? { offWay: true } : {}) } : {}) };
       if (mustGoOn(env, there)) {
         const r = refigure(env, there);
         for (const e of reachableEnds(env, r.undesignated ? { ...r, undesignated: false } : r, first, true, safe)) ends.add(e);
@@ -952,10 +983,10 @@ function reachableEnds(env: QueryEnv, v: RoutView, first = false, look = true, s
         ends.add(n);
         if (first) return ends;
       }
-      const k = key(n, nr);
+      const k = key(n, nr, ni);
       if (best.has(k) && best.get(k)! <= nc) continue;
       best.set(k, nc);
-      queue.push({ h: n, reached: nr, c: nc });
+      queue.push({ h: n, reached: nr, inside: ni, c: nc });
     }
   }
   return ends;

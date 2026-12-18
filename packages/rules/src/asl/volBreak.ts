@@ -7,7 +7,7 @@ import { P as MP, type FlushFn, type UnitFn } from '../sk1/morale';
 import { ROUT_START_SIDE, routFinishable, routRequirement, type RoutStartSideFn } from '../sk1/rout';
 import { rtphSurrender } from './surrender';
 import { T, gun, inMelee, isBroken, isMalf, mmc, pieceOf, smc, sw } from '../sk1/status';
-import { hiddenActs, revealUnit } from '../sk2/hip';
+import { hiddenActs } from '../sk2/hip';
 import { isHidden } from '../sk2/status';
 import { adjacent } from './disruption';
 import { blazeAt, cannotBreak } from './fire';
@@ -23,7 +23,14 @@ import { blazeAt, cannotBreak } from './fire';
  *   it, then the routs begin.
  * - Normal Range is capped at 16 hexes, ordnance and vehicles at 16; "A leader without a SW has no range" (A10.532). A pinned
  *   enemy still counts (Q&A to A10.5, A10.532 & A10.62).
- * - The ADJACENT clause asks for no Known unit: a hidden unit counts, and is revealed by the break it permits.
+ * - The ADJACENT clause asks for no Known unit: an enemy under a "?" counts. So the step is offered beside any enemy "?" stack,
+ *   real or Dummy alike, since which it is may not be told by the offer (A12.1 footnote 18). Declared beside Dummies alone,
+ *   the break is refused: a Dummy is no unit (A12.11), so nothing permits it; the unit stays as it was, and the Dummy stacks
+ *   ADJACENT to it are revealed and removed (the "?" owner's side record shows them empty; `asl.volBreak.refused`).
+ * - A hidden (HIP) enemy does not: it is on no
+ *   board but a side record, and "A hidden unit may sacrifice its hidden status and become concealed ... to affect an enemy
+ *   unit during that unit's RtPh" (A12.32), its owner's choice; until it does, the breaking player is offered nothing on
+ *   its account (legality never rests on a secret, A12.3).
  * - Not if it would be Reduced or eliminated: a unit with no broken side, or one that, broken, would have to rout and could
  *   reach no legal end to a rout on the current Known enemy units (Failure to Rout; Q&A to A10.41); Interdiction on the way
  *   is no bar. Not in Melee (it could not rout, A11.16); a unit in a Blaze breaks by the B25.4 step instead.
@@ -45,10 +52,16 @@ export interface VolBreakEvent {
   /** The enemy unit that permitted it, and how. */
   by: PieceId;
   clause: 'range' | 'adjacent';
-  /** The enemy unit was hidden: the break revealed it. */
-  revealed?: true;
 }
 export type VolBreakAction = Action & { type: 'rout.volBreak'; unit: PieceId };
+/** A Voluntary Break declared beside enemy "?" stacks that held only Dummies: refused, those stacks revealed (A10.41, A12.11). */
+export const VOL_BREAK_REFUSED_EVENT = 'asl.volBreak.refused';
+export interface VolBreakRefusedEvent {
+  unit: PieceId;
+  /** The enemy side's "?" stacks ADJACENT to the unit, every one a Dummy stack. */
+  side: SideId;
+  locs: LocId[];
+}
 
 declare module '@asl/engine' {
   interface QueryCatalog {
@@ -57,6 +70,11 @@ declare module '@asl/engine' {
      * know holds where a unit it cannot see could (a "?" stack, real or Dummy alike; A12.1 footnote 18).
      */
     'rout.volBreakOpens': { ctx: { side: SideId }; value: boolean };
+    /**
+     * The enemy "?" stacks ADJACENT to `unit` (a "?" counter of each, in Location order), real or Dummy alike: what the ADJACENT
+     * clause of A10.41 may rest on as the breaking side sees it. None without the full concealment rules.
+     */
+    'rout.volBreakCz': { ctx: { unit: PieceId }; value: PieceId[] };
   }
 }
 
@@ -74,8 +92,11 @@ export function normalRange(env: QueryEnv, p: Piece): number {
   return Math.min(16, Math.max(own, swRange, vehicle));
 }
 
-/** What permits `p` to break voluntarily: an enemy in LOS and Normal Range, or one ADJACENT; null when none does. */
-export function volBreakEnabler(env: QueryEnv, p: Piece): { by: Piece; clause: VolBreakEvent['clause']; hidden: boolean } | null {
+/**
+ * What permits `p` to break voluntarily: a Known enemy in LOS and Normal Range, or an enemy on the board ADJACENT (Known or
+ * under a "?"; never a hidden one, A12.32); null when none does.
+ */
+export function volBreakEnabler(env: QueryEnv, p: Piece): { by: Piece; clause: VolBreakEvent['clause'] } | null {
   const loc = locOf(env.state, p);
   if (!loc) return null;
   const enemy = otherSide(env.state, p.side);
@@ -87,14 +108,18 @@ export function volBreakEnabler(env: QueryEnv, p: Piece): { by: Piece; clause: V
   for (const e of known) {
     const el = locOf(env.state, e)!;
     const range = normalRange(env, e);
-    if (range > 0 && map.distance(el.split(':')[0]!, loc.split(':')[0]!) <= range && hasLos(env, el, loc)) return { by: e, clause: 'range', hidden: false };
+    if (range > 0 && map.distance(el.split(':')[0]!, loc.split(':')[0]!) <= range && hasLos(env, el, loc)) return { by: e, clause: 'range' };
   }
   const near = (e: Piece) => adjacent(env, loc, locOf(env.state, e)!);
-  const k = known.find(near);
-  if (k) return { by: k, clause: 'adjacent', hidden: false };
-  const h = all.find((e) => !isKnownTo(env, e, p.side) && near(e));
-  return h ? { by: h, clause: 'adjacent', hidden: true } : null;
+  const k = known.find(near) ?? all.find((e) => !isKnownTo(env, e, p.side) && !isHidden(e) && near(e));
+  if (k) return { by: k, clause: 'adjacent' };
+  // An enemy "?" stack ADJACENT with no unit beneath: offered all the same (the "?" may not tell), refused when declared.
+  const cz = env.query('rout.volBreakCz', { unit: p.id }, [])[0];
+  return cz && env.state.pieces[cz] ? { by: env.state.pieces[cz]!, clause: 'adjacent' } : null;
 }
+
+/** Whether what permits `p` to break is only enemy "?" stacks with no unit beneath (Dummies): the break is then refused. */
+const dummiesOnly = (env: QueryEnv, p: Piece, by: Piece): boolean => !isGroundUnit(env, by) && env.query('rout.volBreakCz', { unit: p.id }, []).includes(by.id);
 
 export const VB_NO_ENEMY = 'No armed, unbroken Known enemy has it in LOS and Normal Range, nor is an unbroken enemy ground unit ADJACENT (ASLRB A10.41)';
 export const VB_FAILURE_TO_ROUT = 'Broken, it could not rout without being eliminated for Failure to Rout (ASLRB A10.41)';
@@ -199,6 +224,20 @@ export const aslVolBreakModule: RuleModule = {
       },
     });
     r.event<VolBreakEvent>({ type: VOL_BREAK_EVENT, apply() {} });
+    // The break is made in plain sight; the "?" (or concealed unit) that permitted it is named, for a seat that may not
+    // see it, by the stand-in that seat's view shows for its stack (A12.1: a "?" is not a Known unit).
+    r.redact({
+      id: 'asl.volBreak.redact',
+      events: [VOL_BREAK_EVENT],
+      redactEvent(ev, viewer, env) {
+        const p = ev.payload as VolBreakEvent;
+        const by = env.state.pieces[p.by];
+        if (!by || by.side === viewer) return ev;
+        const standIn = env.query('piece.standIn', { piece: by.id, viewer }, null);
+        return standIn ? { ...ev, payload: { ...p, by: standIn.id } } : ev;
+      },
+    });
+    r.event<VolBreakRefusedEvent>({ type: VOL_BREAK_REFUSED_EVENT, apply() {} });
 
     r.procedure<RoutStartSideFn>(ROUT_START_SIDE, (next) => (ctx, side) => {
       const st = volState(ctx);
@@ -235,8 +274,17 @@ export const aslVolBreakModule: RuleModule = {
       resolve(ctx, a, d) {
         const p = pieceOf(ctx, a.unit);
         const en = volBreakEnabler(ctx, p)!;
-        ctx.emit(VOL_BREAK_EVENT, { unit: a.unit, by: en.by.id, clause: en.clause, ...(en.hidden ? { revealed: true as const } : {}) } satisfies VolBreakEvent);
-        if (en.hidden) revealUnit(ctx, en.by.id, 'Voluntary Break ADJACENT (ASLRB A10.41)');
+        if (dummiesOnly(ctx, p, en.by)) {
+          // No unit permits it: the unit stays as it was; the Dummy stacks ADJACENT are revealed and removed (A12.11).
+          const locs = [...new Set(ctx.query('rout.volBreakCz', { unit: a.unit }, []).map((id) => locOf(ctx.state, pieceOf(ctx, id))!))];
+          ctx.emit(VOL_BREAK_REFUSED_EVENT, { unit: a.unit, side: en.by.side, locs } satisfies VolBreakRefusedEvent);
+          ctx.popDecision(d.id);
+          const left = volBreakers(ctx, d.owner);
+          if (stepOpens(ctx, d.owner, left)) ask(ctx, d.owner, left);
+          else finish(ctx, d.owner);
+          return;
+        }
+        ctx.emit(VOL_BREAK_EVENT, { unit: a.unit, by: en.by.id, clause: en.clause } satisfies VolBreakEvent);
         hiddenActs(ctx, a.unit, 'volBreak');
         ctx.proc<UnitFn>(MP.breakUnit)(ctx, a.unit, 'broke voluntarily (ASLRB A10.41)');
         ctx.proc<FlushFn>(MP.flushLeaderLoss)(ctx);

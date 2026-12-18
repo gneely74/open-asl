@@ -22,6 +22,16 @@ const press = (key: string) => act(() => void window.dispatchEvent(new KeyboardE
 const cells = (sel: string) => [...host.querySelectorAll(sel)].map((e) => e.textContent?.trim());
 
 describe('chart binder', () => {
+  it('the Sequence section adds the Victory Points card under the full ASL rules only (ASLRB A26.21-A26.23)', () => {
+    act(() => root.render(createElement(ChartsDialog, { onClose: () => {} })));
+    press('9');
+    expect(host.textContent).not.toContain('Victory Points (full ASL)');
+    act(() => root.render(createElement(ChartsDialog, { onClose: () => {}, fullAsl: true })));
+    press('9');
+    expect(host.textContent).toContain('Victory Points (full ASL)');
+    expect(host.textContent).toContain('An abandoned prisoner keeps its CVP but is not doubled.');
+  });
+
   it('draws the IFT from the engine table', () => {
     act(() => root.render(createElement(ChartsDialog, { onClose: () => {} })));
     press('1');

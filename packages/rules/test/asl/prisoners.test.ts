@@ -92,13 +92,13 @@ describe('A20.21: surrender in the RtPh', () => {
     for (const u of ['r2', 'r3', 'r4']) expect(s.pieces[u]!.loc).toEqual({ kind: 'guarded', by: 'l' });
   });
 
-  it('a crew becomes an Unarmed HS, worth its crew CVP (A20.51, A20.5); a broken leader is no longer broken (Q&A to A20.5)', () => {
+  it('a crew becomes an Unarmed HS, worth its crew CVP of two by side record (A20.51, A20.5, A26.211); a broken leader is no longer broken (Q&A to A20.5)', () => {
     const { engine, state } = game([ru('c', 'uL8', 'ru.228c'), ru('ldr', 'uL8', 'ru.L81'), ge('a', 'uM8')]);
     const t = act(engine, state, { type: 'surrender.accept', to: 'a', units: ['c', 'ldr'] });
     expect(t.state.pieces['c']).toMatchObject({ defId: 'x.unarmedh', tags: { wasDef: 'ru.228c' } });
     expect(t.state.pieces['ldr']).toMatchObject({ defId: 'ru.L81', loc: { kind: 'guarded', by: 'a' }, tags: { prisoner: true } });
     expect(t.state.pieces['ldr']!.tags['broken']).toBeUndefined();
-    expect(ev<{ vp: number }>(t.events, 'sk1.casualty').map((c) => c.vp)).toEqual([1, 2]);
+    expect(ev<{ vp: number }>(t.events, 'sk1.casualty').map((c) => c.vp)).toEqual([2, 2]);
   });
 
   it('Fanatics and SS facing Russians never surrender this way (A10.8, A25.11, A20.21)', () => {

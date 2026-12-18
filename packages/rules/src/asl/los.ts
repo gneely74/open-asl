@@ -7,6 +7,7 @@ import { grainInSeason, terrainOf, type LosTrace } from '../sk1/terrain';
 import { heightOf } from '../sk2/elevation';
 import { orchardsInSeason } from '../sk2/ssr';
 import { rubbledHeights } from './rubble';
+import { CAVES_LOS_GROUND } from '../sk4/caves';
 import { hexName } from '../labels';
 
 declare module '@asl/engine' {
@@ -34,6 +35,7 @@ export const aslLosModule: RuleModule = {
   install(r) {
     r.suppress<'los.trace'>({ id: 'asl.los.not-sk-terrain', query: 'los.trace', target: 'sk1.los.terrain', ref: 'ASLRB A6.2' });
     r.suppress<'los.trace'>({ id: 'asl.los.not-sk-elevation', query: 'los.trace', target: 'sk2.los.elevation', ref: 'ASLRB B10.2, B14.2' });
+    r.suppress<'los.trace'>({ id: 'asl.los.not-sk-cave-ground', query: 'los.trace', target: CAVES_LOS_GROUND, ref: 'ASLRB G11.5' });
     r.contribute({
       id: 'asl.los.heights',
       query: 'los.trace',

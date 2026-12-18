@@ -6,7 +6,7 @@ import { leaderSwBar } from '../sk1/fire';
 import { phaseOwner, swUsedThisPhase } from '../sk1/firePhases';
 import { SETUP_DECISION, SETUP_PLACED, type SetupAction, type SetupPlacedFn } from '../sk1/scenario';
 import { T, actionIllegal, firedMarker, fireMarker, isBroken, isDismantled, isGoodOrder, mmc, pieceOf, setTags, smc } from '../sk1/status';
-import { ACQ_CLEAR } from '../sk2/status';
+import { acqClearOf } from '../sk2/status';
 import { weaponsHandled } from './swSelfDestruction';
 
 /*
@@ -109,7 +109,7 @@ function convert(ctx: Ctx, swId: PieceId, to: boolean) {
   const used = swUsedThisPhase(ctx, holder) + 1;
   const marker = ctx.state.phase === 'PFPh' ? 'prep' : 'final';
   // The weapon has used its ROF (A9.8): it has "fired" this phase.
-  setTags(ctx, w.id, { [T.dismantled]: to ? true : null, [T.fire]: marker, ...(to && defOf(ctx, w).kind === 'gun' ? ACQ_CLEAR : {}) });
+  setTags(ctx, w.id, { [T.dismantled]: to ? true : null, [T.fire]: marker, ...(to && defOf(ctx, w).kind === 'gun' ? acqClearOf(w) : {}) });
   const m = mmc(ctx, holder);
   setTags(ctx, holder.id, {
     [T.firedSw]: true,

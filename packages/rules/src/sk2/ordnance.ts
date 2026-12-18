@@ -31,10 +31,11 @@ import {
   mgHelperIllegal,
   afphMarker,
   opportunityFirer,
+  friendlyOnlyTarget,
 } from '../sk1/fire';
 import { PHASE_FIRE_MODE, fireTargets, phaseOwner } from '../sk1/firePhases';
 import { P as MP, type CasualtyFn, type CheckGroupFn, type FlushFn, type RandomSelectFn } from '../sk1/morale';
-import { FIRST_FIRE, finishDefensiveFire, firstFireIllegal, firstFireLocations, firstFireTargets, firstFireMode, firstFireView, moveState, movingInfo, plausibleShot, recordRofChoice, shotRefusal } from '../sk1/movement';
+import { FIRST_FIRE, finishDefensiveFire, firstFireIllegal, firstFireLocations, firstFireTargets, firstFireMode, firstFireView, moveState, movingInfo, plausibleShot, recordRofChoice, shotRefusal, weaponShotIds } from '../sk1/movement';
 import { hasLos, visibleEnemyAt, isKnownTo, knownEnemyAt, redactUnitLists } from '../sk1/known';
 import {
   T,
@@ -64,7 +65,7 @@ import { isWoodsRoad, smoke58Counters, smoke58Markers, splitHindrance, targetHex
 import { AMMO_NAME, AMMO_OUT, ammoColumn, ammoKinds, ammoOut, ammoStatus, defaultAmmo, isSmokeAmmo, leavesResidual, specialAmmoOf } from './ammo';
 import { caChangeDrm, inCoveredArc, mountLabel, nearestSpine, spineChange } from './arc';
 import { emplacementThDrm, revealGun } from './guns';
-import { T2, caTurnedIllegal, coveredArc, isHidden, isMgOrdnance, ACQ_CLEAR, acqCandidates, acquisitionOf, allOrdnanceHeldBy, ordnanceOf, shotWeaponOf } from './status';
+import { T2, caTurnedIllegal, coveredArc, isHidden, isMgOrdnance, ACQ_CLEAR, acqClearOf, acqCandidates, acquisitionOf, allOrdnanceHeldBy, ordnanceOf, shotWeaponOf } from './status';
 import { drNeeded, noteOriginalDr } from '../common/dice';
 
 /*
@@ -106,6 +107,12 @@ export interface OrdnanceShot {
    * MG at full FP"; ASLRB A9.12, A9.61): without one a lone SMC's MG never fires as ordnance (its FP would be halved).
    */
   helper?: PieceId;
+  /**
+   * Full ASL: a heroic lone SMC fires his mortar ≤ 82mm as a hero, as a crew-served weapon fired by an enemy crew (ASLRB
+   * A15.23: Non-Qualified Use penalties, its Covered Arc, Multiple ROF less one), rather than as a light mortar (A21.13 EXC,
+   * C9.2), which a lone SMC may always do. Offered only where `'ordnance.heroChoice'` says so.
+   */
+  asHero?: true;
 }
 
 /** Everything the To Hit queries need to know about a shot. */
@@ -135,6 +142,8 @@ export interface ShotCtx {
   losBlind?: boolean;
   nonQualified: boolean;
   captured: boolean;
+  /** A mortar ≤ 82mm fired by a lone SMC as if it were a light mortar (`'ordnance.asLightMortar'`; ASLRB A21.13, C9.2). */
+  asLightMortar?: true;
   /** The ammunition the shot uses. */
   ammo: AmmoKind;
   /** A vehicle's Main Armament firing (SK3): the vehicle piece. */
@@ -254,6 +263,23 @@ declare module '@asl/engine' {
      */
     'gun.smcMans': { ctx: { gun: PieceId; unit: PieceId }; value: boolean };
     /**
+     * Whether a second SMC (`OrdnanceShot.helper`) may fire `weapon`, other than an Infantry MG fired To Kill (SK1/SK4 4.1,
+     * always allowed and judged by `mgHalvedFp`), with the SMC possessing it: full ASL a crew-served Gun ("Two or more SMC may
+     * fire a crew-served weapon as a non-qualified MMC", ASLRB A21.13), the module judging the helper. False otherwise.
+     */
+    'ordnance.twoSmc': { ctx: { weapon: PieceId }; value: boolean };
+    /**
+     * Whether the SMC possessing `weapon` fires it with no `helper` as if it were a light mortar: full ASL, "a lone SMC may fire
+     * a mortar ≤ 82mm as if it were a light mortar" (ASLRB A21.13 EXC, C9.2): no Non-Qualified Use penalty, no Covered Arc,
+     * no Multiple ROF. Never in the Starter Kit.
+     */
+    'ordnance.asLightMortar': { ctx: { weapon: PieceId; helper?: PieceId; asHero?: true }; value: boolean };
+    /**
+     * Whether the SMC possessing `weapon` may choose to fire it as a hero (`OrdnanceShot.asHero`) instead of as a light mortar:
+     * full ASL, a heroic SMC with a mortar ≤ 82mm (ASLRB A15.23, A21.13). Never in the Starter Kit.
+     */
+    'ordnance.heroChoice': { ctx: { weapon: PieceId }; value: boolean };
+    /**
      * Why `weapon` may not fire at all in `mode`, whatever the target, beyond the Starter Kit's checks (`ordnanceWeaponIllegal`):
      * none in the Starter Kit. Full ASL: a hero's limits (ASLRB A15.23).
      */
@@ -325,6 +351,7 @@ export function shotContext(env: QueryEnv, shot: OrdnanceShot, mode: FireMode, s
   const los = env.query('los.trace', { from: loc, to: shot.target }, { clear: true, hindrance: 0, parts: [] });
   const manner = env.state.pieces[firer];
   const targetVehicle = shot.targetType === 'VTT' ? (shot.targetUnit ?? vttTargetAt(env, shot.target, side, opts.moving)) : undefined;
+  const asLight = env.query('ordnance.asLightMortar', { weapon: g.id, ...(shot.helper !== undefined ? { helper: shot.helper } : {}), ...(shot.asHero ? { asHero: true as const } : {}) }, false);
   return {
     shot,
     side,
@@ -342,7 +369,8 @@ export function shotContext(env: QueryEnv, shot: OrdnanceShot, mode: FireMode, s
     hindrance: los.hindrance,
     ...(targetHexHindrance(los, hexOfLoc(shot.target)) ? { targetHindrance: targetHexHindrance(los, hexOfLoc(shot.target))! } : {}),
     // Any squad, HS or SMC fires a Light Mortar with no detriment (SK4 4.5); a vehicle's crew mans its own MA.
-    nonQualified: !def.light && !def.vehicle && (!manner || mmc(env, manner)?.kind !== 'crew'),
+    nonQualified: !def.light && !def.vehicle && !asLight && (!manner || mmc(env, manner)?.kind !== 'crew'),
+    ...(asLight ? { asLightMortar: true as const } : {}),
     // A special rule may let some units fire a captured weapon without the penalties (S27 SSR 3).
     captured: isCaptured(env, g) && !capturedUseExempt(env, g.id, firer),
     // Against a vehicle the natural round is AP (SK4 6.2); HE where the weapon has no AP.
@@ -414,6 +442,15 @@ function shotTargets(env: QueryEnv, side: SideId, target: HexId, moving?: PieceI
     .map((p) => p.id)
     .sort();
 }
+
+/**
+ * Whether a shot of this Target Type and ammunition gives each concealed unit at a Location with Known units its own To
+ * Hit number, Case K's +2 (A12.13, A12.121 EX): the Infantry Target Type, and the Area Target Type (C3.331: "All other TH
+ * DRM apply ... in the normal manner vs each applicable target"; its EX hits the Known squads once the DR is "low enough
+ * to hit the concealed squad"); never SMOKE/WP, where Case K applies only when no unit there is Known (C6.2 EXC), nor the
+ * Vehicle Target Type, whose hit reaches its one vehicle.
+ */
+export const caseKPerUnit = (targetType: string, ammo: AmmoKind): boolean => targetType === 'ITT' || (targetType === 'ATT' && !isSmokeAmmo(ammo));
 
 /**
  * A Panzerfaust hit on Infantry affects one unit in the hex (SK4 4.4.2): the one the firer named when it
@@ -525,6 +562,22 @@ function otherWeaponUsed(env: QueryEnv, manner: Piece, g: Piece, light: boolean,
   return null;
 }
 
+/**
+ * Why `weapon` may not attack the moving stack again now, in Defensive First Fire, or null: no more attacks in the stack's
+ * Location than the MF/MP it spent there (SK1 3.3.1; ASLRB A8.1, A8.3). A weapon that kept Rate of Fire may fire again,
+ * but only once the stack has spent another MF there; a stack that ends its move with MF left offers no new one. The shot
+ * composer and the wheel grey a Gun or Mortar with this reason rather than offer a shot the Defensive First Fire refuses.
+ */
+export function ordnanceShotLimit(env: QueryEnv, weapon: PieceId, director?: PieceId): string | null {
+  const ms = moveState(env);
+  if (!ms || !ms.hex) return null;
+  for (const id of [...weaponShotIds(env, weapon), ...(director !== undefined ? [director] : [])]) {
+    const again = shotRefusal(env, ms, id);
+    if (again) return again;
+  }
+  return null;
+}
+
 export function ordnanceWeaponIllegal(env: QueryEnv, weapon: PieceId, mode: FireMode, side: SideId): string | null {
   const g = env.state.pieces[weapon];
   const def = g ? shotWeaponOf(env, g) : null;
@@ -582,6 +635,9 @@ function mgHalvedFp(env: QueryEnv, manner: Piece, mode: FireMode, side: SideId, 
 }
 
 function ordnanceIllegal(env: QueryEnv, shot: OrdnanceShot, mode: FireMode, side: SideId, moving?: PieceId[]): string | null {
+  // No shot at a Location holding only the firer's own units, the Area Target Type included (ASLRB A7.4, C3.33).
+  const ownOnly = friendlyOnlyTarget(env, shot.target, side);
+  if (ownOnly) return ownOnly;
   const g = env.state.pieces[shot.weapon];
   const def = g ? shotWeaponOf(env, g) : null;
   if (!g || !def) return 'Not a Gun';
@@ -641,9 +697,11 @@ function ordnanceIllegal(env: QueryEnv, shot: OrdnanceShot, mode: FireMode, side
   if (isMgOrdnance(def)) {
     const halved = mgHalvedFp(env, manner, mode, side, g.id, shot.helper ?? null);
     if (halved) return halved;
-  } else if (shot.helper !== undefined) return 'Only a SMC\'s MG is fired by two SMC (SK1 4.1)';
-  if (shot.helper !== undefined && shot.director === shot.helper) return `${shot.helper} fires the MG and so cannot direct it (SK1 4.0)`;
-  if (def.light) {
+  } else if (shot.helper !== undefined && !env.query('ordnance.twoSmc', { weapon: g.id }, false)) return 'Only a SMC\'s MG is fired by two SMC (SK1 4.1)';
+  if (shot.asHero && !env.query('ordnance.heroChoice', { weapon: g.id }, false)) return 'Only a hero possessing a mortar of 82mm or less chooses to fire it as a hero rather than as a light mortar (ASLRB A15.23, A21.13)';
+  if (shot.helper !== undefined && shot.director === shot.helper) return `${shot.helper} fires the ${isMgOrdnance(def) ? 'MG' : what} and so cannot direct it (SK1 4.0)`;
+  // A mortar ≤ 82mm fired by a lone SMC as a light mortar is treated as a SW: no Covered Arc (ASLRB A21.13, C9.2).
+  if (def.light || sc.asLightMortar) {
     // A SW has no Covered Arc (SK4 4.5).
     if (shot.ca !== undefined) return `A ${def.type === 'MTR' ? 'Light Mortar' : def.type} has no Covered Arc`;
   } else if (shot.ca !== undefined) {
@@ -693,6 +751,8 @@ function ordnanceIllegal(env: QueryEnv, shot: OrdnanceShot, mode: FireMode, side
   if (g.tags[T2.intensive]) return 'The Gun has used Intensive Fire this Player Turn';
   if (shot.intensive) {
     if (def.light) return 'A SW cannot use Intensive Fire';
+    // "As if it were a light mortar" (ASLRB A21.13 EXC): a light mortar is a SW (C9.2), and a SW has no Intensive Fire.
+    if (sc.asLightMortar) return 'A mortar fired as a light mortar is a SW: no Intensive Fire (ASLRB A21.13, C9.2)';
     if (sc.def.noIntensive) return 'This Gun may not use Intensive Fire ("No IF" on the counter)';
     if (!marker || marker === 'opp') return 'Intensive Fire is only possible after the Gun has fired and lost ROF';
     // "Intensive Fire cannot be used during the AFPh except by an Opportunity Firer" (ASLRB C5.6, A7.25).
@@ -814,6 +874,8 @@ export function ifeDeclaration(env: QueryEnv, shot: OrdnanceShot, sc: ShotCtx): 
     sw: [shot.weapon],
     target: shot.target,
     ...(sc.spines > 0 ? { caChange: { weapon: shot.weapon, spines: sc.spines, mount: sc.def.mount } } : {}),
+    // Full ASL: the second SMC firing a SMC's crew-served Gun with him fires its IFE too, and so uses a SW (ASLRB A21.13).
+    ...(shot.helper !== undefined && env.query('ordnance.twoSmc', { weapon: shot.weapon }, false) ? { mgHelpers: { [shot.weapon]: shot.helper } } : {}),
   };
 }
 
@@ -883,7 +945,7 @@ function fireOrdnance(ctx: Ctx, shot: OrdnanceShot, mode: FireMode, opts: { movi
     const decl = ifeDeclaration(ctx, shot, sc);
     const out = ctx.proc<ResolveFireFn>(FP.resolve)(ctx, decl, mode, opts);
     // IFE loses whatever acquisition the Gun had (SK4 6.8, 6.10).
-    setTags(ctx, g.id, { ...ACQ_CLEAR, [T2.firedNonSmoke]: true });
+    setTags(ctx, g.id, { ...acqClearOf(pieceOf(ctx, g.id)), [T2.firedNonSmoke]: true });
     return {
       hit: out.column !== null,
       ch: false,
@@ -918,13 +980,17 @@ function fireOrdnance(ctx: Ctx, shot: OrdnanceShot, mode: FireMode, opts: { movi
   // TEM, A12.2) is applied, and told of, only when it decides the hit or the Critical Hit, the concealed units' own Case K
   // number included where one is reported (A12.13); otherwise the shot is resolved with the visible DRM, which gives the
   // same outcome.
-  const kPresent = !blind && shot.targetType === 'ITT' && ctx.query('ordnance.caseK', { sc, targets: [] }, { present: false, units: [] }).present;
+  const perTypeK = !blind && caseKPerUnit(shot.targetType, sc.ammo);
+  // On the Area/Vehicle Target Type or a LATW table a Critical Hit is an Original 2 (C3.7): it reaches the concealed units
+  // whenever their number is met too.
+  const chByOriginal = shot.targetType === 'ATT' || shot.targetType === 'VTT' || !!sc.def.latw;
+  const kPresent = perTypeK && ctx.query('ordnance.caseK', { sc, targets: [] }, { present: false, units: [] }).present;
   const hitWith = (drm: number) => {
     const f = original + drm + extra;
     const h = f <= thn.th;
     const c = h && thn.ch > 0 && (shot.targetType === 'ATT' || shot.targetType === 'VTT' || sc.def.latw ? original === 2 : f <= thn.ch);
     const k = kPresent && h && f + 2 <= thn.th;
-    return { hit: h, ch: c, k, kCh: k && c && (sc.def.latw ? true : f + 2 <= thn.ch) };
+    return { hit: h, ch: c, k, kCh: k && c && (chByOriginal ? true : f + 2 <= thn.ch) };
   };
   fullDrmRes = ctx.proc<OrdnanceSecretDecidedFn>(OP.secretDecided)(ctx, sc, fullDrmRes, (v) => JSON.stringify(hitWith(v)));
   const shownRes = withoutSecrets(fullDrmRes);
@@ -964,9 +1030,9 @@ function fireOrdnance(ctx: Ctx, shot: OrdnanceShot, mode: FireMode, opts: { movi
   // A12.13: "any attack capable of affecting both types must be resolved once for each type, using a different ... To Hit
   // Numbers for ordnance but the same DR": the concealed units are hit only if the DR also meets the number with Case K's +2
   // (A12.121 EX), and critically only if it meets that Critical Hit number.
-  const caseK = !blind && shot.targetType === 'ITT' ? ctx.query('ordnance.caseK', { sc, targets }, { present: false, units: [] }) : { present: false, units: [] };
+  const caseK = perTypeK ? ctx.query('ordnance.caseK', { sc, targets }, { present: false, units: [] }) : { present: false, units: [] };
   const kHit = hit && final + 2 <= thn.th;
-  const kCh = kHit && ch && (sc.def.latw ? true : final + 2 <= thn.ch);
+  const kCh = kHit && ch && (chByOriginal ? true : final + 2 <= thn.ch);
   const hitTargets = caseK.units.length && !kHit ? targets.filter((u) => !caseK.units.includes(u)) : targets;
   // C8.9: a Gun that never had the Special Ammunition has not fired, so it stays hidden; otherwise it is revealed now.
   if (hipShot === 'afterAmmo' && depletion !== 'never' && isHidden(pieceOf(ctx, g.id))) revealGun(ctx, g.id, 'fire');
@@ -975,6 +1041,11 @@ function fireOrdnance(ctx: Ctx, shot: OrdnanceShot, mode: FireMode, opts: { movi
     weapon: g.id,
     firer: sc.firer,
     ...(shot.director !== undefined ? { director: shot.director } : {}),
+    // Full ASL: the second SMC firing a crew-served weapon with its SMC possessor, or a lone SMC's mortar fired as a light
+    // mortar (ASLRB A21.13, C9.2); never in the Starter Kit.
+    ...(shot.helper !== undefined && ctx.query('ordnance.twoSmc', { weapon: g.id }, false) ? { helper: shot.helper } : {}),
+    ...(sc.asLightMortar ? { asLightMortar: true } : {}),
+    ...(shot.asHero ? { asHero: true } : {}),
     from: sc.hex,
     mode,
     target: shot.target,
@@ -1048,16 +1119,21 @@ function fireOrdnance(ctx: Ctx, shot: OrdnanceShot, mode: FireMode, opts: { movi
   const survivors = targets.filter((u) => ctx.state.pieces[u] && ctx.state.pieces[u].loc.kind !== 'eliminated' && ctx.state.pieces[u].tags['wreck'] !== true && (shot.targetType === 'ATT' || isKnownTo(ctx, ctx.state.pieces[u]!, side)));
   const allKilled = targets.length > 0 && targets.every((u) => !ctx.state.pieces[u] || ctx.state.pieces[u].loc.kind === 'eliminated' || ctx.state.pieces[u].tags['wreck'] === true);
   const acquires = ctx.query('ordnance.acquires', sc, true);
+  // What the Gun holds now (the hit's own IFT attack may have cleared it): only a held acquisition is lost.
+  const loseAcq = (): void => {
+    const now = ctx.state.pieces[g.id];
+    if (now && Object.keys(acqClearOf(now)).length) setTags(ctx, g.id, ACQ_CLEAR);
+  };
   // A blocked shot acquires nothing; it keeps an acquisition of that same target and loses any other (6.10).
   if (blind) {
-    if (g.tags[T2.acqHex] !== shot.target) setTags(ctx, g.id, ACQ_CLEAR);
+    if (g.tags[T2.acqHex] !== shot.target) loseAcq();
   } else if (acquires && !malfunctioned && !removed && !isSmokeAmmo(ammo) && !isLatw(sc.def) && !isMgOrdnance(sc.def) && (shot.targetType === 'ATT' || survivors.length > 0 || allKilled)) {
     // A Vehicle Target Type acquisition is the ½" counter on the vehicle, like the Infantry Target Type's.
     const type = shot.targetType === 'ATT' ? 'ATT' : 'ITT';
     const units = type === 'ATT' ? [] : survivors;
     setTags(ctx, g.id, { [T2.acq]: type, [T2.acqHex]: shot.target, [T2.acqUnits]: units.join(','), [T2.acqLevel]: acqLevel });
     ctx.emit('sk2.acquired', { weapon: g.id, hex: shot.target, type, units, level: acqLevel });
-  } else setTags(ctx, g.id, ACQ_CLEAR);
+  } else loseAcq();
   // Its manning Infantry has attacked this target: any other weapon it holds loses an acquisition of a different one
   // (SK4 6.10 "until the Weapon or its manning Infantry ... attacks a different target"). A squad with two mortars
   // never keeps acquisitions on two targets.
@@ -1257,13 +1333,28 @@ export function simpleShots(env: QueryEnv, side: SideId, targets: HexId[], mode:
     const def = ordnanceOf(env, g)!;
     const hex = hexOf(env.state, g);
     if (!hex) continue;
-    for (const t of targets) {
+    // Full ASL: a crew-served Gun of a SMC fired with each other friendly SMC of his Location (ASLRB A21.13); none otherwise.
+    const holder = g.loc.kind === 'held' ? env.state.pieces[g.loc.by] : undefined;
+    const helpers: (PieceId | undefined)[] = [
+      undefined,
+      ...(holder && env.query('ordnance.twoSmc', { weapon: g.id }, false)
+        ? personnelAt(env, locOf(env.state, holder) ?? hex, side)
+            .filter((p) => p.id !== holder.id && smc(env, p))
+            .map((p) => p.id)
+            .sort()
+        : []),
+    ];
+    // Full ASL: a hero's mortar ≤ 82mm fired by him as a hero, beside the light mortar way (ASLRB A15.23, A21.13).
+    const ways: { helper?: PieceId; asHero?: true }[] = [...helpers.map((h) => (h === undefined ? {} : { helper: h })), ...(holder && env.query('ordnance.heroChoice', { weapon: g.id }, false) ? [{ asHero: true as const }] : [])];
+    for (const t of targets) for (const way of ways) {
+      const { helper, asHero } = way;
       const th = map.hex(hexOfLoc(t));
       if (!th) continue;
       const vehicleThere = !!vttTargetAt(env, t, side);
       if (t === hex && !vehicleThere) continue;
-      // A Light Mortar has no Covered Arc: every hex is covered.
-      const covered = !!def.light || inCoveredArc(map.hex(hex)!.cube, coveredArc(g), th.cube);
+      // A Light Mortar has no Covered Arc: every hex is covered; so for a mortar ≤ 82mm a lone SMC fires as one (A21.13).
+      const asLight = helper === undefined && !asHero && env.query('ordnance.asLightMortar', { weapon: g.id }, false);
+      const covered = !!def.light || asLight || inCoveredArc(map.hex(hex)!.cube, coveredArc(g), th.cube);
       const near = covered ? null : nearestSpine(map.hex(hex)!.cube, coveredArc(g), th.cube);
       if (!covered && near === null) continue;
       const ca = near ?? undefined;
@@ -1295,6 +1386,8 @@ export function simpleShots(env: QueryEnv, side: SideId, targets: HexId[], mode:
                 ...(intensive ? { intensive } : {}),
                 ...(ammo ? { ammo } : {}),
                 ...(backblast !== undefined ? { backblast } : {}),
+                ...(helper !== undefined ? { helper } : {}),
+                ...(asHero ? { asHero } : {}),
               };
               if (targetType === 'IFE' && intensive) continue;
               // IFE marked First (Final) Fire fires again like a MG, as Subsequent First Fire (FPF), not as Intensive Fire
@@ -1325,6 +1418,12 @@ export const ordnanceModule: RuleModule = {
   install(r) {
     r.event<{
       weapon: PieceId; firer: PieceId; director?: PieceId; mode: FireMode; target: HexId; targetType: TargetType; range: number;
+      /** Full ASL: the second SMC firing a SMC's crew-served weapon with him (ASLRB A21.13). */
+      helper?: PieceId;
+      /** Full ASL: a lone SMC's mortar <= 82mm fired as if a light mortar (ASLRB C9.2). */
+      asLightMortar?: true;
+      /** Full ASL: a hero's mortar <= 82mm fired by him as a hero, not as a light mortar (ASLRB A15.23). */
+      asHero?: true;
       /** The hex fired from (since 2026-10-27), so the shot's LOS can be shown again later. */
       from?: HexId;
       th: number; red: boolean; ch: number; dr: [number, number]; drm: number; explain: { id: string; label?: string }[];
@@ -1464,6 +1563,8 @@ export const ordnanceModule: RuleModule = {
         let rof = sc.def.rof ?? 0;
         // A Light Mortar fired by a lone SMC has no ROF; two SMC fire it with no detriment (SK4 4.5).
         if (sc.def.light && smc(env, pieceOf(env, sc.firer)) && !otherSmcHelps(env, sc)) return 0;
+        // A mortar ≤ 82mm fired by a lone SMC as if it were a light mortar loses its Multiple ROF (ASLRB A21.13, C9.2).
+        if (sc.asLightMortar) return 0;
         if (sc.captured) rof -= 1;
         if (sc.nonQualified) rof -= 1;
         if (sc.spines > 0 && sc.def.mount === 'NT' && sc.def.type !== 'MTR') rof -= 1;
@@ -1489,7 +1590,7 @@ export const ordnanceModule: RuleModule = {
       query: 'ordnance.breakdown',
       layer: 0,
       apply(_v, sc, env) {
-        let b = env.query('sw.breakdown', { sw: sc.weapon, user: sc.firer }, 12) ?? 12;
+        let b = env.query('sw.breakdown', { sw: sc.weapon, user: sc.firer, ...(sc.asLightMortar ? { lightMortar: true } : {}) }, 12) ?? 12;
         if (sc.shot.intensive) b -= 2;
         return b;
       },
@@ -1500,7 +1601,7 @@ export const ordnanceModule: RuleModule = {
       query: 'sw.breakdown',
       ref: 'SK4 3.2.4',
       label: '-2 Non-Qualified Use',
-      when: ({ sw: id, user }, env) => !!gun(env, pieceOf(env, id)) && !!user && mmc(env, pieceOf(env, user))?.kind !== 'crew',
+      when: ({ sw: id, user, lightMortar }, env) => !lightMortar && !!gun(env, pieceOf(env, id)) && !!user && mmc(env, pieceOf(env, user))?.kind !== 'crew',
       apply: (v) => (v === null ? v : v - 2),
     });
     // IFE use lowers the ROF by one (SK4 6.8); the IFT path reads `sw.rof`, the To Hit path `ordnance.rof`.
@@ -1870,13 +1971,13 @@ export const ordnanceModule: RuleModule = {
       const view = firstFireView(ctx, ms, a.shot.target) ?? ms;
       const mode = gunFirstFireMode(ctx, a.shot);
       const targets = firstFireTargets(ctx, view);
+      // Who held the weapon as it fired, whatever becomes of it in the shot.
+      const counted = weaponShotIds(ctx, a.shot.weapon);
       const out = ctx.proc<OrdnanceFireFn>(OP.fire)(ctx, a.shot, mode, { moving: targets, movingInfo: movingInfo(ctx, view) });
-      const g = ctx.state.pieces[a.shot.weapon];
-      const firer = g && g.loc.kind === 'held' ? g.loc.by : a.shot.weapon;
       recordRofChoice(ctx, a.shot.target, [a.shot.weapon], out.rofResidual !== undefined ? [{ sws: [a.shot.weapon], residual: out.rofResidual }] : undefined);
       // A Gun that never had the Special Ammo has not fired (SK4 6.2), so the shot does not count
       // against this location: it may fire again here with other ammo.
-      finishDefensiveFire(ctx, out.noAmmo ? [] : [a.shot.weapon, firer, ...(a.shot.director !== undefined ? [a.shot.director] : [])]);
+      finishDefensiveFire(ctx, out.noAmmo ? [] : [...counted, ...(a.shot.director !== undefined ? [a.shot.director] : [])]);
     }
 
     function defShotIllegal(env: QueryEnv, shot: OrdnanceShot, side: SideId): string | null {
@@ -1897,9 +1998,7 @@ export const ordnanceModule: RuleModule = {
       if (mode === 'fpf') return 'A Gun marked Final Fire cannot fire again';
       const why = env.query('ordnance.illegal', { shot, mode, side, moving: firstFireTargets(env, ms) }, null);
       if (why) return why;
-      const g = pieceOf(env, shot.weapon);
-      const firer = g.loc.kind === 'held' ? g.loc.by : g.id;
-      for (const id of [g.id, firer, ...(shot.director !== undefined ? [shot.director] : [])]) {
+      for (const id of [...weaponShotIds(env, shot.weapon), ...(shot.director !== undefined ? [shot.director] : [])]) {
         const again = shotRefusal(env, ms, id);
         if (again) return again;
       }

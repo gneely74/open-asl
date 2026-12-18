@@ -1467,5 +1467,67 @@ export const ASL_TESTBED_LATE_WAR_SCENARIO: ScenarioDef = {
   ],
 };
 
+/**
+ * T27 Full ASL Test Bed: Victory and capture (ASLRB A26.211-A26.23, A20.53, A21.13). T1's board, forces and setup areas
+ * (the Russians on/between hexrows C and P, the Germans on/between S and GG), the Germans moving first. Each side adds
+ * an AFV, two crews with an AT Gun and a mortar of 81/82mm, and a leader (the Germans a second 8-0, so two SMC can man a
+ * Gun, A21.13). The Germans must exit VP off the west edge, prisoners leaving with their Guard counting (A26.23), while
+ * keeping their Casualty VP losses low, captured German Guns counting (A26.222): the German VP tally is Exit VP and the
+ * Russian one Casualty VP. Russian units set up in P1 begin play as prisoners of a German unit set up in S1, and those set
+ * up in P10 of one set up in GG10 (on the German Friendly Board Edge, the east edge, A20.53), so an exit or an escort with
+ * prisoners needs no Close Combat first. The Russians have two "?" and one squad HIP, for Control by hidden units and
+ * Dummies at the end of the scenario (A26.15).
+ */
+export const ASL_TESTBED_VICTORY_SCENARIO: ScenarioDef = {
+  ...ASL_TESTBED_SCENARIO,
+  id: 'asl-testbed-victory',
+  number: 'T27',
+  title: 'T27 Full ASL Test Bed: Victory and capture',
+  notes: [
+    'Development test bed for the Full ASL rules: not a historical scenario, and not balanced.',
+    'Victory Points (A26.21-A26.213): a squad or crew two, a HS one, a leader one plus one per negative leadership modifier, a non-vehicular Gun two (even dismantled), a vehicle one plus one for a MA not malfunctioned or disabled, plus one per multiple of five of its strongest AF (FRU), plus two for its inherent crew. Capture (A26.222): a Gun Recovered by the enemy is captured, its CVP to the captor at once, lost if its owner Recovers it back, double at the end of the scenario; destroyed while captured, the captor keeps its normal CVP. A captured crew is two CVP by side record (A20.5).',
+    'Exit with prisoners (A26.23, A20.53): prisoners leaving the map with their Guard through the exit area are Exit VP of the captor, normal during play and double at the end. A Guard with prisoners on a hex of its Friendly Board Edge may escort them off the map in its MPh or APh: it is not eliminated, and its prisoners stay captured (their CVP double at the end).',
+  ],
+  forces: ASL_TESTBED_SCENARIO.forces.map((f) =>
+    f.side === 'ru'
+      ? { ...f, units: [...f.units, { def: 'ru.L81', count: 1 }, { def: 'ru.228c', count: 1, withSw: ['ru.AT45L'] }, { def: 'ru.228c', count: 1, withSw: ['ru.MTR82s'] }, { def: 'ru.T34M41', count: 1 }], concealment: 2 }
+      : { ...f, units: [...f.units, { def: 'ge.L80', count: 1 }, { def: 'ge.228c', count: 1, withSw: ['ge.AT50L'] }, { def: 'ge.228c', count: 1, withSw: ['ge.MTR81s'] }, { def: 'ge.pzivf2', count: 1 }, { def: 'ge.228c', count: 1, withSw: ['ge.AA20L4'] }] },
+  ),
+  victoryText:
+    'The Germans win at game end if they have amassed at least 12 Exit VP off the west edge, prisoners exited with their Guard counting (A26.23), provided they have lost fewer than 15 Casualty VP, a German Gun captured by the Russians counting (A26.222). Otherwise the Russians win.',
+  victory: [
+    {
+      kind: 'all',
+      side: 'ge',
+      of: [
+        { kind: 'exitVp', side: 'ge', edge: 'W', vp: 12 },
+        { kind: 'cvpBelow', side: 'ge', cvp: 15 },
+      ],
+    },
+  ],
+  ssr: [
+    {
+      module: 'set-up-prisoners',
+      params: { side: 'ru', hexes: ['uP1'], guardHex: 'uS1', rule: 'SSR 1' },
+      text: 'Russian units set up in P1 begin play as prisoners (A20.5) of a German unit set up in S1.',
+    },
+    {
+      module: 'set-up-prisoners',
+      params: { side: 'ru', hexes: ['uP10'], guardHex: 'uGG10', rule: 'SSR 2' },
+      text: 'Russian units set up in P10 begin play as prisoners (A20.5) of a German unit set up in GG10, on the German Friendly Board Edge (A20.53).',
+    },
+    {
+      module: 'hidden-units',
+      params: { side: 'ru', quota: 1, notOpenGround: true, rule: 'SSR 3' },
+      text: 'One Russian squad (or its equivalent) may set up using HIP (A12.3) in a hex that is not Open Ground.',
+    },
+    {
+      module: 'heroic',
+      params: { side: 'ge', hexes: ['uV6'], rule: 'SSR 4' },
+      text: 'A German leader set up in V6 is heroic (A15.21), marked with a Hero counter.',
+    },
+  ],
+};
+
 /** The scenarios that play under the Full ASL ruleset. */
-export const ASL_SCENARIOS: ScenarioDef[] = [ASL_TESTBED_SCENARIO, ASL_TESTBED_FIRE_SCENARIO, ASL_TESTBED_MINES_SCENARIO, ASL_TESTBED_PILLBOX_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, ASL_TESTBED_DEPLOY_SCENARIO, ASL_TESTBED_MOVEMENT_SCENARIO, ASL_TESTBED_STACKING_SCENARIO, ASL_TESTBED_BRITISH_SCENARIO, ASL_TESTBED_MORALE_SCENARIO, ASL_TESTBED_CC_SCENARIO, ASL_TESTBED_PRISONERS_SCENARIO, ASL_TESTBED_HOB_SCENARIO, ASL_TESTBED_INTEGRITY_SCENARIO, ASL_TESTBED_CONCEALMENT_SCENARIO, ASL_TESTBED_SEARCH_SCENARIO, ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, ASL_TESTBED_FLAME_SCENARIO, ASL_TESTBED_DEMOLITION_SCENARIO, ASL_TESTBED_CHAPTERS_BC_SCENARIO, ASL_TESTBED_CHAPTER_D_SCENARIO, ASL_TESTBED_CHAPTERS_AD_SCENARIO, ASL_TESTBED_CHAPTERS_EFG_SCENARIO, ASL_TESTBED_RUSSIANS_SCENARIO, ASL_TESTBED_COMMONWEALTH_SCENARIO, ASL_TESTBED_LATE_WAR_SCENARIO];
+export const ASL_SCENARIOS: ScenarioDef[] = [ASL_TESTBED_SCENARIO, ASL_TESTBED_FIRE_SCENARIO, ASL_TESTBED_MINES_SCENARIO, ASL_TESTBED_PILLBOX_SCENARIO, ASL_TESTBED_VEHICLES_SCENARIO, ASL_TESTBED_DEPLOY_SCENARIO, ASL_TESTBED_MOVEMENT_SCENARIO, ASL_TESTBED_STACKING_SCENARIO, ASL_TESTBED_BRITISH_SCENARIO, ASL_TESTBED_MORALE_SCENARIO, ASL_TESTBED_CC_SCENARIO, ASL_TESTBED_PRISONERS_SCENARIO, ASL_TESTBED_HOB_SCENARIO, ASL_TESTBED_INTEGRITY_SCENARIO, ASL_TESTBED_CONCEALMENT_SCENARIO, ASL_TESTBED_SEARCH_SCENARIO, ASL_TESTBED_CONCEALMENT_VEHICLES_SCENARIO, ASL_TESTBED_FLAME_SCENARIO, ASL_TESTBED_DEMOLITION_SCENARIO, ASL_TESTBED_CHAPTERS_BC_SCENARIO, ASL_TESTBED_CHAPTER_D_SCENARIO, ASL_TESTBED_CHAPTERS_AD_SCENARIO, ASL_TESTBED_CHAPTERS_EFG_SCENARIO, ASL_TESTBED_RUSSIANS_SCENARIO, ASL_TESTBED_COMMONWEALTH_SCENARIO, ASL_TESTBED_LATE_WAR_SCENARIO, ASL_TESTBED_VICTORY_SCENARIO];

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Decision, GameState, HexId, LoggedEvent, PieceId, QueryEnv, SideId } from '@asl/engine';
-import { CC_OUTCOME_MS, CZ_WINDOW, DICE_BEAT_MS, DICE_REVEAL_MS, PHASE_EVENTS, SNIPER_CHOICE_DECISION, ccRollOrPromotion, isCcRoll, rollBeatMs, SNIPER_REPOSITION_DECISION, czWindowData, defOf, moveState, banzaiState, type IftResult, type Statics, isVisibleTo, hexOfLoc } from '@asl/rules';
+import { CC_OUTCOME_MS, CZ_WINDOW, DICE_BEAT_MS, DICE_REVEAL_MS, PHASE_EVENTS, SNIPER_CHOICE_DECISION, ccRollOrPromotion, isCcRoll, rollBeatMs, SNIPER_REPOSITION_DECISION, czWindowData, defOf, moveState, banzaiState, type IftResult, type Statics, isVisibleTo, hexOfLoc, isCz } from '@asl/rules';
 import { playSfx } from '../audio/engine';
 import type { SfxName, SfxParams } from '../audio/sfx';
 import { mgSound, ordnanceSound, vehicleMoveSound } from '../audio/weapons';
@@ -1133,6 +1133,8 @@ export function useGameFx(env: QueryEnv, log: LoggedEvent[], decision: Decision 
           const pc = state.pieces[id];
           faceAt(id).dead = true;
           face(id, 'eliminated');
+          // A "?" taken off the board is no casualty (ASLRB A12.11): no ELIMINATED text, no kill sound, no chip on the DR's card.
+          if (pc && isCz(pc)) break;
           if (pc && pc.loc.kind === 'eliminated' && (pc.defId.includes('.L') || !/sw/.test(id))) {
             unitText(id, 'ELIMINATED', 0xff3b30, true, 'hit.kia');
             affected(id, 'eliminated', 'bad');

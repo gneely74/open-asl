@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Action, Decision, HexId, QueryEnv, SideId } from '@asl/engine';
-import { ENTRY_GROUPS_DECISION, entryCountsLegal, entryEdgeHexes, entryGroupsIllegal, entryGroupsParams, entryGroupsState, entryHexesFor, statics, type EntryPick } from '@asl/rules';
+import { hasLeftMap, ENTRY_GROUPS_DECISION, entryCountsLegal, entryEdgeHexes, entryGroupsIllegal, entryGroupsParams, entryGroupsState, entryHexesFor, statics, type EntryPick } from '@asl/rules';
 import { counterImage } from '../game/assets';
 import { hexNamer } from '../game/describe';
 
@@ -85,7 +85,7 @@ export function useEntryGroupsPicker({ env, decision, owner, viewer, run, setErr
     if (st && viewer === st.side) {
       const waiting = new Set(
         Object.values(env.state.pieces)
-          .filter((pc) => pc.side === st.side && pc.loc.kind === 'offboard' && !pc.loc.hex && pc.loc.edge !== 'exited' && pc.tags['entryTurn'] !== undefined)
+          .filter((pc) => pc.side === st.side && pc.loc.kind === 'offboard' && !pc.loc.hex && !hasLeftMap(pc) && pc.tags['entryTurn'] !== undefined)
           .map((pc) => statics(env).scenario.forces[pc.tags['force'] as number]?.id),
       );
       for (const x of st.picks) if (waiting.has(x.force)) for (const h of entryHexesFor(env, x.hex)) highlights.set(h, h === x.hex ? 'chosen' : 'near');

@@ -10,6 +10,7 @@ import { T, fireMarker, inMelee, isBroken, isCx, isGoodOrder, isPinned, mmc, pie
 import { T3, crewCanAct, hasStunPlus1, inMotion, isCe, isImmobile, isWreck, stunWord, vehicle, vehicleMgs } from './status';
 import { paatc } from './paatc';
 import { applyVehicleEffect } from './vehicleStatus';
+import { isKnownTo } from '../sk1/known';
 
 /*
  * Infantry against vehicles in and around Close Combat (SK4 3.3.4, 3.8, 3.2.2.1, 3.6):
@@ -25,8 +26,16 @@ import { applyVehicleEffect } from './vehicleStatus';
  *    unit in its hex may only fire at that hex; vehicles are Known Enemy Units for Interdiction.
  */
 
-/** The enemy units in `loc` that confine a firer there to that Location (SK4 3.2.2.1, ASLRB A7.212). */
-export const confiningEnemies = (env: QueryEnv, loc: string, enemy: SideId): Piece[] => unitsAt(env, loc, enemy).filter((p) => env.query('fire.confinesFire', { unit: p.id }, true));
+/**
+ * The enemy units in `loc` that confine a firer there to that Location (SK4 3.2.2.1, ASLRB A7.212): only the Known ones,
+ * "while its own Location is occupied by a Known enemy unit" (A7.212; the SK4 glossary's Known Enemy Unit is an
+ * unconcealed one). An enemy the firer's side cannot see (hidden) or knows only as a "?" (concealed) does not hold it, so
+ * what a seat may fire at never tells it of a unit it cannot see.
+ */
+export const confiningEnemies = (env: QueryEnv, loc: string, enemy: SideId): Piece[] => {
+  const viewer = otherSide(env.state, enemy);
+  return unitsAt(env, loc, enemy).filter((p) => isKnownTo(env, p, viewer) && env.query('fire.confinesFire', { unit: p.id }, true));
+};
 
 declare module '@asl/engine' {
   interface QueryCatalog {

@@ -872,4 +872,57 @@ describe('Rout within the starting building (tester report, 2026-11-03)', () => 
     expect(activeRout(engine.env(done))).toBeFalsy();
     expect(done.pieces['g1']!.loc).toEqual({ kind: 'hex', hex: 'zM8' });
   });
+
+  // SK1 3.6 "Upon reaching the nearest legal woods or building hex ... must stop ... unless the unit can immediately enter
+  // another building or woods hex": another building hex, even of the same building. Board z's stone building
+  // M7-M6-L6-L5: a broken German squad in M7 with Russians beside it in L8 and M8 (other buildings in M5 and K5, and O6-O7
+  // three MF off) routs into M6, a nearest hex of its own building, then into L5, a farther hex of that building.
+  const fromM7 = () =>
+    makeEngine({
+      board: 'z',
+      scenario: { ...RU_VS_GE, firstSide: 'ru' },
+      startPhase: 'RtPh',
+      terrain: {
+        zM7: { terrain: 'building-stone', buildingId: 'z-B31' },
+        zM6: { terrain: 'building-stone', buildingId: 'z-B31' },
+        zL6: { terrain: 'building-stone', buildingId: 'z-B31' },
+        zL5: { terrain: 'building-stone', buildingId: 'z-B31' },
+        zM5: { terrain: 'building-stone', buildingId: 'z-B32' },
+        zK5: { terrain: 'building-stone', buildingId: 'z-B29' },
+        zO6: { terrain: 'building-stone', buildingId: 'z-B37' },
+        zO7: { terrain: 'building-stone', buildingId: 'z-B37' },
+      },
+      pieces: [
+        { id: 'g1', def: 'ge.467', side: 'ge', hex: 'zM7', tags: { broken: true, dm: true } },
+        { id: 'r1', def: 'ru.447', side: 'ru', hex: 'zL8' },
+        { id: 'r2', def: 'ru.447', side: 'ru', hex: 'zM8' },
+      ],
+    });
+
+  it('from M6, a nearest hex of its own building, the rout goes on into L5 of that same building and may end there (SK1 3.6)', () => {
+    const { engine, state: s } = fromM7();
+    const s1 = act(engine, s, stepTo(engine, s, 'ge', 'g1', 'zM6')!).state;
+    expect(stepTargets(engine, s1, 'ge', 'g1')).toContain('zL5');
+    const s2 = act(engine, s1, stepTo(engine, s1, 'ge', 'g1', 'zL5')!).state;
+    expect(s2.pieces['g1']!.loc).toEqual({ kind: 'hex', hex: 'zL5' });
+    expect([...activeRoutEnds(engine.env(s2))!]).toContain('zL5');
+    const stop = engine.legalActions(s2, 'ge').find((a) => a.type === 'rout.stop' && a['unit'] === 'g1');
+    expect(stop).toBeTruthy();
+    const done = act(engine, s2, stop!).state;
+    expect(activeRout(engine.env(done))).toBeFalsy();
+    expect(done.pieces['g1']!.loc).toEqual({ kind: 'hex', hex: 'zL5' });
+  });
+
+  it('stepping on through its own building never binds it to shelter: from M6 it may still rout out, from L5 on into M5 or K5', () => {
+    const { engine, state: s } = fromM7();
+    const m6 = act(engine, s, stepTo(engine, s, 'ge', 'g1', 'zM6')!).state;
+    // Out of the building into Open Ground (SK1 3.6 "may always rout out of a building in which it begins its RtPh").
+    expect(stepTargets(engine, m6, 'ge', 'g1')).toEqual(['zL5', 'zM5', 'zN5', 'zN6']);
+    const l5 = act(engine, m6, stepTo(engine, m6, 'ge', 'g1', 'zL5')!).state;
+    // Two MF left: the other buildings beside L5 (Open Ground would leave it short of any shelter).
+    expect(stepTargets(engine, l5, 'ge', 'g1')).toEqual(['zK5', 'zM5']);
+    const m5 = act(engine, l5, stepTo(engine, l5, 'ge', 'g1', 'zM5')!).state;
+    expect(m5.pieces['g1']!.loc).toEqual({ kind: 'hex', hex: 'zM5' });
+    expect(activeRout(engine.env(m5))).toBeFalsy();
+  });
 });

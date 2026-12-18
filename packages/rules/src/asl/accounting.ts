@@ -3,7 +3,7 @@ import { defOf, isMmcDef, statics } from '../common/pieces';
 import type { MmcDef } from '../common/statics';
 import { P as MP, currentElr, printedElr, type FailMcFn, type UnitFn } from '../sk1/morale';
 import { mmc, pieceOf } from '../sk1/status';
-import { allPrisoners, guardOf, heldCvp, normalCvp } from './prisoners';
+import { allPrisoners, guardOf, normalCvp } from './prisoners';
 
 /**
  * Chapter A accounting rules (ASLRB A19.132, A26.222):
@@ -134,8 +134,8 @@ function isHeldPrisonerOf(env: QueryEnv, p: Piece, side: SideId): boolean {
 }
 
 /**
- * Total Casualty VP for all units of `side` currently held as prisoners under enemy guard (ASLRB A26.222, A20.1):
- * double each prisoner's normal CVP (`2 * normalCvp`). Returns 0 for freed, escaped, or eliminated units.
+ * Scenario-end doubled Casualty VP for all units of `side` currently held as prisoners under enemy guard
+ * (ASLRB A26.222, A20.1): `2 * normalCvp` per prisoner. Returns 0 for freed, escaped, or eliminated units.
  */
 export function prisonerCvp(env: QueryEnv, side: SideId): number {
   let total = 0;
@@ -148,8 +148,8 @@ export function prisonerCvp(env: QueryEnv, side: SideId): number {
 
 export const aslAccountingModule: RuleModule = {
   id: 'asl.accounting',
-  ref: 'ASLRB A19.132, A26.222',
-  summary: 'Underlined-morale ELR ≤ 4 exemption/SSR override (A19.132) and double CVP for prisoners under guard (A26.222).',
+  ref: 'ASLRB A19.132',
+  summary: 'Underlined-morale ELR ≤ 4 exemption/SSR override (A19.132).',
   requires: ['sk1.morale', 'sk1.scenario', 'asl.disruption', 'asl.prisoners'],
   install(r) {
     // A19.132: Underlined-morale MMC are exempt from an OB's ELR ≤ 4 unless an SSR explicitly assigns an ELR ≤ 4.
@@ -209,25 +209,6 @@ export const aslAccountingModule: RuleModule = {
         }
       }
       next!(ctx, unit, failedBy, reason);
-    });
-
-    // A26.222 / A20.1: Prisoners currently under guard count double their normal CVP toward their side's Casualty VP.
-    // Subtract any captured CVP already recorded in the ledger (e.g. 1x at capture, or 2x after GAME_SETTLE_END).
-    r.contribute({
-      id: 'asl.accounting.prisonerCvp',
-      query: 'vp.casualtyExtra',
-      ref: 'ASLRB A26.222, A20.1',
-      layer: Layer.Add,
-      apply(v, { side }, env) {
-        let extra = 0;
-        for (const p of allPrisoners(env)) {
-          if (!isHeldPrisonerOf(env, p, side)) continue;
-          const target = 2 * normalCvp(env, p);
-          const already = heldCvp(env, p.id);
-          if (target > already) extra += target - already;
-        }
-        return v + extra;
-      },
     });
   },
 };

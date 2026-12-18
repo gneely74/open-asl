@@ -28,7 +28,7 @@ import { vehicle } from '../sk3/status';
  *   another Location, an enemy in its Location), or when its hex has no wall hexside left (the roadblock removed).
  * - Vehicles (B9.32, B9.323): a vehicle may claim WA (and must, under B9.323) unless it is eligible for an in-hex TEM of +1
  *   or more; a vehicle subject to the wall TEM is HD to Direct Fire ordnance instead (B9.36, `asl/hullDown.ts`). Its wall
- *   TEM against non-ordnance waits for MG fire at vehicles (A9.6); Bypass WA (B9.32) for VBM.
+ *   TEM against non-ordnance (an IFT attack on its crew) is `asl/roadblocks.ts` (B9.36); Bypass WA (B9.32) waits for VBM.
  * Concealment (B9.324): a claim, voluntary or mandatory, over a hexside a "?" or concealed enemy may hold WA over is
  * contested (`WA_CONTEST`, built by the concealment module). Deluxe ASL per-hexside WA waits for its chapter.
  */

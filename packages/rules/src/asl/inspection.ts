@@ -36,6 +36,14 @@ import { WIND_EXT } from './wind';
  *   demand "verification of action(s) taken", and the rules that judge the action name them.
  */
 
+/**
+ * On an eliminated piece: whether its enemy was told which counter it was as it was eliminated (A12.16), fixed then so a
+ * later step never takes it back from him nor tells him later. Set on elimination, cleared with its other tags when the
+ * piece is eliminated again. Lasting.
+ */
+export const ELIM_SHOWN = 'elimShown';
+const ELIM_SHOWN_EVENT = 'asl.inspection.eliminatedShown';
+
 /** A unit its owner put on top of its stack (A12.16): the highest number in a stack is its top counter. Lasting. */
 export const ON_TOP = 'onTop';
 /** The stand-in tag that marks the counters of a stack the viewer may not inspect (A12.16). */
@@ -272,9 +280,41 @@ function acting(env: QueryEnv, scratch: Map<string, unknown>): Set<PieceId> {
   });
 }
 
+/**
+ * Whether `viewer` may read which counter an eliminated enemy piece was (A12.16): it left a stack in the Location it was
+ * eliminated in (its `lastHex`), and that stack he may not inspect, its counters beneath the top one unshown. Out of the
+ * LOS of all his Good Order ground units he may "only demand verification of action(s) taken": the casualty's CVP, not
+ * its counter. A unit that leaves no unit of its side there that the viewer sees was its own top counter (or, concealed,
+ * lost its "?" as it was eliminated, A12.14) and is named as before; so is a piece eliminated off the map, or while held
+ * or guarded, which keeps no Location.
+ *
+ * The answer is the one given when it was eliminated (`ELIM_SHOWN`): what the enemy was told then he keeps, and what he was
+ * not told no later LOS to that Location tells him, nor the end of the Player Turn, which clears `lastHex`.
+ */
+function eliminatedShownTo(env: QueryEnv, piece: Piece, viewer: SideId | null, memo?: ViewMemo): boolean {
+  if (piece.side === viewer) return true;
+  const fixed = piece.tags[ELIM_SHOWN];
+  if (typeof fixed === 'boolean') return fixed;
+  return eliminatedShownNow(env, piece, viewer, memo);
+}
+
+/** `eliminatedShownTo` as the position now stands, before it is fixed on the piece. */
+function eliminatedShownNow(env: QueryEnv, piece: Piece, viewer: SideId | null, memo?: ViewMemo): boolean {
+  const at = piece.tags['lastHex'] as LocId | undefined;
+  if (!at || piece.side === viewer) return true;
+  const watcher = viewer ?? otherSide(env.state, piece.side);
+  if (!watcher || watcher === piece.side || inspectsLocation(env, watcher, at, memo)) return true;
+  const scratch = scratchOf(env, memo);
+  const stackLeft = cached(scratch, `left:${viewer}:${piece.side}:${at}`, () =>
+    Object.values(env.state.pieces).some((q) => q.side === piece.side && q.loc.kind === 'hex' && locKey(q.loc) === at && isGroundUnit(env, q) && isVisibleTo(env, q, viewer)),
+  );
+  return !stackLeft;
+}
+
 /** Whether `viewer` may inspect a piece (A12.16, A2.9): his own always; an enemy's when its stack is in his LOS after play begins, or when it is the top counter. */
 export function isInspectableBy(env: QueryEnv, piece: Piece, viewer: SideId | null, memo?: ViewMemo): boolean {
   if (piece.defId === UNKNOWN_DEF_ID) return true;
+  if (piece.loc.kind === 'eliminated') return eliminatedShownTo(env, piece, viewer, memo);
   const root = rootOf(env, piece);
   if (root.side === viewer || root.loc.kind !== 'hex' || isWreck(env, root)) return true;
   return stackView(env, root.side, locKey(root.loc), viewer, memo).shown.has(piece.id);
@@ -299,6 +339,27 @@ export const aslInspectionModule: RuleModule = {
   ref: 'ASLRB A12.16, A2.9',
   summary: 'Right of Inspection: an unconcealed stack out of the LOS of every Good Order enemy ground unit, or any stack before play, shows its enemy only its top counter and its height.',
   install(r) {
+    // Which counter an eliminated unit was is told to its enemy, or not, as it is eliminated (A12.16): fixed on the piece.
+    r.on<{ id: PieceId }>({
+      id: 'asl.inspection.eliminated',
+      event: 'piece.eliminated',
+      handler(ctx, ev) {
+        const p = ctx.state.pieces[ev.payload.id];
+        // Units only: a Dummy is no unit (A12.11), and a weapon is named with the unit that held it or the Location it lay in.
+        if (!p || p.loc.kind !== 'eliminated' || p.defId === UNKNOWN_DEF_ID || !p.tags['lastHex'] || !isGroundUnit(ctx, p)) return;
+        const enemy = otherSide(ctx.state, p.side);
+        if (!enemy) return;
+        // An event of its own, not a `piece.tagged`: a record, not a status change for the sweeps that follow those.
+        ctx.emit(ELIM_SHOWN_EVENT, { id: p.id, shown: eliminatedShownNow(ctx, p, enemy) });
+      },
+    });
+    r.event<{ id: PieceId; shown: boolean }>({
+      type: ELIM_SHOWN_EVENT,
+      apply(d, e) {
+        const p = d.pieces[e.id];
+        if (p) p.tags[ELIM_SHOWN] = e.shown;
+      },
+    });
     r.contribute({
       id: 'asl.inspection.inspectable',
       query: 'piece.inspectableBy',
@@ -323,6 +384,8 @@ export const aslInspectionModule: RuleModule = {
           if (view.shown.size === members.length) continue;
           for (const p of members) if (!view.shown.has(p.id)) out.add(p.id);
         }
+        // An eliminated enemy piece whose Location the viewer may not inspect: neither it nor its id is shown.
+        for (const p of Object.values(env.state.pieces)) if (p.loc.kind === 'eliminated' && p.side !== viewer && p.defId !== UNKNOWN_DEF_ID && !eliminatedShownTo(env, p, viewer, memo)) out.add(p.id);
         return out;
       },
     });

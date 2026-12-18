@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { piecesModule, sk1CoreModules, sk2CoreModules, sk3CoreModules, sk4CoreModules, turnModule } from '@asl/rules';
+import { aslCoreModules, piecesModule, sk1CoreModules, sk2CoreModules, sk3CoreModules, sk4CoreModules, turnModule } from '@asl/rules';
 import { makeEngine } from '../../../packages/rules/test/fixtures';
 
 /** The Starter Kit rules with SK4's (concealment, so Area Fire), as a real game has them. */
@@ -131,5 +131,24 @@ describe("a commentator's ordnance check", () => {
     expect(killChance(13, 6, 'rear')).toBeCloseTo(21 / 36);
     expect(killChance(40, 0, 'front')).toBeCloseTo(35 / 36);
     expect(killChance(13, 6, 'front', true)).toBeCloseTo(35 / 36);
+  });
+});
+
+describe("a commentator's check of a Gun a SMC holds (full ASL)", () => {
+  it('fired by the holder with a second SMC of his Location as a non-qualified MMC (ASLRB A21.13); alone the check gives the reason', () => {
+    const pieces = (two: boolean) => [
+      { id: 'l1', def: 'ge.L91', side: 'ge', hex: 'yM5' },
+      ...(two ? [{ id: 'l2', def: 'ge.L81', side: 'ge', hex: 'yM5' }] : []),
+      { id: 'gun', def: 'ge.AT75L', side: 'ge', heldBy: 'l1', tags: { ca: 3 } },
+      { id: 'r1', def: 'ru.447', side: 'ru', hex: 'yM7' },
+    ];
+    const spec = { firers: ['yM5'], exclude: [], mode: 'prep' as const, areaFire: false, moving: 'none' as const, weapon: 'gun', target: 'yM7' };
+    const both = makeEngine({ pieces: pieces(true), scenario: { ...RU_VS_GE, firstSide: 'ge' }, modules: [piecesModule, turnModule, ...sk1CoreModules, ...sk2CoreModules, ...sk3CoreModules, ...aslCoreModules] });
+    const v = ordnanceCheck(both.engine.env(both.state), both.engine, spec)!;
+    expect(v.illegal).toBeNull();
+    expect(v.th).toBeGreaterThan(0);
+    expect(v.parts.join(' ')).toMatch(/Non-Qualified/);
+    const lone = makeEngine({ pieces: pieces(false), scenario: { ...RU_VS_GE, firstSide: 'ge' }, modules: [piecesModule, turnModule, ...sk1CoreModules, ...sk2CoreModules, ...sk3CoreModules, ...aslCoreModules] });
+    expect(ordnanceCheck(lone.engine.env(lone.state), lone.engine, spec)!.illegal).toMatch(/A21\.13/);
   });
 });

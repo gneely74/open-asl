@@ -9,7 +9,8 @@ import type { LaneGrain } from '@asl/rules';
  * the counter at its end: VASL's Fire Lane Residual FP counter, turned so "the arrow points back along the Fire Lane Hex Grain
  * to the firing MG" (A9.22), with the ID letter of its MG. Shown to both sides. In the `fireLane` step every grain the
  * counter may go along is drawn faint, with a ring on each hex it may go in; the placement under the pointer or chosen is
- * drawn in full, in amber.
+ * drawn in full, in amber. Where two or more lanes cross the Location a moving stack entered, those its owner may pick next
+ * are lit in amber too (A9.222).
  */
 
 /** A lane as the board draws it: placed (`preview` unset) or the placement hovered in the `fireLane` step. */
@@ -26,6 +27,8 @@ export interface LaneDrawing {
   /** The FP printed on the counter: the IFT column one left of the MG's FP (A9.22). */
   fp: number;
   preview?: boolean;
+  /** A placed lane lit for its owner to pick (the order of lanes crossing a Location, A9.222): drawn in amber, as a preview. */
+  lit?: boolean;
   /** A grain the counter may be placed along (the `fireLane` step): drawn faint to the end of `path`, `placements` ringed. */
   faint?: boolean;
   placements?: HexId[];
@@ -144,13 +147,14 @@ function hatch(g: Graphics, x: number, y: number, r: number) {
 /** The ribbon and the gaps' hatching, drawn under the counters; a faint grain, its ribbon and the rings of its placements. */
 export function drawLaneRibbon(g: Graphics, lane: LaneDrawing, geo: LaneGeometry) {
   if (lane.faint) return drawGrainHint(g, geo);
-  const fill = lane.preview ? PREVIEW_FILL : LANE_FILL;
-  const edge = lane.preview ? PREVIEW_EDGE : LANE_EDGE;
+  const amber = lane.preview || lane.lit;
+  const fill = amber ? PREVIEW_FILL : LANE_FILL;
+  const edge = amber ? PREVIEW_EDGE : LANE_EDGE;
   const { start, stop, width, dir } = geo;
   const nx = -dir.y * (width / 2);
   const ny = dir.x * (width / 2);
   const quad = [start.x + nx, start.y + ny, stop.x + nx, stop.y + ny, stop.x - nx, stop.y - ny, start.x - nx, start.y - ny];
-  g.poly(quad).fill({ color: fill, alpha: lane.preview ? 0.38 : 0.3 });
+  g.poly(quad).fill({ color: fill, alpha: amber ? 0.38 : 0.3 });
   // Its edges over a dark halo, so the ribbon reads on any terrain.
   for (const [w, c, a] of [[3.5, 0x111111, 0.35], [1.6, edge, 0.9]] as const) {
     g.moveTo(start.x + nx, start.y + ny).lineTo(stop.x + nx, stop.y + ny);
@@ -163,7 +167,7 @@ export function drawLaneRibbon(g: Graphics, lane: LaneDrawing, geo: LaneGeometry
     hatch(g, gp.x, gp.y, gp.r);
     g.stroke({ color: 0x111111, width: 2.4, alpha: 0.55 });
     hatch(g, gp.x, gp.y, gp.r);
-    g.stroke({ color: lane.preview ? PREVIEW_FILL : 0xf3f0e4, width: 1, alpha: 0.85 });
+    g.stroke({ color: amber ? PREVIEW_FILL : 0xf3f0e4, width: 1, alpha: 0.85 });
   }
 }
 
@@ -175,8 +179,9 @@ export function laneChips(lane: LaneDrawing, geo: LaneGeometry, resolution = 3):
     const r = 8.5;
     const g = new Graphics();
     g.circle(ch.x + 0.8, ch.y + 1.5, r).fill({ color: 0x000000, alpha: 0.45 });
-    g.circle(ch.x, ch.y, r).fill({ color: 0xffffff }).stroke({ color: lane.preview ? 0xd79a00 : LANE_INK, width: 2 });
-    const t = new Text({ text: ch.text, resolution, style: { fontFamily: 'Arial, Helvetica, sans-serif', fontWeight: '900', fontSize: 11, fill: lane.preview ? 0x7a5300 : LANE_INK } });
+    const amber = lane.preview || lane.lit;
+    g.circle(ch.x, ch.y, r).fill({ color: 0xffffff }).stroke({ color: amber ? 0xd79a00 : LANE_INK, width: 2 });
+    const t = new Text({ text: ch.text, resolution, style: { fontFamily: 'Arial, Helvetica, sans-serif', fontWeight: '900', fontSize: 11, fill: amber ? 0x7a5300 : LANE_INK } });
     t.anchor.set(0.5);
     t.position.set(ch.x, ch.y + 0.5);
     c.addChild(g, t);

@@ -203,6 +203,18 @@ export function pfUnitIllegal(env: QueryEnv, side: SideId, unit: PieceId, mode: 
   return null;
 }
 
+/**
+ * What a PF check at the moving stack counts against (`shotsLeft`). A squad's PF is a SW of its own beside its inherent FP,
+ * and each PF it tries in the phase is another (SK4 4.4.2: "the use of two SW"), so neither its own FP nor its other SW
+ * bars it on the same MF (SK1 3.3.1 "the same unit or Weapon"; Q&A [K33] to A8.14: a squad may fire its PF and its
+ * inherent FP, in either order, or two PFs, "on the same one point MF/MP expenditure"). Any other unit fires one weapon
+ * or its own FP (SK4 4.0): its PF is the unit firing.
+ */
+export function pfShotKey(env: QueryEnv, unit: PieceId): PieceId {
+  const p = pieceOf(env, unit);
+  return mmc(env, p)?.kind === 'squad' ? `${unit}#pf${swUsedThisPhase(env, p)}` : unit;
+}
+
 /** Why this unit may not try a Panzerfaust at the target now, or null. `mode` is the fire it would be. */
 export function pfIllegal(env: QueryEnv, side: SideId, pf: PfShot, mode: FireMode, moving?: PieceId[]): string | null {
   const unitWhy = pfUnitIllegal(env, side, pf.unit, mode);
@@ -404,7 +416,7 @@ export const panzerfaustModule: RuleModule = {
         return firstFireLocations(env, ms).flatMap((target) => {
           const view = firstFireView(env, ms, target)!;
           return simplePfShots(env, side, 'first', [target], firstFireTargets(env, view))
-            .filter((pf) => shotsLeft(env, view, pf.unit) > 0)
+            .filter((pf) => shotsLeft(env, view, pfShotKey(env, pf.unit)) > 0)
             .map((pf) => ({ type: 'defFire.pf' as const, pf }));
         });
       },
@@ -415,7 +427,7 @@ export const panzerfaustModule: RuleModule = {
         if (!view) return 'Defensive First Fire must target the moving stack';
         const why = pfIllegal(env, a.side, a.pf, 'first', firstFireTargets(env, view));
         if (why) return why;
-        const again = shotRefusal(env, view, a.pf.unit);
+        const again = shotRefusal(env, view, pfShotKey(env, a.pf.unit));
         if (again) return again;
         return null;
       },
@@ -427,10 +439,11 @@ export const panzerfaustModule: RuleModule = {
       const ms = moveState(ctx)!;
       const view = firstFireView(ctx, ms, a.pf.target) ?? ms;
       const targets = firstFireTargets(ctx, view);
+      const key = pfShotKey(ctx, a.pf.unit);
       const fired = resolvePf(ctx, a.pf, 'first', { moving: targets, movingInfo: movingInfo(ctx, view) });
       // The PF check is a SW use even when it yields no shot (SK4 4.4.2): the unit has fired at this location. A
       // leader directs only a shot.
-      finishDefensiveFire(ctx, [a.pf.unit, ...(fired && a.pf.director !== undefined ? [a.pf.director] : [])]);
+      finishDefensiveFire(ctx, [key, ...(fired && a.pf.director !== undefined ? [a.pf.director] : [])]);
     }
     r.procedure<OrdnanceResumeFn>(OP.resume, (next) => (ctx, a, d) => (a.type === 'fire.pf' ? resolveFirePf(ctx, a as PfAction) : a.type === 'defFire.pf' ? resolveDefPf(ctx, a as PfAction) : next?.(ctx, a, d)));
   },

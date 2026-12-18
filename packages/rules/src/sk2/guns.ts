@@ -9,7 +9,7 @@ import { phaseOwner } from '../sk1/firePhases';
 import { T, fireMarker, gun, gunHeldBy, isGoodOrder, isPinned, mmc, pieceOf, setTags } from '../sk1/status';
 import { hasFeature, terrainOf } from '../sk1/terrain';
 import { SPINES, inCoveredArc, nearestSpine, spineChange } from './arc';
-import { T2, caTurnedIllegal, coveredArc, firePhaseKey, gunHex, gunManner, gunsOf, isEmplaced, isHidden, ACQ_CLEAR } from './status';
+import { T2, caTurnedIllegal, coveredArc, firePhaseKey, gunHex, gunManner, gunsOf, isEmplaced, isHidden, acqClearOf } from './status';
 
 /*
  * Guns (SK4 1.2.6, 6.0): the state a Gun carries beyond a SW's: its Covered Arc, Emplacement and
@@ -348,7 +348,7 @@ export const gunsModule: RuleModule = {
         // The Gun and its manning Infantry cannot move this Player Turn; acquisition is lost (SK4 3.2.4, 6.10). The change
         // comes "at the end of a friendly fire phase", so neither fires again this phase (`caTurned`).
         const phase = firePhaseKey(ctx);
-        setTags(ctx, a.gun, { [T2.caLocked]: true, [T2.caTurned]: phase, ...ACQ_CLEAR });
+        setTags(ctx, a.gun, { [T2.caLocked]: true, [T2.caTurned]: phase, ...acqClearOf(g) });
         const manner = gunManner(ctx, g);
         if (manner) setTags(ctx, manner.id, { [T2.caLocked]: true, [T2.caTurned]: phase });
         if (isHidden(g)) revealGun(ctx, g.id, 'ca');

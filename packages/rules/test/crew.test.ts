@@ -49,7 +49,7 @@ describe('Crews (SK4 1.2.2, 3.3.1, 5.1)', () => {
     expect(() => act(engine, s, { type: 'move.step', to: 'yO4' })).toThrow(/Stacking limit/);
   });
 
-  it('Casualty Reduction eliminates a crew, worth 1 CVP', () => {
+  it('Casualty Reduction eliminates a crew, worth 2 CVP (ASLRB A26.211: "Each squad or crew is worth two VP")', () => {
     const { engine, state } = makeEngine({
       scenario: GE_VS_BR,
       extra: [testFire],
@@ -63,7 +63,7 @@ describe('Crews (SK4 1.2.2, 3.3.1, 5.1)', () => {
     // 4 FP doubled for PBF: 8 column, DR 5 is a K/1 on the fixture IFT.
     const t = act(engine, state, { type: 'test.fire', mode: 'prep', decl: { units: ['g1'], sw: [], target: 'yO5' } });
     expect(t.state.pieces['c1']!.loc).toEqual({ kind: 'eliminated' });
-    expect(t.events.find((e) => e.type === 'sk1.casualty')!.payload).toMatchObject({ unit: 'c1', vp: 1 });
+    expect(t.events.find((e) => e.type === 'sk1.casualty')!.payload).toMatchObject({ unit: 'c1', vp: 2 });
     // The Gun stays in the hex, unpossessed.
     expect(t.state.pieces['gun']!.loc).toEqual({ kind: 'hex', hex: 'yO5' });
   });

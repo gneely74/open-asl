@@ -8,6 +8,7 @@ import { nonStopped } from '../sk3/vehicleCc';
 import { pieceLabel } from '../labels';
 import { inPillbox } from './pillboxes';
 import { isLax, isStealthy } from './stealth';
+import { isNonCombatantPrisoner } from './escape';
 
 /**
  * Full ASL Close Combat on top of the shared CC module (`sk1/closeCombat.ts`), which stays the Starter Kit's:
@@ -202,14 +203,16 @@ export const aslCloseCombatModule: RuleModule = {
     });
 
     // ---------------------------------------------------------------- A11.15: Melee of broken units too
+    // A prisoner is no combatant (A20.5: an abandoned one stays a prisoner while an enemy is in its Location) and holds no
+    // one in Melee, nor is it held, unless in the act of escape (A20.55: escapers attack and may then be in Melee).
     r.contribute({
       id: 'asl.cc.meleeHolds',
       query: 'cc.meleeHolds',
       layer: 500,
-      ref: 'ASLRB A11.15, A11.7',
+      ref: 'ASLRB A11.15, A11.7, A20.5, A20.55',
       apply(_v, { hex }, env) {
         const sides = env.state.sides;
-        const inf = (side: SideId) => personnelAt(env, hex, side);
+        const inf = (side: SideId) => personnelAt(env, hex, side).filter((p) => !isNonCombatantPrisoner(env, p));
         // "non-Abandoned, Stopped, 'unbroken' (12.1) vehicles": any vehicle that is no wreck, not in Motion or moving (a
         // Shocked or Stunned crew still holds, official Q&A to A11.7).
         const holdingVehicle = (side: SideId) => forceVehicles(env, hex, side).some((x) => !nonStopped(env, x));

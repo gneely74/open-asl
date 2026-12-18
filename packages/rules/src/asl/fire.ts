@@ -18,6 +18,7 @@ import { T2 } from '../sk2/status';
 import { FP, type AttackResolvedFn, type AttackResolvedInfo } from '../sk1/fire';
 import { downwind, ecDrm, gustDir, noWindHex, windAt, windDirectionDrm, windOf } from './wind';
 import { noteOriginalDr } from '../common/dice';
+import { standingHindranceOn } from '../common/losHeights';
 
 /*
  * Fire in full ASL (ASLRB B25, with B24.6, B24.7, B24.72, B24.721, B24.8 for Flame clearance and A26.16 for Control).
@@ -1245,19 +1246,43 @@ function placeDrift(ctx: Ctx) {
 }
 
 /**
- * Whether smoke at `hex` (its base at level `fireLevel` above the hex, reaching `levels` above that) is on a LOS between
- * `from` and `to`: the thread's height at the hex, between the two ends' heights (A24.4 "does not Hinder LOS occurring
- * above that elevation"; B25.2 "above the level of the Fire").
+ * Whether SMOKE standing on the ground of `hex`, `levels` high (two, A24.4; a Blaze's four), hinders a LOS between `from`
+ * and `to` that passes the hex (neither end's): as an obstacle of its height would block it, by the Blind Hexes it casts
+ * (A24.61 EX, A6.4; Smoke is Inherent Terrain, B.6). SMOKE whose base is above its hex's ground (an upper building level,
+ * drift from a higher source) is judged by the thread's height in the hex instead (`threadHeight`).
  */
-function smokeReaches(env: QueryEnv, hex: HexId, from: LocId, to: LocId, fireLevel: number, levels: number): boolean {
+export function groundSmokeOn(env: QueryEnv, hex: HexId, from: LocId, to: LocId, levels: number): boolean {
   const map = statics(env).map;
-  const base = (map.hex(hex)?.elevation ?? 0) + fireLevel;
+  const ground = map.hex(hex)?.elevation ?? 0;
+  const [hf, ht] = [heightOf(env, from), heightOf(env, to)];
+  const [high, low] = hf >= ht ? [hexOfLoc(from), hexOfLoc(to)] : [hexOfLoc(to), hexOfLoc(from)];
+  const o = { hex, terrain: 'smoke', top: ground + levels, hexLevel: ground, range: map.distance(high, hex) };
+  return standingHindranceOn(o, Math.max(hf, ht), Math.min(hf, ht), map.hex(low)?.elevation ?? 0, map.distance(hex, low));
+}
+
+/**
+ * The height of a LOS thread from `from` to `to` at `hex`: an end's own height in its hex, else straight between them by
+ * range (the centre of the hex).
+ */
+export function threadHeight(env: QueryEnv, hex: HexId, from: LocId, to: LocId): number {
+  const map = statics(env).map;
   const a = hexOfLoc(from);
   const b = hexOfLoc(to);
   const hf = heightOf(env, from);
   const ht = heightOf(env, to);
   const total = map.distance(a, b);
-  const h = hex === a ? hf : hex === b ? ht : total === 0 ? hf : hf + ((ht - hf) * map.distance(a, hex)) / total;
+  return hex === a ? hf : hex === b ? ht : total === 0 ? hf : hf + ((ht - hf) * map.distance(a, hex)) / total;
+}
+
+/**
+ * Whether smoke at `hex` (its base at level `fireLevel` above the hex, reaching `levels` above that) is on a LOS between
+ * `from` and `to`: the thread's height at the hex, or Blind Hexes from a hill when passing ground SMOKE (A24.4, A24.61 EX).
+ */
+function smokeReaches(env: QueryEnv, hex: HexId, from: LocId, to: LocId, fireLevel: number, levels: number): boolean {
+  const ground = statics(env).map.hex(hex)?.elevation ?? 0;
+  if (hex !== hexOfLoc(from) && hex !== hexOfLoc(to) && fireLevel === 0) return groundSmokeOn(env, hex, from, to, levels);
+  const base = ground + fireLevel;
+  const h = threadHeight(env, hex, from, to);
   return h >= base && h <= base + levels;
 }
 

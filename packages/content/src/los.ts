@@ -265,7 +265,7 @@ export function pixelTracers(
     const b = hexPixel(to, placements);
     // Candidate intervening hexes from the hex-level line; pixels are assigned to the nearest center.
     const candidates = hexesNearLine(map, from, to);
-    const centers = candidates.map((h) => ({ h, p: hexPixel(h, placements) }));
+    const centers = centerIndex(candidates.map((h) => ({ h, p: hexPixel(h, placements) })), a, b);
     const trace = (ax: number, ay: number, bx: number, by: number): LosResult => {
     const dist = Math.hypot(bx - ax, by - ay);
     const steps = Math.max(1, Math.ceil(dist * 2));
@@ -454,7 +454,7 @@ function losAtTracer(t: {
     const freeTo = loEnd.vertex === undefined && loEnd.side === undefined;
     const atEndPoint = (x: number, y: number) => (!freeFrom && Math.hypot(x - a.x, y - a.y) < 2.5) || (!freeTo && Math.hypot(x - b.x, y - b.y) < 2.5);
     const candidates = hexesNearLine(map, from, to);
-    const centers = candidates.map((h) => ({ h, p: hexPixel(h, t.placements) }));
+    const centers = centerIndex(candidates.map((h) => ({ h, p: hexPixel(h, t.placements) })), a, b);
     const ranges = new Map<HexId, number>();
     const range = (h: MapHex) => {
       let r = ranges.get(h.id);
@@ -619,31 +619,90 @@ function hexesNearLine(map: HexGridMap, from: MapHex, to: MapHex): MapHex[] {
 const hexDist = (c: { p: { x: number; y: number } }, x: number, y: number) =>
   Math.hypot(((x - c.p.x) / GEO.px.hexWidth) * 1.5, ((y - c.p.y) / GEO.px.hexHeight) * Math.sqrt(3));
 
+/** Two centres closer than this (normalised, 0.75 px) both own a point: a hexside's two hexes, a vertex's three. */
+const OWNER_TOLERANCE = 0.75 / GEO.px.hexHeight;
+/** Rounding allowance on the distance bound below: far above float error, far below any distance that matters. */
+const BOUND_SLACK = 1e-9;
+
+type Center = { h: MapHex; p: { x: number; y: number } };
+type Measured = { h: MapHex; d: number; i: number };
+
+/**
+ * A LOS's candidate hex centres, indexed along the line, for the questions asked of every point of the thread: which
+ * hexes own it (`nearestHexes`) and which two centres are nearest (`nearestTwo`).
+ *
+ * The answers are those of measuring every candidate (`hexDist`), ties going to the earlier candidate, but only the
+ * centres near the point are measured. Each centre is placed by its projection on the line in the normalised space
+ * `hexDist` measures in; the distance between two points is never less than the distance between their projections, so
+ * once the unmeasured centres on both sides project further from the point than the second-nearest centre and than the
+ * owner tolerance, none of them can change an answer. A point is measured once for both questions.
+ */
+function centerIndex(centers: Center[], a: { x: number; y: number }, b: { x: number; y: number }) {
+  const kx = 1.5 / GEO.px.hexWidth;
+  const ky = Math.sqrt(3) / GEO.px.hexHeight;
+  let ux = (b.x - a.x) * kx;
+  let uy = (b.y - a.y) * ky;
+  const len = Math.hypot(ux, uy);
+  if (len > 0) {
+    ux /= len;
+    uy /= len;
+  } else [ux, uy] = [1, 0];
+  const proj = (x: number, y: number) => x * kx * ux + y * ky * uy;
+  const sorted = centers.map((c, i) => ({ c, i, s: proj(c.p.x, c.p.y) })).sort((p, q) => p.s - q.s || p.i - q.i);
+  let lastX = NaN;
+  let lastY = NaN;
+  let last: Measured[] = [];
+  /** The measured centres near (x, y), nearest first (ties by candidate order): every owner, and at least two. */
+  const measure = (x: number, y: number): Measured[] => {
+    if (x === lastX && y === lastY) return last;
+    const sp = proj(x, y);
+    let lo = 0;
+    let hi = sorted.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (sorted[mid]!.s < sp) lo = mid + 1;
+      else hi = mid;
+    }
+    let left = lo - 1;
+    let right = lo;
+    const found: Measured[] = [];
+    let d1 = Infinity;
+    let d2 = Infinity;
+    for (;;) {
+      const gl = left >= 0 ? sp - sorted[left]!.s : Infinity;
+      const gr = right < sorted.length ? sorted[right]!.s - sp : Infinity;
+      const gap = Math.min(gl, gr);
+      if (gap === Infinity || (found.length >= 2 && gap - BOUND_SLACK > Math.max(d2, d1 + OWNER_TOLERANCE))) break;
+      const e = gl <= gr ? sorted[left--]! : sorted[right++]!;
+      const d = hexDist(e.c, x, y);
+      found.push({ h: e.c.h, d, i: e.i });
+      if (d < d1) [d1, d2] = [d, d1];
+      else if (d < d2) d2 = d;
+    }
+    found.sort((p, q) => p.d - q.d || p.i - q.i);
+    lastX = x;
+    lastY = y;
+    return (last = found);
+  };
+  return { measure };
+}
+type CenterIndex = ReturnType<typeof centerIndex>;
+
 /** The nearest and second-nearest hex centres to a point, with their normalised distances. */
-function nearestTwo(centers: { h: MapHex; p: { x: number; y: number } }[], x: number, y: number): { h: MapHex; d: number }[] {
-  let a: { h: MapHex; d: number } | null = null;
-  let b: { h: MapHex; d: number } | null = null;
-  for (const c of centers) {
-    const d = hexDist(c, x, y);
-    if (!a || d < a.d) {
-      b = a;
-      a = { h: c.h, d };
-    } else if (!b || d < b.d) b = { h: c.h, d };
-  }
-  return [a, b].filter((e): e is { h: MapHex; d: number } => !!e);
+function nearestTwo(centers: CenterIndex, x: number, y: number): { h: MapHex; d: number }[] {
+  return centers.measure(x, y).slice(0, 2).map(({ h, d }) => ({ h, d }));
 }
 
 /**
  * The hex(es) whose center is nearest the point: every hex within 0.75 px of the nearest, so two on a hexside and all
  * three at a vertex, whatever order the candidates come in (A6.5: the same owners both ways).
  */
-function nearestHexes(centers: { h: MapHex; p: { x: number; y: number } }[], x: number, y: number): MapHex[] {
+function nearestHexes(centers: CenterIndex, x: number, y: number): MapHex[] {
   // Hexes are slightly wider than tall in VASL pixels; hexDist normalises so boundaries are equidistant.
-  let best = Infinity;
-  for (const c of centers) best = Math.min(best, hexDist(c, x, y));
-  if (best === Infinity) return [];
-  const near = centers.filter((c) => hexDist(c, x, y) - best < 0.75 / GEO.px.hexHeight).sort((p, q) => hexDist(p, x, y) - hexDist(q, x, y));
-  return near.map((c) => c.h);
+  const found = centers.measure(x, y);
+  if (!found.length) return [];
+  const best = found[0]!.d;
+  return found.filter((c) => c.d - best < OWNER_TOLERANCE).map((c) => c.h);
 }
 
 /**
