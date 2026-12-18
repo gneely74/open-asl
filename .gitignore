@@ -20,3 +20,9 @@ firebase-export-*/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+# Local QA Workbench & PR compare tooling (kept untracked for now)
+apps/web/src/qa/
+apps/web/test/qaWorkbench.test.ts
+scripts/qa-compare.mjs
+docs/adr/
+GLOSSARY.md

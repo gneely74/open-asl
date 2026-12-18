@@ -772,8 +772,10 @@ export const aslTunnelsAndStreetsModule: RuleModule = {
         if (!vm?.started) return v;
         if (isBogged(p)) return v;
         const map = statics(env).map;
-        const atHex = from ? (map.hex(from) ?? map.offboardHex(from)) : null;
-        const toHex = map.hex(to);
+        const fromHex = from ? hexOfLoc(from) : null;
+        const toHexId = hexOfLoc(to);
+        const atHex = fromHex ? (map.hex(fromHex) ?? map.offboardHex(fromHex)) : null;
+        const toHex = map.hex(toHexId);
         if (atHex && toHex) {
           const front = arcNeighbours(atHex.cube, moverVca(env, p));
           if (!front.some((c) => cubeEquals(c, toHex.cube))) return v;

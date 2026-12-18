@@ -442,7 +442,7 @@ export const aslSpecialAmmoModule: RuleModule = {
         const { weapon, target, ammo, result, dr, finalTk, drm } = ev.payload;
         if (result !== 'kill' || !dr || finalTk === null) return;
         const finalTkDr = dr[0] + dr[1] + (drm ?? 0);
-        burningWreckRoll(ctx, target, finalTkDr, finalTk, { ammo, weapon });
+        burningWreckRoll(ctx, target, finalTkDr, finalTk, { ammo, weapon, noBlaze: ammo === 'MOL' });
       },
     });
   },

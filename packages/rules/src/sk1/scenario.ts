@@ -1761,7 +1761,7 @@ export function nextControl(ctx: QueryEnv, prev: ControlState, counts: (p: Piece
     if (p.loc.kind !== 'hex' || !counts(p)) continue;
     const personnel = !!(mmc(ctx, p) || smc(ctx, p));
     if (!personnel && !(isVehicleDef(defOf(ctx, p)) && p.tags['wreck'] !== true)) continue;
-    const h = p.loc.hex;
+    const h = hexOfLoc(p.loc.hex);
     const ground = !p.loc.level && !p.loc.sub;
     const good = controlGainer(ctx, p, bypassing);
     if (controlDenies(ctx, p, 'hex', bypassing)) add(bySide, h, p.side);

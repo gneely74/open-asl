@@ -23,6 +23,8 @@ import {
   type Tables,
 } from '../src';
 import { sk1CoreModules } from '../src/sk1';
+import { sk2CoreModules } from '../src/sk2';
+import { sk3CoreModules } from '../src/sk3';
 
 /**
  * TEST FIXTURE counters. Real counter values come from the content package
@@ -318,7 +320,11 @@ export function makeEngine(opts: {
     tables: { ...TABLES, ...opts.tables },
     scenario: scenario(opts.scenario),
   };
-  const mods = opts.modules ?? [piecesModule, turnModule, ...sk1CoreModules];
+  const extra = opts.extra ?? [];
+  const needsSk23 = !opts.modules && extra.some((m) => m.id === 'asl.rooftops' || m.id === 'asl.depressions');
+  const extraIds = new Set(extra.map((m) => m.id));
+  const sk23 = needsSk23 ? [...sk2CoreModules, ...sk3CoreModules].filter((m) => !extraIds.has(m.id)) : [];
+  const mods = opts.modules ?? [piecesModule, turnModule, ...sk1CoreModules, ...sk23];
   const engine = new Engine(
     buildRuleset('test', [...mods, ...(opts.extra ?? []), harness(opts.pieces, opts.startPhase, opts.hexMarkers)]),
     statics,

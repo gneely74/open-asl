@@ -364,14 +364,17 @@ export const aslBridgesModule: RuleModule = {
     r.contribute({
       id: 'asl.bridges.move-step-illegal',
       query: 'move.stepIllegal',
+      layer: 50,
       ref: 'ASLRB B6.33, B6.4, B21.4',
       apply(v, { ms, to }, env) {
         if (v) return v;
         const from = moveLoc(ms);
+        const toHex = hexOfLoc(to);
+        const skipPlainWater = !isBridgeLoc(to) && !ms.vehicle && terrainOf(env, to).mf === Infinity && !hasFord(env, toHex) && !swimmingAllowed(env);
         return (
           bridgeVerticalIllegal(from, to) ??
           bridgeHexsideIllegal(env, from, to) ??
-          waterEntryIllegal(env, to, { vehicle: !!ms.vehicle, from, phase: env.state.phase })
+          (skipPlainWater ? null : waterEntryIllegal(env, to, { vehicle: !!ms.vehicle, from, phase: env.state.phase }))
         );
       },
     });

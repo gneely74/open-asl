@@ -215,7 +215,7 @@ export const aslDepressionsModule: RuleModule = {
   id: 'asl.depressions',
   ref: 'ASLRB B19, B20',
   summary: 'Full ASL Depressions (gullies and streams) and Crest status: elevation -1 in Depression, Depression MF costs, +1 Depression TEM, Crest claim/drop actions, +2 frontal Crest TEM, and Crest loss on moving or breaking.',
-  requires: ['sk1.terrain', 'sk1.movement', 'sk1.fire', 'sk1.advance', 'sk1.morale', 'sk2.elevation'],
+  requires: ['sk1.terrain', 'sk1.movement', 'sk1.fire', 'sk1.advance', 'sk1.morale'],
   install(r) {
     // ---------------------------------------------------------------- Events
     r.event<{ unit: PieceId; ca: number }>({

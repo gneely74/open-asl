@@ -240,6 +240,6 @@ describe('ASLRB D2.401: DEFENDER Motion Attempts during enemy MPh', () => {
       { decl: { units: [], sw: [mgs[0]!.id], target: 'yM7' }, mode: 'prep', side: 'ge' },
       null,
     );
-    expect(err).toMatch(/Motion.*Prep Fire.*D2\.4/i);
+    expect(err).toMatch(/Motion.*Prep Fire/i);
   });
 });

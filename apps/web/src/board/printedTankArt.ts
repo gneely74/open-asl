@@ -13,6 +13,7 @@ const profiles: Record<string, Profile> = {
   KV1M41: [95, 83, 18, 24, 24, 95, 34, 4.5],
   IS2: [90, 92, 18, 25, 25, 90, 13, 5],
   BT7M37: [90, 81, 13, 16, 17, 89, 39, 3],
+  T70: [90, 84, 14, 17, 18, 90, 40, 3.2],
   M4A3: [91, 94, 20, 22, 24, 91, 37, 4.5],
   M4A3E2: [88, 91, 22, 22, 24, 89, 30, 4.5],
   M4A2L: [88, 92, 19, 23, 24, 90, 34, 5],
@@ -41,6 +42,15 @@ const profiles: Record<string, Profile> = {
   ty97Bchiha: [90, 83, 15, 16, 18, 89, 43, 3.4],
   ty89Bchiro: [91, 76, 12, 13, 13, 91, 60, 3.5],
   ty95hago: [89, 91, 13, 15, 15, 91, 51, 3],
+  // Fork-imported turreted vehicles (sister hull/turret geometries)
+  psw222l: [90, 80, 13, 15, 17, 89, 36, 3],
+  M4A1: [91, 94, 20, 22, 24, 91, 37, 4.5],
+  mkvic: [93, 94, 12, 15, 15, 94, 64, 2.8],
+  pziiif: [88, 86, 18, 20, 20, 88, 43, 4],
+  pziiil: [88, 86, 18, 20, 20, 88, 43, 4],
+  cromvi: [88, 80, 16, 17, 20, 90, 28, 5],
+  cromvii: [88, 80, 16, 17, 20, 90, 28, 5],
+  sheriica: [88, 89, 20, 23, 23, 90, 14, 6.2],
 };
 
 // Measurements in the upright view: front edge of the hull and clearance for fuzzy

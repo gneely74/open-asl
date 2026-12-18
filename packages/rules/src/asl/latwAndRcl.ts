@@ -241,10 +241,11 @@ function isCaveLoc(env: QueryEnv, loc: LocId | HexId): boolean {
 
 /** Whether `hex` is a non-Factory building hex (excluding PTO huts). */
 function isEnclosedBuildingHex(env: QueryEnv, hex: HexId): boolean {
-  if (isFactoryHex(env, hex)) return false;
-  const t = terrainOf(env, hex);
+  const h = hexOfLoc(hex);
+  if (isFactoryHex(env, h)) return false;
+  const t = terrainOf(env, h);
   if (t.building) return false; // PTO hut exempt from Backblast
-  return !!statics(env).map.hex(hex)?.buildingId || t.id.startsWith('building');
+  return !!statics(env).map.hex(h)?.buildingId || t.id.startsWith('building');
 }
 
 /** Whether `hex` is a rubble hex (inherent or rubbled building). */

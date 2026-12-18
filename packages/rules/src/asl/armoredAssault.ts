@@ -275,31 +275,29 @@ export const aslArmoredAssaultModule: RuleModule = {
       apply: () => false,
     });
 
-    // Replace SK4 7.4 unit-level AFV cover with Full ASL D9.3 fire.drm contribution (no double-counting).
-    r.suppress<'fire.unitDrm'>({
-      id: 'asl.armoredAssault.replacesSk3AfvCover',
-      query: 'fire.unitDrm',
-      target: 'sk3.drm.afv-cover',
-      ref: 'ASLRB D9.3',
-    });
-
-    // +1 AFV/Wreck TEM on fire.drm (layer 20, ASLRB D9.3).
+    // D9.31: Accompanying Infantry in Armored Assault receive +1 AFV TEM even while their
+    // accompanying AFV is a Moving Target (sk3.drm.afv-cover already handles stopped AFVs/wrecks).
     r.contribute({
       id: 'asl.armoredAssault.afvTem',
-      query: 'fire.drm',
+      query: 'fire.unitDrm',
       layer: 20,
-      ref: 'ASLRB D9.3',
-      label: '+1 AFV/Wreck TEM (D9.3)',
-      when: ({ attack }, env) => {
+      ref: 'ASLRB D9.31',
+      label: '+1 AFV TEM (Armored Assault, D9.31)',
+      when: ({ attack, unit }, env) => {
+        if (!inArmoredAssault(env, unit)) return false;
         if (attack.mine || attack.dcSet || attack.snap) return false;
         if (attack.ordnance?.targetType === 'ITT') return false;
         if (attack.parts.some((p) => p.kind === 'sw' && isFt(env, p.piece))) return false;
+        const aa = armoredAssaultState(env).active;
+        const v = aa ? env.state.pieces[aa.vehicle] : undefined;
+        // Stopped AFVs are already covered by sk3.drm.afv-cover; only add when the AFV is a Moving Target.
+        if (!v || !isMovingTarget(v)) return false;
         const targetHeight = heightOf(env, attack.target);
         const fromUpperLevel =
           attack.parts.length > 0 &&
           attack.parts.every((part) => heightOf(env, partLoc(env, part)) > targetHeight);
         return (
-          afvTemAvailable(env, attack.target, attack.targets, {
+          afvTemAvailable(env, attack.target, [unit], {
             isIndirect: !!attack.ordnance?.indirect,
             isAirBurst: !!attack.ordnance?.airBurst,
             fromUpperLevel,

@@ -98,14 +98,14 @@ describe('ASLRB D9.3 & D9.31: Armored Assault and +1 AFV/Wreck TEM', () => {
     expect(afvTemAvailable(env, 'uN8', ['g1'])).toBe(1);
 
     const attack = makeAttack();
-    const drm = env.explain('fire.drm', { attack }, 0);
-    expect(drm.value).toBe(1);
-    expect(
-      drm.trace.some((t) => t.id === 'asl.armoredAssault.afvTem' && Number(t.after) - Number(t.before) === 1),
-    ).toBe(true);
-    // SK3 unit-level AFV cover is suppressed so it does not double-count with D9.3 fire.drm.
     const unitDrm = env.explain('fire.unitDrm', { attack, unit: 'g1' }, 0);
-    expect(unitDrm.value).toBe(0);
+    expect(unitDrm.value).toBe(1);
+    expect(
+      unitDrm.trace.some((t) => t.id === 'sk3.drm.afv-cover' && Number(t.after) - Number(t.before) === 1),
+    ).toBe(true);
+    // Hex-level fire.drm stays 0 so AFV cover is per-unit and does not double-count or leak hidden units.
+    const drm = env.explain('fire.drm', { attack }, 0);
+    expect(drm.value).toBe(0);
   });
 
   it('grants +1 Wreck TEM with a non-burning wreck and NO TEM from a burning wreck (D9.3)', () => {
@@ -119,7 +119,7 @@ describe('ASLRB D9.3 & D9.31: Armored Assault and +1 AFV/Wreck TEM', () => {
     });
     const env1 = eng1.env(s1);
     expect(afvTemAvailable(env1, 'uN8', ['g1'])).toBe(1);
-    expect(env1.query('fire.drm', { attack: makeAttack() }, 0)).toBe(1);
+    expect(env1.query('fire.unitDrm', { attack: makeAttack(), unit: 'g1' }, 0)).toBe(1);
 
     const { engine: eng2, state: s2 } = setup({
       phase: 'PFPh',
