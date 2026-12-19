@@ -1,7 +1,7 @@
 {
   "version": 1,
   "guildId": "1561445994439254109",
-  "lastRunAt": "2026-12-19T15:53:46.978Z",
+  "lastRunAt": "2026-12-19T15:59:05.362Z",
   "channels": {
     "1561789661767012362": {
       "id": "1561789661767012362",
@@ -98,13 +98,21 @@
       "author": "Vasling Stew",
       "reportedAt": "2026-12-17",
       "tags": [],
-      "status": "open",
-      "resolutionNote": "Confirmed oversight in thread: SK 7-6-8 deployment works at initial setup but not on Turn 4 reinforcements.",
+      "status": "in-progress",
+      "resolutionNote": "Chris confirmed in Discord that he is fixing SK reinforcement deployment.",
       "githubRefs": [],
       "lastVerifiedAt": "2026-12-19",
-      "addressedBy": null,
-      "addressedAt": null,
-      "history": []
+      "addressedBy": "Chris (@Cupcakus)",
+      "addressedAt": "2026-12-19",
+      "history": [
+        {
+          "at": "2026-12-19",
+          "from": "open",
+          "to": "in-progress",
+          "by": "Chris (@Cupcakus)",
+          "note": "Chris confirmed he is fixing this in Discord"
+        }
+      ]
     },
     {
       "id": "1583528704066330704",
@@ -469,13 +477,21 @@
       "author": "Quikbeam",
       "reportedAt": "2026-12-13",
       "tags": [],
-      "status": "open",
-      "resolutionNote": "",
+      "status": "fixed",
+      "resolutionNote": "Already addressed in apps/web/src/lobby/UserPicker.tsx (200-row alphabetical browse + server-side prefix search).",
       "githubRefs": [],
       "lastVerifiedAt": "2026-12-19",
-      "addressedBy": null,
-      "addressedAt": null,
-      "history": []
+      "addressedBy": "Chris (@Cupcakus)",
+      "addressedAt": "2026-12-19",
+      "history": [
+        {
+          "at": "2026-12-19",
+          "from": "open",
+          "to": "fixed",
+          "by": "Chris (@Cupcakus)",
+          "note": "Verified already addressed in UserPicker.tsx"
+        }
+      ]
     },
     {
       "id": "1581370204771061811",
