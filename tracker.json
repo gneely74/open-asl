@@ -1,7 +1,7 @@
 {
   "version": 1,
   "guildId": "1561445994439254109",
-  "lastRunAt": "2026-12-19T15:10:26.976Z",
+  "lastRunAt": "2026-12-19T15:50:26.326Z",
   "channels": {
     "1561789661767012362": {
       "id": "1561789661767012362",
@@ -63,13 +63,24 @@
       "tags": [
         "Engine"
       ],
-      "status": "open",
-      "resolutionNote": "S64 37mm AA Gun IFE vs concealed squad Mandatory FG restriction; unresolved in thread.",
-      "githubRefs": [],
+      "status": "in-progress",
+      "resolutionNote": "Fix submitted in upstream PR #578 (exempt non-vehicular Gun IFE from Mandatory FG per A7.55, C2.29).",
+      "githubRefs": [
+        "https://github.com/Open-ASL/open-asl/pull/578",
+        "https://github.com/gneely74/open-asl/issues/1"
+      ],
       "lastVerifiedAt": "2026-12-19",
-      "addressedBy": null,
-      "addressedAt": null,
-      "history": []
+      "addressedBy": "us",
+      "addressedAt": "2026-12-19",
+      "history": [
+        {
+          "at": "2026-12-19",
+          "from": "open",
+          "to": "in-progress",
+          "by": "us",
+          "note": "Opened upstream PR #578 and fork Issue #1"
+        }
+      ]
     },
     {
       "id": "1583333066770743357",
