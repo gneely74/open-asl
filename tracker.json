@@ -1,7 +1,7 @@
 {
   "version": 1,
   "guildId": "1561445994439254109",
-  "lastRunAt": "2026-12-19T15:50:26.326Z",
+  "lastRunAt": "2026-12-19T15:53:46.978Z",
   "channels": {
     "1561789661767012362": {
       "id": "1561789661767012362",
@@ -63,14 +63,14 @@
       "tags": [
         "Engine"
       ],
-      "status": "in-progress",
-      "resolutionNote": "Fix submitted in upstream PR #578 (exempt non-vehicular Gun IFE from Mandatory FG per A7.55, C2.29).",
+      "status": "fixed",
+      "resolutionNote": "Chris confirmed fixed in Discord for the next release (closed our PR #578 and fork Issue #1).",
       "githubRefs": [
         "https://github.com/Open-ASL/open-asl/pull/578",
         "https://github.com/gneely74/open-asl/issues/1"
       ],
       "lastVerifiedAt": "2026-12-19",
-      "addressedBy": "us",
+      "addressedBy": "Chris (@Cupcakus)",
       "addressedAt": "2026-12-19",
       "history": [
         {
@@ -79,6 +79,13 @@
           "to": "in-progress",
           "by": "us",
           "note": "Opened upstream PR #578 and fork Issue #1"
+        },
+        {
+          "at": "2026-12-19",
+          "from": "in-progress",
+          "to": "fixed",
+          "by": "Chris (@Cupcakus)",
+          "note": "Chris confirmed fixed in Discord for next release; closed PR #578"
         }
       ]
     },

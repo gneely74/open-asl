@@ -1,6 +1,6 @@
 # Open ASL Discord Bug & Suggestion Tracker
 
-_Last updated: 2026-12-19T15:50:26.326Z_
+_Last updated: 2026-12-19T15:53:46.978Z_
 
 ## Monitored Channels
 
@@ -11,7 +11,7 @@ _Last updated: 2026-12-19T15:50:26.326Z_
 
 | Category | Active / Open | In Progress / Planned | Resolved (Fixed / Added) | Declined (Won't Fix / Decided Against) | Total |
 |---|---:|---:|---:|---:|---:|
-| **Bugs** | 34 | 2 | 5 | 3 | 44 |
+| **Bugs** | 34 | 1 | 6 | 3 | 44 |
 | **Suggestions** | 147 | 2 | 2 | 0 | 151 |
 
 ## Recent Status Changes & Resolutions
@@ -20,6 +20,7 @@ _Last updated: 2026-12-19T15:50:26.326Z_
 |---|---|---|---|---|---|---|
 | 2026-12-19 | bug | [Rout in jungle MF cost error](https://discord.com/channels/1561445994439254109/1583802484881760422) | 🔴 Open → ⚪ Won't Fix | Andreas Carlsson (OP) | [#577](https://github.com/Open-ASL/open-asl/issues/577) | Confirmed SSR Path in Bailey's Bridge |
 | 2026-12-19 | bug | [Infantry should be able to fire separate from a Gun](https://discord.com/channels/1561445994439254109/1583229028263792760) | 🔴 Open → 🟡 In Progress | **Us (gneely74)** | [#578](https://github.com/Open-ASL/open-asl/pull/578), [#1](https://github.com/gneely74/open-asl/issues/1) | Opened upstream PR #578 and fork Issue #1 |
+| 2026-12-19 | bug | [Infantry should be able to fire separate from a Gun](https://discord.com/channels/1561445994439254109/1583229028263792760) | 🟡 In Progress → 🟢 Fixed | Chris (@Cupcakus) | [#578](https://github.com/Open-ASL/open-asl/pull/578), [#1](https://github.com/gneely74/open-asl/issues/1) | Chris confirmed fixed in Discord for next release; closed PR #578 |
 | 2026-12-19 | bug | [S28-Out of Luck. IS2 IF](https://discord.com/channels/1561445994439254109/1583537694674256144) | 🔴 Open → 🟢 Fixed | Chris (@Cupcakus) | [#547](https://github.com/Open-ASL/open-asl/issues/547) | Closed Issue #547; shipped in Release 2026-12-19 |
 | 2026-12-18 | bug | [Japanese MMG didn't mf on DR 5,6](https://discord.com/channels/1561445994439254109/1583528704066330704) | 🔴 Open → ⚪ Won't Fix | Veron / Vasling Stew | — | Fired inherent FP, not MMG |
 | 2026-12-18 | bug | [SW appear unghosted on the wrong units in opponent setup preview](https://discord.com/channels/1561445994439254109/1583105097985032212) | 🔴 Open → 🟢 Fixed | csrobins03 | [#554](https://github.com/Open-ASL/open-asl/pull/554) | Merged PR #554 |
@@ -72,8 +73,8 @@ _Last updated: 2026-12-19T15:50:26.326Z_
 | 🔴 Open | [`1580947692303941733`](https://discord.com/channels/1561445994439254109/1580947692303941733) | [S26 last ally, last victory](https://discord.com/channels/1561445994439254109/1580947692303941733) | rick05 | 2026-12-11 | — | — |  |
 | 🔴 Open | [`1580837639073042545`](https://discord.com/channels/1561445994439254109/1580837639073042545) | [Exit Scenarios need to be sudden death for both sides](https://discord.com/channels/1561445994439254109/1580837639073042545) | Vasling Stew | 2026-12-11 | — | — |  |
 | 🟡 In Progress | [`1583516840749965352`](https://discord.com/channels/1561445994439254109/1583516840749965352) | [SMC CC FP](https://discord.com/channels/1561445994439254109/1583516840749965352) | Andreas Carlsson | 2026-12-18 | Chris (@Cupcakus) (2026-12-18) | — | Not a rules bug (7-0 leader was Pinned = 1/2 FP); Chris committed to adding Pinned/CX status badge in next release. |
-| 🟡 In Progress | [`1583229028263792760`](https://discord.com/channels/1561445994439254109/1583229028263792760) | [Infantry should be able to fire separate from a Gun](https://discord.com/channels/1561445994439254109/1583229028263792760) | Andreas Carlsson | 2026-12-17 | **Us (gneely74)** (2026-12-19) | [#578](https://github.com/Open-ASL/open-asl/pull/578), [#1](https://github.com/gneely74/open-asl/issues/1) | Fix submitted in upstream PR #578 (exempt non-vehicular Gun IFE from Mandatory FG per A7.55, C2.29). |
 | 🟢 Fixed | [`1583537694674256144`](https://discord.com/channels/1561445994439254109/1583537694674256144) | [S28-Out of Luck. IS2 IF](https://discord.com/channels/1561445994439254109/1583537694674256144) | Pedro Hidalgo | 2026-12-18 | Chris (@Cupcakus) (2026-12-19) | [#547](https://github.com/Open-ASL/open-asl/issues/547) | Russian IS-2 Intensive Fire bug fixed in Issue #547 and shipped in Release 2026-12-19. |
+| 🟢 Fixed | [`1583229028263792760`](https://discord.com/channels/1561445994439254109/1583229028263792760) | [Infantry should be able to fire separate from a Gun](https://discord.com/channels/1561445994439254109/1583229028263792760) | Andreas Carlsson | 2026-12-17 | Chris (@Cupcakus) (2026-12-19) | [#578](https://github.com/Open-ASL/open-asl/pull/578), [#1](https://github.com/gneely74/open-asl/issues/1) | Chris confirmed fixed in Discord for the next release (closed our PR #578 and fork Issue #1). |
 | 🟢 Fixed | [`1583105097985032212`](https://discord.com/channels/1561445994439254109/1583105097985032212) | [SW appear unghosted on the wrong units in opponent setup preview](https://discord.com/channels/1561445994439254109/1583105097985032212) | Quikbeam | 2026-12-17 | csrobins03 (Quikbeam) (2026-12-18) | [#554](https://github.com/Open-ASL/open-asl/pull/554) | Fixed and merged via PR #554 (show only placed weapons during opponent setup). |
 | 🟢 Fixed | [`1582956222376845414`](https://discord.com/channels/1561445994439254109/1582956222376845414) | [S70 - clear American victory, but gave grogbot (japanese) the win.](https://discord.com/channels/1561445994439254109/1582956222376845414) | Bob M | 2026-12-16 | Chris (@Cupcakus) (2026-12-17) | [#544](https://github.com/Open-ASL/open-asl/issues/544) | S70 cave VC victory awarding Japanese win fixed and closed in Issue #544. |
 | 🟢 Fixed | [`1581370204771061811`](https://discord.com/channels/1561445994439254109/1581370204771061811) | [Winter Campaign RP Spent but not Applied](https://discord.com/channels/1561445994439254109/1581370204771061811) | davetye | 2026-12-12 | Chris (@Cupcakus) (2026-12-13) | [#464](https://github.com/Open-ASL/open-asl/issues/464) | Resource points spent but not applied fixed and closed in Issue #464. |
