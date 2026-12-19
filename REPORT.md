@@ -12,7 +12,7 @@ _Last updated: 2026-12-19T16:27:26.188Z_
 | Category | Active / Open | In Progress / Planned | Resolved (Fixed / Added) | Declined (Won't Fix / Decided Against) | Total |
 |---|---:|---:|---:|---:|---:|
 | **Bugs** | 31 | 2 | 8 | 3 | 44 |
-| **Suggestions** | 146 | 3 | 2 | 0 | 151 |
+| **Suggestions** | 145 | 3 | 2 | 0 | 151 |
 
 ## Recent Status Changes & Resolutions
 
@@ -102,7 +102,6 @@ _Last updated: 2026-12-19T16:27:26.188Z_
 | 🔵 Proposed | [`1582291003597922325`](https://discord.com/channels/1561445994439254109/1582291003597922325) | [Auto-focus on Replay](https://discord.com/channels/1561445994439254109/1582291003597922325) | Veron | 2026-12-15 | — | — |  |
 | 🔵 Proposed | [`1582327611584159865`](https://discord.com/channels/1561445994439254109/1582327611584159865) | [Naming Leaders](https://discord.com/channels/1561445994439254109/1582327611584159865) | Crender | 2026-12-15 | — | — |  |
 | 🔵 Proposed | [`1582258105427824641`](https://discord.com/channels/1561445994439254109/1582258105427824641) | [PIN Check tracking](https://discord.com/channels/1561445994439254109/1582258105427824641) | Vasling Stew | 2026-12-14 | — | — |  |
-| 🔵 Proposed | [`1582174014804205760`](https://discord.com/channels/1561445994439254109/1582174014804205760) | [Please make flyouts/popups automatically draw so they stay within the playing area](https://discord.com/channels/1561445994439254109/1582174014804205760) | -=NealASLA=- | 2026-12-14 | — | — | Discord tags: Interface |
 | 🔵 Proposed | [`1582105978424397855`](https://discord.com/channels/1561445994439254109/1582105978424397855) | [Another request for an undo button](https://discord.com/channels/1561445994439254109/1582105978424397855) | Danny Secary | 2026-12-14 | — | — |  |
 | 🔵 Proposed | [`1581937151426297997`](https://discord.com/channels/1561445994439254109/1581937151426297997) | [Tactical SK play](https://discord.com/channels/1561445994439254109/1581937151426297997) | Vasling Stew | 2026-12-14 | — | — |  |
 | 🔵 Proposed | [`1581683744237166766`](https://discord.com/channels/1561445994439254109/1581683744237166766) | [Bailey's Bridge Map](https://discord.com/channels/1561445994439254109/1581683744237166766) | Reginald | 2026-12-13 | — | — |  |
@@ -242,3 +241,4 @@ _Last updated: 2026-12-19T16:27:26.188Z_
 | 🟡 Planned | [`1583325736352092391`](https://discord.com/channels/1561445994439254109/1583325736352092391) | [Campaign Leaderboard NEXT / PREVIOUS buttons](https://discord.com/channels/1561445994439254109/1583325736352092391) | Delta99 | 2026-12-17 | Chris (@Cupcakus) (2026-12-18) | — | Chris replied "Agreed" to adding NEXT/PREVIOUS pagination buttons at the bottom of Campaign Leaderboards. |
 | 🟢 Added | [`1582678908246171688`](https://discord.com/channels/1561445994439254109/1582678908246171688) | [Off-board road bonus](https://discord.com/channels/1561445994439254109/1582678908246171688) | Laurent | 2026-12-16 | Chris (@Cupcakus) (2026-12-07) | [#391](https://github.com/Open-ASL/open-asl/issues/391) | Off-board road bonus fixed and closed in Issue #391. |
 | 🟢 Added | [`1574385043890114590`](https://discord.com/channels/1561445994439254109/1574385043890114590) | [Richardson ASLSK Tutorial](https://discord.com/channels/1561445994439254109/1574385043890114590) | Mario | 2026-11-23 | Delta99 (2026-12-18) | [#320](https://github.com/Open-ASL/open-asl/pull/320), [#561](https://github.com/Open-ASL/open-asl/pull/561) | Implemented by Delta99 and merged via PR #320 & PR #561 (Jay Richardson ASLSK tutorial examples 1–25). |
+| pr-open | [`1582174014804205760`](https://discord.com/channels/1561445994439254109/1582174014804205760) | [Please make flyouts/popups automatically draw so they stay within the playing area](https://discord.com/channels/1561445994439254109/1582174014804205760) | -=NealASLA=- | 2026-12-14 | — | — | Discord tags: Interface |

@@ -6,7 +6,7 @@
     "1561789661767012362": {
       "id": "1561789661767012362",
       "url": "https://discord.com/channels/1561445994439254109/1561789661767012362",
-      "name": "🐛-bug-reports",
+      "name": "\ud83d\udc1b-bug-reports",
       "kind": "forum",
       "role": "bugs",
       "lastCheckedAt": "2026-12-19T15:04:34.925Z",
@@ -15,7 +15,7 @@
     "1561789662782292080": {
       "id": "1561789662782292080",
       "url": "https://discord.com/channels/1561445994439254109/1561789662782292080",
-      "name": "💡-suggestions",
+      "name": "\ud83d\udca1-suggestions",
       "kind": "forum",
       "role": "suggestions",
       "lastCheckedAt": "2026-12-19T15:04:34.925Z",
@@ -220,7 +220,7 @@
       "reportedAt": "2026-12-17",
       "tags": [],
       "status": "open",
-      "resolutionNote": "Open Game Post displays confusing 5:15–8:00 window alongside selectable availability range.",
+      "resolutionNote": "Open Game Post displays confusing 5:15\u20138:00 window alongside selectable availability range.",
       "githubRefs": [],
       "lastVerifiedAt": "2026-12-19",
       "addressedBy": null,
@@ -806,7 +806,7 @@
       "channelId": "1561789661767012362",
       "url": "https://discord.com/channels/1561445994439254109/1581331676158623834",
       "title": "S17 woods",
-      "author": "Jonas aka \"Gösta Häger\"",
+      "author": "Jonas aka \"G\u00f6sta H\u00e4ger\"",
       "reportedAt": "2026-12-12",
       "tags": [],
       "status": "open",
@@ -948,7 +948,7 @@
         "Interface"
       ],
       "status": "proposed",
-      "resolutionNote": "Duplicate of earlier thread \"Remove PFPh/First Fire markers…\" (noted by Ted B).",
+      "resolutionNote": "Duplicate of earlier thread \"Remove PFPh/First Fire markers\u2026\" (noted by Ted B).",
       "githubRefs": [],
       "lastVerifiedAt": "2026-12-19",
       "addressedBy": null,
@@ -1036,7 +1036,7 @@
       "reportedAt": "2026-11-23",
       "tags": [],
       "status": "added",
-      "resolutionNote": "Implemented by Delta99 and merged via PR #320 & PR #561 (Jay Richardson ASLSK tutorial examples 1–25).",
+      "resolutionNote": "Implemented by Delta99 and merged via PR #320 & PR #561 (Jay Richardson ASLSK tutorial examples 1\u201325).",
       "githubRefs": [
         "https://github.com/Open-ASL/open-asl/pull/320",
         "https://github.com/Open-ASL/open-asl/pull/561"
@@ -1233,13 +1233,16 @@
       "tags": [
         "Interface"
       ],
-      "status": "proposed",
+      "status": "pr-open",
       "resolutionNote": "Discord tags: Interface",
       "githubRefs": [],
       "lastVerifiedAt": "2026-12-19",
       "addressedBy": null,
       "addressedAt": null,
-      "history": []
+      "history": [],
+      "upstreamPr": "https://github.com/Open-ASL/open-asl/pull/582",
+      "forkIssue": "https://github.com/gneely74/open-asl/issues/4",
+      "notes": "Opened upstream PR #582 (fix/stack-peek-clamp) with before/after QA screenshots and 7 unit tests; fork Issue #4."
     },
     {
       "id": "1581811364488552598",
@@ -2406,7 +2409,7 @@
       "type": "suggestion",
       "channelId": "1561789662782292080",
       "url": "https://discord.com/channels/1561445994439254109/1574474093926023423",
-      "title": "Possibility to move the board after having opened a unit’s option wheel",
+      "title": "Possibility to move the board after having opened a unit\u2019s option wheel",
       "author": "???",
       "reportedAt": "2026-11-23",
       "tags": [],
