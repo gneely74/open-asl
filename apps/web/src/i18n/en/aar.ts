@@ -120,6 +120,8 @@ export const aar = {
   'aar.aarPage.rateOfFire': 'Rate of Fire',
   'aar.aarPage.rofKept': 'kept on {percent}% of shots',
   'aar.aarPage.noRof': 'no ROF weapon fired',
+  'aar.aarPage.rofStreak': 'ROF streak',
+  'aar.aarPage.rofStreakHelp': 'kept in a row',
   /** The average single-die roll; `dr` is aar.aarPage.drNotation, kept in lower case. */
   'aar.aarPage.averageSmallDr': 'Average {dr}',
   /** A single die roll, in ASL notation. */

@@ -194,13 +194,14 @@ export function buildAar(scenario: ScenarioDef, seed: string, actions: Action[],
   const fireFx: Record<string, { effect: number[]; none: number[] }> = {};
   const marks: Record<string, { at: number; v: 2 | 12 }[]> = {};
   const streak: Record<string, number> = {};
+  const rofStreak: Record<string, number> = {};
   for (const s of sides) {
     strength[s] = [];
     lossAt[s] = new Set();
     luck[s] = [];
     race[s] = [];
     cum[s] = 0;
-    dice[s] = { drs: 0, avg: 0, hist: Array(11).fill(0) as number[], twos: 0, twelves: 0, mc: { passed: 0, failed: 0 }, rally: { made: 0, failed: 0 }, elr: 0, hob: 0, streak: 0, byType: {}, dr: { n: 0, sum: 0, hist: Array(6).fill(0) as number[] }, rof: { fired: 0, kept: 0 } };
+    dice[s] = { drs: 0, avg: 0, hist: Array(11).fill(0) as number[], twos: 0, twelves: 0, mc: { passed: 0, failed: 0 }, rally: { made: 0, failed: 0 }, elr: 0, hob: 0, streak: 0, byType: {}, dr: { n: 0, sum: 0, hist: Array(6).fill(0) as number[] }, rof: { fired: 0, kept: 0, streak: 0 } };
     fireFx[s] = { effect: [], none: [] };
     marks[s] = [];
     streak[s] = 0;
@@ -402,19 +403,38 @@ export function buildAar(scenario: ScenarioDef, seed: string, actions: Action[],
         case 'sk1.fire.rof': {
           for (const k of (p['kept'] as { sw: string }[] | undefined) ?? []) {
             const r = dice[pre.pieces[k.sw]?.side ?? '']?.rof;
-            if (r) (r.fired++, r.kept++);
+            if (r) {
+              r.fired++;
+              r.kept++;
+              const key = `${m.pt}:${m.phase}:${k.sw}`;
+              const n = (rofStreak[key] ?? 0) + 1;
+              rofStreak[key] = n;
+              if (n > (r.streak ?? 0)) r.streak = n;
+            }
           }
           for (const k of (p['lost'] as { sw: string }[] | undefined) ?? []) {
             const r = dice[pre.pieces[k.sw]?.side ?? '']?.rof;
-            if (r) r.fired++;
+            if (r) {
+              r.fired++;
+              rofStreak[`${m.pt}:${m.phase}:${k.sw}`] = 0;
+            }
           }
           break;
         }
         case 'sk2.ordnance.rof': {
-          const r = dice[pre.pieces[p['weapon']]?.side ?? '']?.rof;
+          const weapon = String(p['weapon'] ?? '');
+          const r = dice[pre.pieces[weapon]?.side ?? '']?.rof;
           if (r) {
             r.fired++;
-            if (p['kept'] === true) r.kept++;
+            const key = `${m.pt}:${m.phase}:${weapon}`;
+            if (p['kept'] === true) {
+              r.kept++;
+              const n = (rofStreak[key] ?? 0) + 1;
+              rofStreak[key] = n;
+              if (n > (r.streak ?? 0)) r.streak = n;
+            } else {
+              rofStreak[key] = 0;
+            }
           }
           break;
         }

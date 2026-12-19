@@ -126,6 +126,8 @@ describe('buildAar', () => {
         // Each IFT DR is the firing side's, a Residual FP attack's included.
         expect(d.byType!['IFT'] ?? { n: 0, sum: 0 }).toEqual(truth.ift[s] ?? { n: 0, sum: 0 });
         expect(d.rof!.kept).toBeLessThanOrEqual(d.rof!.fired);
+        expect(d.rof!.streak).toBeGreaterThanOrEqual(d.rof!.kept > 0 ? 1 : 0);
+        expect(d.rof!.streak).toBeLessThanOrEqual(d.rof!.kept);
         expect(doc.fire!.sides[s]!.effect.length).toBe(doc.fire!.labels.length);
         expect(doc.fire!.sides[s]!.none.length).toBe(doc.fire!.labels.length);
         // Casualties agree with the rules' own ledger.

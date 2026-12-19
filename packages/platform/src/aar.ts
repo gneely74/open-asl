@@ -123,8 +123,8 @@ export interface AarDice {
   byType?: Partial<Record<AarRollKind, { n: number; sum: number }>>;
   /** Single-die rolls (drs): how many, their total, and the counts of 1 … 6. Absent before version 3. */
   dr?: { n: number; sum: number; hist: number[] };
-  /** Shots by weapons with a Rate of Fire, and how many kept it. Absent before version 3. */
-  rof?: { fired: number; kept: number };
+  /** Shots by weapons with a Rate of Fire, how many kept it, and the longest run of ROF kept in a row by one weapon in a single phase. Absent before version 3 (`streak` optional for earlier v3 reports). */
+  rof?: { fired: number; kept: number; streak?: number };
 }
 
 /**

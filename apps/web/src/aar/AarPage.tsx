@@ -334,6 +334,9 @@ function DiceTiles({ side, dice }: { side: AarSide; dice: AarDoc['dice'][string]
         {dice.rof && (
           <div className="tile"><span className="k">{t('aar.aarPage.rateOfFire')}</span><span className="v">{dice.rof.kept}<small>/ {dice.rof.fired}</small></span><span className="s">{dice.rof.fired ? t('aar.aarPage.rofKept', { percent: Math.round((dice.rof.kept / dice.rof.fired) * 100) }) : t('aar.aarPage.noRof')}</span></div>
         )}
+        {dice.rof?.streak !== undefined && (
+          <div className="tile"><span className="k">{t('aar.aarPage.rofStreak')}</span><span className="v">{dice.rof.streak}</span><span className="s">{dice.rof.fired ? t('aar.aarPage.rofStreakHelp') : t('aar.aarPage.noRof')}</span></div>
+        )}
         {dice.dr && (
           <div className={`tile ${dice.dr.n ? (dice.dr.sum / dice.dr.n < 3.5 ? 'lucky' : dice.dr.sum / dice.dr.n > 3.5 ? 'unlucky' : '') : ''}`}>
             {/* "dr" is a single die in ASL notation: kept in lower case under the label's capitals. */}
