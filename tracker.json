@@ -1,7 +1,7 @@
 {
   "version": 1,
   "guildId": "1561445994439254109",
-  "lastRunAt": "2026-12-19T16:07:37.658Z",
+  "lastRunAt": "2026-12-19T16:27:26.188Z",
   "channels": {
     "1561789661767012362": {
       "id": "1561789661767012362",
@@ -1065,13 +1065,24 @@
       "tags": [
         "Interface"
       ],
-      "status": "proposed",
-      "resolutionNote": "Discord tags: Interface",
-      "githubRefs": [],
+      "status": "planned",
+      "resolutionNote": "Implemented and submitted in upstream PR #581 (AAR Dice Luck ROF streak tile).",
+      "githubRefs": [
+        "https://github.com/Open-ASL/open-asl/pull/581",
+        "https://github.com/gneely74/open-asl/issues/3"
+      ],
       "lastVerifiedAt": "2026-12-19",
-      "addressedBy": null,
-      "addressedAt": null,
-      "history": []
+      "addressedBy": "us",
+      "addressedAt": "2026-12-19",
+      "history": [
+        {
+          "at": "2026-12-19",
+          "from": "proposed",
+          "to": "planned",
+          "by": "us",
+          "note": "Opened upstream PR #581 and fork Issue #3"
+        }
+      ]
     },
     {
       "id": "1583530671039848599",

@@ -1,6 +1,6 @@
 # Open ASL Discord Bug & Suggestion Tracker
 
-_Last updated: 2026-12-19T16:07:37.658Z_
+_Last updated: 2026-12-19T16:27:26.188Z_
 
 ## Monitored Channels
 
@@ -12,7 +12,7 @@ _Last updated: 2026-12-19T16:07:37.658Z_
 | Category | Active / Open | In Progress / Planned | Resolved (Fixed / Added) | Declined (Won't Fix / Decided Against) | Total |
 |---|---:|---:|---:|---:|---:|
 | **Bugs** | 31 | 2 | 8 | 3 | 44 |
-| **Suggestions** | 147 | 2 | 2 | 0 | 151 |
+| **Suggestions** | 146 | 3 | 2 | 0 | 151 |
 
 ## Recent Status Changes & Resolutions
 
@@ -25,6 +25,7 @@ _Last updated: 2026-12-19T16:07:37.658Z_
 | 2026-12-19 | bug | [S28-Out of Luck. IS2 IF](https://discord.com/channels/1561445994439254109/1583537694674256144) | 🔴 Open → 🟢 Fixed | Chris (@Cupcakus) | [#547](https://github.com/Open-ASL/open-asl/issues/547) | Closed Issue #547; shipped in Release 2026-12-19 |
 | 2026-12-19 | bug | [Wrong mouse-over info on vehicle facing.](https://discord.com/channels/1561445994439254109/1582340203140354180) | 🔴 Open → 🟢 Fixed | Chris (@Cupcakus) | [#580](https://github.com/Open-ASL/open-asl/pull/580), [#2](https://github.com/gneely74/open-asl/issues/2) | Chris confirmed fixed in Discord; closed PR #580 |
 | 2026-12-19 | bug | [challenge list doesn't show any names starting with letters after C](https://discord.com/channels/1561445994439254109/1581602178051874947) | 🔴 Open → 🟢 Fixed | Chris (@Cupcakus) | — | Verified already addressed in UserPicker.tsx |
+| 2026-12-19 | suggestion | [ROF streak stat](https://discord.com/channels/1561445994439254109/1583593790604582982) | 🔵 Proposed → 🟡 Planned | **Us (gneely74)** | [#581](https://github.com/Open-ASL/open-asl/pull/581), [#3](https://github.com/gneely74/open-asl/issues/3) | Opened upstream PR #581 and fork Issue #3 |
 | 2026-12-18 | bug | [Japanese MMG didn't mf on DR 5,6](https://discord.com/channels/1561445994439254109/1583528704066330704) | 🔴 Open → ⚪ Won't Fix | Veron / Vasling Stew | — | Fired inherent FP, not MMG |
 | 2026-12-18 | bug | [SW appear unghosted on the wrong units in opponent setup preview](https://discord.com/channels/1561445994439254109/1583105097985032212) | 🔴 Open → 🟢 Fixed | csrobins03 | [#554](https://github.com/Open-ASL/open-asl/pull/554) | Merged PR #554 |
 | 2026-12-18 | bug | [SMC CC FP](https://discord.com/channels/1561445994439254109/1583516840749965352) | 🔴 Open → 🟡 In Progress | Chris (@Cupcakus) | — | Committed Pinned/CX counter badge for next release |
@@ -93,7 +94,6 @@ _Last updated: 2026-12-19T16:07:37.658Z_
 | 🔵 Proposed | [`1583850424786489498`](https://discord.com/channels/1561445994439254109/1583850424786489498) | [Scenario Creation Question?](https://discord.com/channels/1561445994439254109/1583850424786489498) | DavidH | 2026-12-19 | — | — |  |
 | 🔵 Proposed | [`1583843476582170765`](https://discord.com/channels/1561445994439254109/1583843476582170765) | [Remove Prep Fire counter when unit breaks](https://discord.com/channels/1561445994439254109/1583843476582170765) | Andreas Carlsson | 2026-12-19 | — | — | Duplicate of earlier thread "Remove PFPh/First Fire markers…" (noted by Ted B). |
 | 🔵 Proposed | [`1583808690144682094`](https://discord.com/channels/1561445994439254109/1583808690144682094) | [Leave the scenario card (aka Mission Briefing) open](https://discord.com/channels/1561445994439254109/1583808690144682094) | Andreas Carlsson | 2026-12-19 | — | — |  |
-| 🔵 Proposed | [`1583593790604582982`](https://discord.com/channels/1561445994439254109/1583593790604582982) | [ROF streak stat](https://discord.com/channels/1561445994439254109/1583593790604582982) | -=NealASLA=- | 2026-12-18 | — | — | Discord tags: Interface |
 | 🔵 Proposed | [`1583530671039848599`](https://discord.com/channels/1561445994439254109/1583530671039848599) | [Please leave CX counters on until the unit wants to move](https://discord.com/channels/1561445994439254109/1583530671039848599) | Andreas Carlsson | 2026-12-18 | — | — |  |
 | 🔵 Proposed | [`1583494510816534660`](https://discord.com/channels/1561445994439254109/1583494510816534660) | [In RPh, add a notification symbol on a hex where there are SWs/Guns to Recover](https://discord.com/channels/1561445994439254109/1583494510816534660) | Veron | 2026-12-18 | — | — |  |
 | 🔵 Proposed | [`1583016440674390136`](https://discord.com/channels/1561445994439254109/1583016440674390136) | [Q: Purpose of the DT some?](https://discord.com/channels/1561445994439254109/1583016440674390136) | Vasling Stew | 2026-12-17 | — | — |  |
@@ -238,6 +238,7 @@ _Last updated: 2026-12-19T16:07:37.658Z_
 | 🔵 Proposed | [`1568388674494799962`](https://discord.com/channels/1561445994439254109/1568388674494799962) | [Zoom Lock](https://discord.com/channels/1561445994439254109/1568388674494799962) | ham | 2026-11-06 | — | — | Discord tags: Interface |
 | 🔵 Proposed | [`1564495444099207228`](https://discord.com/channels/1561445994439254109/1564495444099207228) | [Resume OLD rules game](https://discord.com/channels/1561445994439254109/1564495444099207228) | Vasling Stew | 2026-10-26 | — | — |  |
 | 🟡 Planned | [`1583676134988578916`](https://discord.com/channels/1561445994439254109/1583676134988578916) | [Super spectator mode on your own replays](https://discord.com/channels/1561445994439254109/1583676134988578916) | -=NealASLA=- | 2026-12-18 | Chris (@Cupcakus) (2026-12-18) | — | Chris confirmed Super Spectator missing on own completed replays is a bug to fix. |
+| 🟡 Planned | [`1583593790604582982`](https://discord.com/channels/1561445994439254109/1583593790604582982) | [ROF streak stat](https://discord.com/channels/1561445994439254109/1583593790604582982) | -=NealASLA=- | 2026-12-18 | **Us (gneely74)** (2026-12-19) | [#581](https://github.com/Open-ASL/open-asl/pull/581), [#3](https://github.com/gneely74/open-asl/issues/3) | Implemented and submitted in upstream PR #581 (AAR Dice Luck ROF streak tile). |
 | 🟡 Planned | [`1583325736352092391`](https://discord.com/channels/1561445994439254109/1583325736352092391) | [Campaign Leaderboard NEXT / PREVIOUS buttons](https://discord.com/channels/1561445994439254109/1583325736352092391) | Delta99 | 2026-12-17 | Chris (@Cupcakus) (2026-12-18) | — | Chris replied "Agreed" to adding NEXT/PREVIOUS pagination buttons at the bottom of Campaign Leaderboards. |
 | 🟢 Added | [`1582678908246171688`](https://discord.com/channels/1561445994439254109/1582678908246171688) | [Off-board road bonus](https://discord.com/channels/1561445994439254109/1582678908246171688) | Laurent | 2026-12-16 | Chris (@Cupcakus) (2026-12-07) | [#391](https://github.com/Open-ASL/open-asl/issues/391) | Off-board road bonus fixed and closed in Issue #391. |
 | 🟢 Added | [`1574385043890114590`](https://discord.com/channels/1561445994439254109/1574385043890114590) | [Richardson ASLSK Tutorial](https://discord.com/channels/1561445994439254109/1574385043890114590) | Mario | 2026-11-23 | Delta99 (2026-12-18) | [#320](https://github.com/Open-ASL/open-asl/pull/320), [#561](https://github.com/Open-ASL/open-asl/pull/561) | Implemented by Delta99 and merged via PR #320 & PR #561 (Jay Richardson ASLSK tutorial examples 1–25). |
