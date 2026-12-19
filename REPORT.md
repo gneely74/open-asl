@@ -1,6 +1,6 @@
 # Open ASL Discord Bug & Suggestion Tracker
 
-_Last updated: 2026-12-19T15:59:05.362Z_
+_Last updated: 2026-12-19T16:07:37.658Z_
 
 ## Monitored Channels
 
@@ -11,7 +11,7 @@ _Last updated: 2026-12-19T15:59:05.362Z_
 
 | Category | Active / Open | In Progress / Planned | Resolved (Fixed / Added) | Declined (Won't Fix / Decided Against) | Total |
 |---|---:|---:|---:|---:|---:|
-| **Bugs** | 32 | 2 | 7 | 3 | 44 |
+| **Bugs** | 31 | 2 | 8 | 3 | 44 |
 | **Suggestions** | 147 | 2 | 2 | 0 | 151 |
 
 ## Recent Status Changes & Resolutions
@@ -23,6 +23,7 @@ _Last updated: 2026-12-19T15:59:05.362Z_
 | 2026-12-19 | bug | [Infantry should be able to fire separate from a Gun](https://discord.com/channels/1561445994439254109/1583229028263792760) | 🟡 In Progress → 🟢 Fixed | Chris (@Cupcakus) | [#578](https://github.com/Open-ASL/open-asl/pull/578), [#1](https://github.com/gneely74/open-asl/issues/1) | Chris confirmed fixed in Discord for next release; closed PR #578 |
 | 2026-12-19 | bug | [No Deployment option on REINF](https://discord.com/channels/1561445994439254109/1583333066770743357) | 🔴 Open → 🟡 In Progress | Chris (@Cupcakus) | — | Chris confirmed he is fixing this in Discord |
 | 2026-12-19 | bug | [S28-Out of Luck. IS2 IF](https://discord.com/channels/1561445994439254109/1583537694674256144) | 🔴 Open → 🟢 Fixed | Chris (@Cupcakus) | [#547](https://github.com/Open-ASL/open-asl/issues/547) | Closed Issue #547; shipped in Release 2026-12-19 |
+| 2026-12-19 | bug | [Wrong mouse-over info on vehicle facing.](https://discord.com/channels/1561445994439254109/1582340203140354180) | 🔴 Open → 🟢 Fixed | Chris (@Cupcakus) | [#580](https://github.com/Open-ASL/open-asl/pull/580), [#2](https://github.com/gneely74/open-asl/issues/2) | Chris confirmed fixed in Discord; closed PR #580 |
 | 2026-12-19 | bug | [challenge list doesn't show any names starting with letters after C](https://discord.com/channels/1561445994439254109/1581602178051874947) | 🔴 Open → 🟢 Fixed | Chris (@Cupcakus) | — | Verified already addressed in UserPicker.tsx |
 | 2026-12-18 | bug | [Japanese MMG didn't mf on DR 5,6](https://discord.com/channels/1561445994439254109/1583528704066330704) | 🔴 Open → ⚪ Won't Fix | Veron / Vasling Stew | — | Fired inherent FP, not MMG |
 | 2026-12-18 | bug | [SW appear unghosted on the wrong units in opponent setup preview](https://discord.com/channels/1561445994439254109/1583105097985032212) | 🔴 Open → 🟢 Fixed | csrobins03 | [#554](https://github.com/Open-ASL/open-asl/pull/554) | Merged PR #554 |
@@ -46,7 +47,6 @@ _Last updated: 2026-12-19T15:59:05.362Z_
 | 🔴 Open | [`1583237606458527944`](https://discord.com/channels/1561445994439254109/1583237606458527944) | [S1 Retaking Vierville](https://discord.com/channels/1561445994439254109/1583237606458527944) | Mad Max Rockatansky | 2026-12-17 | — | — | Discord tags: Cosmetic |
 | 🔴 Open | [`1583221246684962816`](https://discord.com/channels/1561445994439254109/1583221246684962816) | [No LOS even though there is one](https://discord.com/channels/1561445994439254109/1583221246684962816) | Andreas Carlsson | 2026-12-17 | — | — | Discord tags: Engine |
 | 🔴 Open | [`1582897241943969904`](https://discord.com/channels/1561445994439254109/1582897241943969904) | [wrong campaign medal?](https://discord.com/channels/1561445994439254109/1582897241943969904) | Milton | 2026-12-16 | — | — |  |
-| 🔴 Open | [`1582340203140354180`](https://discord.com/channels/1561445994439254109/1582340203140354180) | [Wrong mouse-over info on vehicle facing.](https://discord.com/channels/1561445994439254109/1582340203140354180) | MikeTramp | 2026-12-15 | — | — | S26 Panther board-entry mouse-over popup shows wrong vehicle facing after setup commit. |
 | 🔴 Open | [`1582001296926445752`](https://discord.com/channels/1561445994439254109/1582001296926445752) | [HIP , nice spot but GROG pointing STUG off board edge](https://discord.com/channels/1561445994439254109/1582001296926445752) | Lt Expendable | 2026-12-14 | — | — | Grogbot HIP StuG pointing off board edge + borderline LOS report. |
 | 🔴 Open | [`1582117397219905646`](https://discord.com/channels/1561445994439254109/1582117397219905646) | [Grog didn't enter any units and lose instantly](https://discord.com/channels/1561445994439254109/1582117397219905646) | W0lf_Ti9r0uX | 2026-12-14 | — | — |  |
 | 🔴 Open | [`1581535189384044625`](https://discord.com/channels/1561445994439254109/1581535189384044625) | [Still not ignoring Terrain not further](https://discord.com/channels/1561445994439254109/1581535189384044625) | Vasling Stew | 2026-12-12 | — | — |  |
@@ -78,6 +78,7 @@ _Last updated: 2026-12-19T15:59:05.362Z_
 | 🟢 Fixed | [`1583229028263792760`](https://discord.com/channels/1561445994439254109/1583229028263792760) | [Infantry should be able to fire separate from a Gun](https://discord.com/channels/1561445994439254109/1583229028263792760) | Andreas Carlsson | 2026-12-17 | Chris (@Cupcakus) (2026-12-19) | [#578](https://github.com/Open-ASL/open-asl/pull/578), [#1](https://github.com/gneely74/open-asl/issues/1) | Chris confirmed fixed in Discord for the next release (closed our PR #578 and fork Issue #1). |
 | 🟢 Fixed | [`1583105097985032212`](https://discord.com/channels/1561445994439254109/1583105097985032212) | [SW appear unghosted on the wrong units in opponent setup preview](https://discord.com/channels/1561445994439254109/1583105097985032212) | Quikbeam | 2026-12-17 | csrobins03 (Quikbeam) (2026-12-18) | [#554](https://github.com/Open-ASL/open-asl/pull/554) | Fixed and merged via PR #554 (show only placed weapons during opponent setup). |
 | 🟢 Fixed | [`1582956222376845414`](https://discord.com/channels/1561445994439254109/1582956222376845414) | [S70 - clear American victory, but gave grogbot (japanese) the win.](https://discord.com/channels/1561445994439254109/1582956222376845414) | Bob M | 2026-12-16 | Chris (@Cupcakus) (2026-12-17) | [#544](https://github.com/Open-ASL/open-asl/issues/544) | S70 cave VC victory awarding Japanese win fixed and closed in Issue #544. |
+| 🟢 Fixed | [`1582340203140354180`](https://discord.com/channels/1561445994439254109/1582340203140354180) | [Wrong mouse-over info on vehicle facing.](https://discord.com/channels/1561445994439254109/1582340203140354180) | MikeTramp | 2026-12-15 | Chris (@Cupcakus) (2026-12-19) | [#580](https://github.com/Open-ASL/open-asl/pull/580), [#2](https://github.com/gneely74/open-asl/issues/2) | Chris confirmed fixed in Discord (closed our PR #580 and fork Issue #2). |
 | 🟢 Fixed | [`1581602178051874947`](https://discord.com/channels/1561445994439254109/1581602178051874947) | [challenge list doesn't show any names starting with letters after C](https://discord.com/channels/1561445994439254109/1581602178051874947) | Quikbeam | 2026-12-13 | Chris (@Cupcakus) (2026-12-19) | — | Already addressed in apps/web/src/lobby/UserPicker.tsx (200-row alphabetical browse + server-side prefix search). |
 | 🟢 Fixed | [`1581370204771061811`](https://discord.com/channels/1561445994439254109/1581370204771061811) | [Winter Campaign RP Spent but not Applied](https://discord.com/channels/1561445994439254109/1581370204771061811) | davetye | 2026-12-12 | Chris (@Cupcakus) (2026-12-13) | [#464](https://github.com/Open-ASL/open-asl/issues/464) | Resource points spent but not applied fixed and closed in Issue #464. |
 | 🟢 Fixed | [`1581540643526811678`](https://discord.com/channels/1561445994439254109/1581540643526811678) | [Grain Should Be Open Ground. S10](https://discord.com/channels/1561445994439254109/1581540643526811678) | GrandpaLaw | 2026-12-12 | Chris (@Cupcakus) (2026-12-13) | [#476](https://github.com/Open-ASL/open-asl/issues/476) | Out-of-season Grain open ground handling fixed and closed in Issue #476. |

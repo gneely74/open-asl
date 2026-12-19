@@ -1,7 +1,7 @@
 {
   "version": 1,
   "guildId": "1561445994439254109",
-  "lastRunAt": "2026-12-19T15:59:05.362Z",
+  "lastRunAt": "2026-12-19T16:07:37.658Z",
   "channels": {
     "1561789661767012362": {
       "id": "1561789661767012362",
@@ -236,13 +236,24 @@
       "author": "MikeTramp",
       "reportedAt": "2026-12-15",
       "tags": [],
-      "status": "open",
-      "resolutionNote": "S26 Panther board-entry mouse-over popup shows wrong vehicle facing after setup commit.",
-      "githubRefs": [],
+      "status": "fixed",
+      "resolutionNote": "Chris confirmed fixed in Discord (closed our PR #580 and fork Issue #2).",
+      "githubRefs": [
+        "https://github.com/Open-ASL/open-asl/pull/580",
+        "https://github.com/gneely74/open-asl/issues/2"
+      ],
       "lastVerifiedAt": "2026-12-19",
-      "addressedBy": null,
-      "addressedAt": null,
-      "history": []
+      "addressedBy": "Chris (@Cupcakus)",
+      "addressedAt": "2026-12-19",
+      "history": [
+        {
+          "at": "2026-12-19",
+          "from": "open",
+          "to": "fixed",
+          "by": "Chris (@Cupcakus)",
+          "note": "Chris confirmed fixed in Discord; closed PR #580"
+        }
+      ]
     },
     {
       "id": "1582148487829659718",
