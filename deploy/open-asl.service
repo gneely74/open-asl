@@ -10,6 +10,7 @@ User=grady
 WorkingDirectory=/opt/open-asl
 Environment=NODE_ENV=production
 Environment=VITE_DEV_HOST=0.0.0.0
+Environment=FUNCTIONS_DISCOVERY_TIMEOUT=60
 # Ensure node, pnpm, and java are on PATH (adjust if using fnm/nvm)
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ExecStart=/usr/bin/env pnpm serve
