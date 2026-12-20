@@ -9,22 +9,26 @@ SERVICE_NAME="${SERVICE_NAME:-open-asl}"
 export CI="${CI:-true}"
 
 cd "$DEPLOY_DIR"
-git fetch origin "$BRANCH" --quiet
+git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" --quiet
 
 LOCAL="$(git rev-parse HEAD)"
 REMOTE="$(git rev-parse "origin/$BRANCH")"
+DEPLOYED="$(cat "$DEPLOY_DIR/.deployed-sha" 2>/dev/null || true)"
 CHANGED=0
 
 if [ "$LOCAL" != "$REMOTE" ]; then
   echo "Deploying open-asl $LOCAL -> $REMOTE"
   git reset --hard "$REMOTE"
   CHANGED=1
+elif [ "$DEPLOYED" != "$REMOTE" ]; then
+  echo "Rebuilding open-asl $REMOTE (last deployed: ${DEPLOYED:-none})"
+  CHANGED=1
 fi
 
 SCENARIOS_DIR="$DEPLOY_DIR/scenarios-local"
 SCENARIOS_BRANCH="${SCENARIOS_BRANCH:-main}"
 if [ -d "$SCENARIOS_DIR/.git" ]; then
-  git -C "$SCENARIOS_DIR" fetch origin "$SCENARIOS_BRANCH" --quiet
+  git -C "$SCENARIOS_DIR" fetch origin "+refs/heads/$SCENARIOS_BRANCH:refs/remotes/origin/$SCENARIOS_BRANCH" --quiet
   SLOCAL="$(git -C "$SCENARIOS_DIR" rev-parse HEAD)"
   SREMOTE="$(git -C "$SCENARIOS_DIR" rev-parse "origin/$SCENARIOS_BRANCH")"
   if [ "$SLOCAL" != "$SREMOTE" ]; then
@@ -65,6 +69,7 @@ for _ in $(seq 1 30); do
       fi
       sleep 1
     done
+    printf '%s\n' "$REMOTE" > "$DEPLOY_DIR/.deployed-sha"
     echo "Deployed $REMOTE: $SERVICE_NAME is active on :5173 (runtime $RUNTIME_ID)"
     exit 0
   fi

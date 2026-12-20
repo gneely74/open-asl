@@ -49,7 +49,10 @@ function AnnouncementEditor({ value, onClose }: { value: { id?: string; data?: A
   const [error, setError] = useState<string | null>(null);
   const upload = async (file: File) => {
     setBusy(true); setError(null);
-    try { const target = ref(storage, `announcements/${crypto.randomUUID()}-${file.name.replace(/[^A-Za-z0-9._-]/g, '')}`); await uploadBytes(target, file, { contentType: file.type }); setImageURL(await getDownloadURL(target)); }
+    const id = typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    try { const target = ref(storage, `announcements/${id}-${file.name.replace(/[^A-Za-z0-9._-]/g, '')}`); await uploadBytes(target, file, { contentType: file.type }); setImageURL(await getDownloadURL(target)); }
     catch (e) { setError(errorOf(e).message); } finally { setBusy(false); }
   };
   const save = async (event: FormEvent) => {
